@@ -77,9 +77,10 @@ export class Delegate {
     this.onWins(w)
   }
 
-  private opened(o: Opened<HTMLAnchorElement>) {
+  private opened(o: Opened<HTMLAnchorElement>): boolean {
     const target = parseTarget(o.trigger.getAttribute('data-preview'))
-    if (!target || !document.contains(o.trigger)) return
+    // a link no longer on the page (or in a window on its way out) opens nothing
+    if (!target || !document.contains(o.trigger) || o.trigger.closest('[data-preview-window][data-state="closing"]')) return false
     const rects = [...o.trigger.getClientRects()]
     const pt = o.via === 'hover' ? this.lastPoint : null
     const hit = pt ? rects.find((r) => pt.x >= r.left - 2 && pt.x <= r.right + 2 && pt.y >= r.top - 2 && pt.y <= r.bottom + 2) : undefined
@@ -97,6 +98,7 @@ export class Delegate {
     // the sound lane plays its `peek` cue for anything but a hover (API.md §7); never a hover sound
     document.dispatchEvent(new CustomEvent('lab:preview-open', { detail: { via: o.via } }))
     track('preview_open', { via: o.via, target: target.kind })
+    return true
   }
 
   readonly elAt = (level: number): HTMLElement | null => {

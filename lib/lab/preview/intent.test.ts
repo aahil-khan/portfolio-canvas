@@ -357,3 +357,21 @@ test('the bridge counts only when the hand left through the edge facing the wind
   // left sideways from the middle of the line (y 89): the rest of that line is not
   assert.ok(!inSafeTriangle({ x: 400, y: 92 }, { x: 160, y: 89 }, under))
 })
+
+test('an open the host refuses leaves nothing open, so the next is a first open again', () => {
+  let now = 0
+  const timers: { at: number; fn: () => void }[] = []
+  const m = new Intent<string>({
+    now: () => now,
+    schedule: (fn, ms) => timers.push({ at: now + ms, fn }),
+    cancel: () => {},
+    open: (o) => o.trigger !== 'gone',
+    close: () => {},
+    rectOf: () => null,
+  })
+  m.enter('gone', 0, 'hover')
+  now = 300
+  timers.shift()!.fn()
+  assert.equal(m.opened.length, 0)
+  assert.equal(m.delayAt(now), INTENT.open)
+})

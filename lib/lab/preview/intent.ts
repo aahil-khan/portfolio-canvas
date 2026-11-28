@@ -44,8 +44,8 @@ export interface IntentHost<T> {
   now(): number
   schedule(fn: () => void, ms: number): unknown
   cancel(handle: unknown): void
-  /** Open a window for `trigger` at `level`. Everything at `level` and above is already closed. */
-  open(o: Opened<T>): void
+  /** Open a window for `trigger` at `level`. Everything at `level` and above is already closed. `false` refuses it. */
+  open(o: Opened<T>): boolean | void
   /** Close the windows from `level` up. */
   close(level: number): void
   /** The window at `level`'s rect on screen, for the safe triangle. */
@@ -272,7 +272,8 @@ export class Intent<T> {
     this.safe = null
     const o = { trigger, level, via }
     this.stack.push(o)
-    this.host.open(o)
+    // the host may refuse (its link has left the page): then nothing is open, and no grace follows
+    if (this.host.open(o) === false) this.stack.pop()
   }
 
   private firstHoverAbove(keep: number): number {

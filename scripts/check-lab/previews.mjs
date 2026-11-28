@@ -528,18 +528,34 @@ async function runAll(ctx) {
 
     // W2: timing. A first open (no grace) at 300, the next within the grace at 90, a close at 220
     {
-      await sleep(800)
+      // a first open needs the grace over: nothing open, and the last close 700ms gone (page time,
+      // so a slow machine's late close still counts from when it happened)
+      await closeAll(p)
+      try {
+        await p.waitForFunction(() => {
+          const pv = window.__pv
+          const last = pv.counts.filter((x) => x.n === 0).at(-1)
+          return +(document.querySelector('[data-preview-layer]')?.dataset.count ?? 0) === 0 && (!last || performance.now() - last.t >= 700)
+        }, null, { timeout: 5000 })
+      } catch {
+        /* timed below, with what it found */
+      }
+      const t0 = await p.evaluate(() => performance.now())
       const t1 = await hover(p, 'a[data-preview^="term:"]', 0)
-      const m = await p.evaluate(() => {
-        // to lab:preview-open, dispatched as the timer fires, as the next opens are timed: the
-        // count on the layer also holds React's render, which a loaded machine stretches
-        const e = window.__pv.enters.at(-1)
-        const open = window.__pv.events.find((x) => x.t >= e.t)
-        return open ? open.t - e.t : null
-      })
-      if (t1.err || m === null) c.fail('W2', `${tag1440}: no first open to time`)
-      else if (Math.abs(m - 300) > TOL) c.fail('W2', `${tag1440}: a first open took ${Math.round(m)}ms, not 300 ± ${TOL}`)
-      else c.note('W2', `first open ${Math.round(m)}ms`)
+      const m = await p.evaluate(({ t0, key }) => {
+        // from the first enter on this link (a scroll settling can repeat the pointerover) to
+        // lab:preview-open, dispatched as the timer fires, as the next opens are timed: the count
+        // on the layer also holds React's render, which a loaded machine stretches
+        const pv = window.__pv
+        const e = pv.enters.find((x) => x.t >= t0 && x.key === key)
+        if (!e) return null
+        const open = pv.events.find((x) => x.t >= e.t)
+        const closed = pv.counts.filter((x) => x.n === 0 && x.t <= e.t).at(-1)
+        return open ? { ms: open.t - e.t, enters: pv.enters.filter((x) => x.t >= t0 && x.key === key).length, sinceClose: closed ? Math.round(e.t - closed.t) : null } : null
+      }, { t0, key: t1.link?.key ?? '' })
+      if (t1.err || m === null) c.fail('W2', `${tag1440}: no first open to time${t1.err ? ` (${t1.err})` : ''}`)
+      else if (Math.abs(m.ms - 300) > TOL) c.fail('W2', `${tag1440}: a first open took ${Math.round(m.ms)}ms, not 300 ± ${TOL} (${m.enters} pointerover on it; the last close ${m.sinceClose ?? '–'}ms before)`)
+      else c.note('W2', `first open ${Math.round(m.ms)}ms`)
       // the next link, with the first still open: 90ms
       // a term on the screen that the open card doesn't cover, or else the next one, scrolled to
       let t2 = await hover(p, 'a[data-preview^="term:"]', 1, 'free', 0, null, 12)
