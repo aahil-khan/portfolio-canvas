@@ -63,7 +63,8 @@
   padding: 0.5rem 0.9rem;
   border-bottom: var(--bw) solid var(--border);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--ink-muted);
+  /* --ink, not --ink-muted: on the accent's tint the muted tier drops to 4.07:1 in Everforest */
+  color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: 0.02em;
