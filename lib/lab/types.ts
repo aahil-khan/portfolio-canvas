@@ -264,6 +264,15 @@ export interface Figure {
 }
 
 /** `content/data/lab.json`. The two switches live here and are read only by `lib/lab/visibility.ts`. */
+/**
+ * One of his own recordings for the name's easter egg (`nameClips` in `content/data/lab.json`).
+ * `src` is a file under `public/audio/name/`; the list's order is the play order.
+ */
+export interface NameClip {
+  src: string
+  caption: string
+}
+
 export interface LabFile {
   /** Hidden until PR 17. Read only by `lib/lab/visibility.ts`. */
   public: boolean
@@ -274,6 +283,8 @@ export interface LabFile {
   sections: Section[]
   tags: Tag[]
   entries: Entry[]
+  /** His recordings, unlocked by ten presses on his name. Empty means the easter egg is off. */
+  nameClips?: NameClip[]
 }
 
 /** The content half of a set: what the demo directory mirrors. */

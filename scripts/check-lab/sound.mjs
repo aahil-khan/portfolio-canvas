@@ -3,11 +3,15 @@
  * module for scripts/check-lab.mjs (API.md §11), plan PR 12. Rule N is the one Aahil settled on
  * 28 Nov, which replaces the plan's "said once per hover":
  *
- *   N   the name's tooltip shows आहिल · اءحل and a bubble labelled "AA-hil"; hovering never plays;
- *       a click on the bubble plays the clip once (one `<audio>`, nothing fetched before the first
- *       open); the dots move while it plays and stop at the end; Escape closes it; nothing on load
- *       fetches the fonts or the clip. Also: never over the name, on screen at 390, the arrival
- *       default doesn't block it and Mute does, keyboard and touch work, reduced motion is still.
+ *   N   the name (Aahil, 28 Nov, evening): the tooltip shows आहिल · اءحل and no button, and
+ *       nothing on load fetches its fonts or any clip. With no recordings (the default build)
+ *       presses count for nothing and nothing shows. With the fixture's five (`LAB_FIXTURE=kinds`,
+ *       `content/lab/fixture/name-clips.json`, answered here with generated tones), 9 presses don't
+ *       find the egg and the 10th does, the hint shows from the 3rd, the find is remembered and
+ *       recorded as a trophy; then presses play clip 1, 2, … in order and wrap, through one
+ *       `<audio>`, nothing fetched before the first play; a press mid-clip plays the next; a set
+ *       Mute shows the muted line; a pause starts the count again; reduced motion stands still.
+ *       Plus: never over the name, on screen at 390, Escape, pointer leave, keyboard and touch.
  *   S   the Lab's menu measures the canvas's 292 × 417 (±10%) at 1440 and 390, opening it reflows
  *       nothing, it holds the canvas's six stations, keeps the frame, and its text holds 4.5:1; the
  *       canvas's own menu still measures 292 × 417.
@@ -28,7 +32,7 @@
 import { builtRoutes, collector, fifthChapter, openPage, pool, sleep } from './layout.mjs'
 
 const IDS = ['N', 'S', '20', '23', '24', '25', '26']
-const CLIP = '/audio/name.opus'
+const CLIPS = '/audio/name/'
 const FONTS = '/fonts/lab-name/'
 /** The canvas's menu, measured at 1440 × 900 in cream (27 Nov): `.sound__menu[data-open]`. */
 const CANVAS_MENU = { w: 292, h: 417 }
@@ -153,6 +157,37 @@ function silentWav(seconds = 6, rate = 8000) {
 }
 const SILENCE = silentWav()
 
+/** A short sine tone, standing in for one of his recordings in the fixture build. */
+function toneWav(freq, seconds = 1.2, rate = 22050) {
+  const n = Math.floor(seconds * rate)
+  const b = Buffer.alloc(44 + n * 2)
+  b.write('RIFF', 0)
+  b.writeUInt32LE(36 + n * 2, 4)
+  b.write('WAVEfmt ', 8)
+  b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20)
+  b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(rate, 24)
+  b.writeUInt32LE(rate * 2, 28)
+  b.writeUInt16LE(2, 32)
+  b.writeUInt16LE(16, 34)
+  b.write('data', 36)
+  b.writeUInt32LE(n * 2, 40)
+  for (let i = 0; i < n; i++) {
+    const env = Math.min(1, i / 400, (n - i) / 400)
+    b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / rate) * 0.3 * env * 32767), 44 + i * 2)
+  }
+  return b
+}
+
+/** Answers the fixture's clip paths (`/audio/name/fx-clip-<n>.ogg`, not on disk) with tones. */
+async function stubClips(context) {
+  await context.route('**/audio/name/fx-clip-*', (route) => {
+    const n = Number(new URL(route.request().url()).pathname.match(/fx-clip-(\d+)/)?.[1] ?? 1)
+    return route.fulfill({ status: 200, contentType: 'audio/wav', body: toneWav(330 + n * 55) })
+  })
+}
+
 async function stubStations(ctx, context) {
   const origin = new URL(ctx.base).origin
   await context.route(
@@ -179,42 +214,58 @@ function missing(page) {
 function NAME_STATE() {
   const tip = document.querySelector('[data-name-tip]')
   const name = document.querySelector('button[data-name]')
-  const say = tip?.querySelector('[data-name-say]')
   const shown = !!tip && !tip.hidden && tip.getBoundingClientRect().width > 0
   const r = (el) => {
     const b = el.getBoundingClientRect()
     return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }
   }
-  const dots = say ? [...say.querySelectorAll('.lab-name-dots i, [class*="dots"] i')] : []
-  const moving = dots.some((d) => d.getAnimations().some((a) => a.playState === 'running'))
-  // the scripts and the separator, without the bubble
-  let line = ''
-  if (tip) for (const n of tip.childNodes) if (n !== say) line += ` ${n.textContent}`
-  const clip = [...document.querySelectorAll('audio')].filter((a) => /name\.opus/.test(a.currentSrc || a.src))
+  const hi = tip?.querySelector('[lang="hi"]')
+  const ar = tip?.querySelector('[lang="ar"]')
+  const sep = hi?.nextElementSibling
+  const egg = tip?.querySelector('[data-name-egg]')
+  const moving = (root) =>
+    !!root &&
+    [root, ...root.querySelectorAll('*')].some((el) =>
+      el.getAnimations().some((a) => {
+        if (a.playState !== 'running') return false
+        const kf = a.effect?.getKeyframes?.() ?? []
+        return kf.some((k) => Object.keys(k).some((p) => !['offset', 'easing', 'composite', 'computedOffset', 'opacity'].includes(p)))
+      }),
+    )
+  const clip = document.querySelector('audio[data-clip]')
+  const bars = egg ? [...egg.querySelectorAll('[aria-hidden="true"] i')] : []
   return {
     shown,
     hasName: !!name,
-    line: line.replace(/\s+/g, ' ').trim(),
-    sayLabel: say?.getAttribute('aria-label') ?? '',
-    sayTitle: say?.getAttribute('title') ?? '',
-    sayText: say?.textContent.trim() ?? '',
-    playing: !!say?.hasAttribute('data-playing'),
-    moving,
-    dotHeights: dots.map((d) => Math.round(d.getBoundingClientRect().height)),
-    clips: clip.length,
-    clipEnded: clip[0] ? clip[0].ended || clip[0].paused : null,
+    line: hi && sep && ar ? `${hi.textContent} ${sep.textContent.trim()} ${ar.textContent}` : '',
+    buttons: tip ? tip.querySelectorAll('button, a, [role="button"]').length : -1,
+    egg: egg?.dataset.nameEgg ?? null,
+    eggText: egg?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    pips: egg ? egg.querySelectorAll('i[data-on]').length : 0,
+    count: tip?.querySelector('[data-name-count]')?.textContent.trim() ?? '',
+    moving: moving(egg),
+    barHeights: bars.map((i) => Math.round(i.getBoundingClientRect().height)),
+    clips: document.querySelectorAll('audio[data-clip]').length,
+    clipSrc: clip ? new URL(clip.currentSrc || clip.src, location.href).pathname : null,
+    clipDone: clip ? clip.ended || clip.paused : null,
     media: window.__audio.media,
     contexts: window.__audio.contexts,
     tip: tip && shown ? r(tip) : null,
     name: name ? r(name) : null,
     vw: document.documentElement.clientWidth,
-    vh: innerHeight,
     expanded: name?.getAttribute('aria-expanded') ?? null,
-    active: document.activeElement?.matches?.('[data-name]') ? 'name' : document.activeElement?.matches?.('[data-name-say]') ? 'say' : document.activeElement?.tagName,
-    devFont: tip ? getComputedStyle(tip.querySelector('[lang="hi"]')).fontFamily : '',
+    active: document.activeElement?.matches?.('[data-name]') ? 'name' : document.activeElement?.tagName,
+    devFont: hi ? getComputedStyle(hi).fontFamily : '',
     devLoaded: [...document.fonts].some((f) => /Lab Name Devanagari/.test(f.family) && f.status === 'loaded'),
     arLoaded: [...document.fonts].some((f) => /Lab Name Arabic/.test(f.family) && f.status === 'loaded'),
-    arDir: tip?.querySelector('[lang="ar"]')?.getAttribute('dir') ?? null,
+    arDir: ar?.getAttribute('dir') ?? null,
+    stored: (() => {
+      try {
+        return { egg: localStorage.getItem('lab.nameEgg'), trophies: localStorage.getItem('canvas.eggs') }
+      } catch {
+        return {}
+      }
+    })(),
   }
 }
 
@@ -230,7 +281,7 @@ function CONTRAST(sel) {
   for (let n; (n = tw.nextNode()); ) {
     if (!n.data.trim()) continue
     const el = n.parentElement
-    if (!el || !L.visible(el) || el.closest('[aria-hidden="true"]:not([data-name-say] *)')) continue
+    if (!el || !L.visible(el) || el.closest('[aria-hidden="true"]')) continue
     const cs = getComputedStyle(el)
     const fg = L.parse(cs.color)
     const bg = L.bgOf(el)
@@ -298,6 +349,26 @@ async function openMenu(p) {
 
 // ---------------------------------------------------------------------------------------------
 
+/** Presses on the name: a click with a mouse, a tap on a phone. */
+async function pressName(p, n, { tap = false, gap = 120 } = {}) {
+  for (let i = 0; i < n; i++) {
+    if (tap) await p.locator('button[data-name]').tap()
+    else await p.locator('button[data-name]').click()
+    await sleep(gap)
+  }
+}
+
+/** Waits for the clip playing now to end (or `ms`), reading the state as it goes. */
+async function untilDone(p, ms = 4000) {
+  const end = Date.now() + ms
+  let s = await p.evaluate(NAME_STATE)
+  while (Date.now() < end && !(s.clipDone && s.egg !== 'playing')) {
+    await sleep(100)
+    s = await p.evaluate(NAME_STATE)
+  }
+  return s
+}
+
 async function ruleN(ctx, info, c) {
   // where the name renders
   const pages = []
@@ -311,8 +382,15 @@ async function ruleN(ctx, info, c) {
   }
   const home = pages.find((r) => r.kind === 'home') ?? pages[0]
   c.note('N', `the name renders on ${pages.map((r) => r.path).join(', ')}`)
+  const hover = async (p) => {
+    await p.locator('button[data-name]').scrollIntoViewIfNeeded()
+    const box = await p.locator('button[data-name]').boundingBox()
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 })
+    await sleep(450)
+    return box
+  }
 
-  // desktop, in every look: the line, the label, hover never plays, a click plays once, the dots
+  // ---- the default build: no recordings, so the tooltip and nothing else, in every look ----
   for (const look of ctx.looks) {
     const tag = `${home.path} @1440 ${look.name}`
     const o = await openPage(ctx, home.path, { width: 1440, query: look.query, init: [instrument] })
@@ -326,76 +404,33 @@ async function ruleN(ctx, info, c) {
         continue
       }
       if (s.shown) c.fail('N', `${tag}: the tooltip is open on arrival`)
-      // nothing on load fetched the fonts or the clip (openPage waited for network idle)
-      const early = reqs.filter((u) => u.startsWith(FONTS) || u === CLIP)
-      if (early.length) c.fail('N', `${tag}: fetched on load, before any open: ${early.join(', ')}`)
-      if (s.clips) c.fail('N', `${tag}: an <audio> for the clip exists on load`)
-
-      // hover: the tooltip opens, its one line, the bubble's label, and no sound
-      await p.locator('button[data-name]').scrollIntoViewIfNeeded()
-      const box = await p.locator('button[data-name]').boundingBox()
-      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 })
-      await sleep(500)
+      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(CLIPS))
+      if (early.length) c.fail('N', `${tag}: fetched on load: ${early.join(', ')}`)
+      const box = await hover(p)
       s = await st()
       if (!s.shown) c.fail('N', `${tag}: hovering the name did not open the tooltip`)
       if (s.line !== `${DEV} · ${AR}`) c.fail('N', `${tag}: the tooltip reads "${s.line}", want "${DEV} · ${AR}"`)
-      if (/aahil/i.test(s.line)) c.fail('N', `${tag}: the tooltip repeats the Latin name`)
-      if (!/AA-hil/.test(s.sayLabel) || s.sayTitle !== 'AA-hil' || /AH-hil/.test(s.sayLabel + s.sayTitle + s.sayText))
-        c.fail('N', `${tag}: the bubble is labelled "${s.sayLabel}", titled "${s.sayTitle}"; want "AA-hil" in both, never "AH-hil"`)
+      if (s.buttons !== 0) c.fail('N', `${tag}: the tooltip holds ${s.buttons} buttons or links (want none)`)
       if (s.arDir !== 'rtl') c.fail('N', `${tag}: the Arabic script is not dir="rtl"`)
       if (overlaps(s.tip, s.name)) c.fail('N', `${tag}: the tooltip covers the name`)
-      if (s.tip && (s.tip.l < 0 || s.tip.r > s.vw)) c.fail('N', `${tag}: the tooltip leaves the screen (${Math.round(s.tip.l)}–${Math.round(s.tip.r)} of ${s.vw})`)
-      if (s.media) c.fail('N', `${tag}: hovering the name played something (${s.media})`)
-      if (s.playing || s.moving) c.fail('N', `${tag}: the bubble shows playing on hover`)
+      if (s.tip && (s.tip.l < 0 || s.tip.r > s.vw)) c.fail('N', `${tag}: the tooltip leaves the screen`)
       await p.evaluate(() => document.fonts.ready)
       await sleep(200)
       s = await st()
-      if (!s.devLoaded || !s.arLoaded) c.fail('N', `${tag}: the name's fonts did not load on the first open (Devanagari ${s.devLoaded}, Arabic ${s.arLoaded})`)
+      if (!s.devLoaded || !s.arLoaded) c.fail('N', `${tag}: the name's fonts did not load on the first open`)
       if (!/Lab Name Devanagari/.test(s.devFont)) c.fail('N', `${tag}: the Devanagari is set in ${s.devFont}`)
-      const fetched = reqs.filter((u) => u.startsWith(FONTS)).length
-      if (fetched !== 2) c.fail('N', `${tag}: ${fetched} font requests on the first open (want the two subsets)`)
-      if (!reqs.includes(CLIP)) c.fail('N', `${tag}: the first open did not start fetching the clip`)
-      // contrast, in this look
       for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag}: the tooltip's text ${x}`)
-      // moving on the name and the tooltip still plays nothing
-      await p.mouse.move(box.x + 4, box.y + box.height / 2, { steps: 4 })
-      if (s.tip) await p.mouse.move(s.tip.l + 20, s.tip.t + s.tip.h / 2, { steps: 6 })
-      await sleep(400)
+      // no recordings: twelve presses count for nothing and show nothing
+      await pressName(p, 12)
       s = await st()
-      if (!s.shown) c.fail('N', `${tag}: the tooltip closed while the pointer crossed to it`)
-      if (s.media) c.fail('N', `${tag}: hovering played something`)
-
-      // a click on the bubble: once, the dots move, and stop at the end
-      await p.click('[data-name-say]')
-      let playingSeen = false
-      let movedSeen = false
-      for (let i = 0; i < 20; i++) {
-        s = await st()
-        if (s.playing) playingSeen = true
-        if (s.moving) movedSeen = true
-        if (playingSeen && movedSeen) break
-        await sleep(50)
-      }
-      if (s.media !== 1) c.fail('N', `${tag}: a click on the bubble played ${s.media} times (want 1)`)
-      if (s.clips !== 1) c.fail('N', `${tag}: ${s.clips} <audio> elements for the clip (want 1)`)
-      if (!playingSeen) c.fail('N', `${tag}: the bubble never showed playing`)
-      if (!movedSeen) c.fail('N', `${tag}: the dots did not move while it played`)
-      for (let i = 0; i < 60 && (s.playing || !s.clipEnded); i++) {
-        await sleep(100)
-        s = await st()
-      }
-      if (s.playing || s.moving) c.fail('N', `${tag}: the dots still move after the clip ended`)
-      if (s.contexts) c.fail('N', `${tag}: the name started an AudioContext`)
-      // again: the same element, played once more
-      await p.click('[data-name-say]')
-      await sleep(150)
-      s = await st()
-      if (s.media !== 2 || s.clips !== 1) c.fail('N', `${tag}: a second click (plays ${s.media}, ${s.clips} clip elements)`)
-      // Escape closes
+      if (s.egg) c.fail('N', `${tag}: with no recordings, presses showed "${s.egg}" (${s.eggText})`)
+      if (s.media || s.clips || reqs.some((u) => u.startsWith(CLIPS))) c.fail('N', `${tag}: with no recordings, presses reached for audio`)
+      if (!s.shown) c.fail('N', `${tag}: the tooltip closed under the presses`)
+      // Escape closes; the pointer leaving closes, after its grace
       await p.keyboard.press('Escape')
       await sleep(150)
       if ((await st()).shown) c.fail('N', `${tag}: Escape did not close the tooltip`)
-      // the pointer leaving closes, after its grace
+      await p.mouse.move(20, 700, { steps: 2 })
       await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
       await sleep(300)
       await p.mouse.move(20, 700, { steps: 3 })
@@ -408,10 +443,9 @@ async function ruleN(ctx, info, c) {
       await o.close()
     }
   }
-
-  // Mute silences it; the keyboard opens it and Enter plays it
+  // the keyboard opens it and Escape hands focus back; a phone taps it open and away
   {
-    const tag = `${home.path} @1440 keyboard, Mute`
+    const tag = `${home.path} @1440 keyboard`
     const o = await openPage(ctx, home.path, { width: 1440, init: [instrument] })
     const p = o.page
     try {
@@ -424,38 +458,35 @@ async function ruleN(ctx, info, c) {
       if (!reached) c.fail('N', `${tag}: Tab never reached the name`)
       else {
         await sleep(250)
-        let s = await st()
-        if (!s.shown) c.fail('N', `${tag}: focusing the name did not open the tooltip`)
-        if (s.media) c.fail('N', `${tag}: focusing the name played something`)
-        await p.keyboard.press('Tab')
-        await sleep(100)
-        s = await st()
-        if (s.active !== 'say' || !s.shown) c.fail('N', `${tag}: Tab from the name did not reach the bubble with the tooltip open (${s.active})`)
-        await p.keyboard.press('Enter')
-        await sleep(200)
-        if ((await st()).media !== 1) c.fail('N', `${tag}: Enter on the bubble did not play it once`)
-        await p.keyboard.press(' ')
-        await sleep(200)
-        if ((await st()).media !== 2) c.fail('N', `${tag}: Space on the bubble did not play it`)
+        if (!(await st()).shown) c.fail('N', `${tag}: focusing the name did not open the tooltip`)
         await p.keyboard.press('Escape')
         await sleep(150)
-        s = await st()
+        const s = await st()
         if (s.shown) c.fail('N', `${tag}: Escape did not close it`)
-        if (s.active !== 'name') c.fail('N', `${tag}: Escape did not return focus to the name (${s.active})`)
+        if (s.active !== 'name') c.fail('N', `${tag}: Escape moved focus off the name (${s.active})`)
       }
-      // Mute, which the reader sets, silences it
-      await openMenu(p)
-      await p.click('[data-sound-mute]')
-      await p.keyboard.press('Escape')
-      const before = (await st()).media
-      const box = await p.locator('button[data-name]').boundingBox()
-      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
-      await sleep(400)
-      await p.click('[data-name-say]')
-      await sleep(300)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  {
+    const tag = `${home.path} @390`
+    const o = await openPage(ctx, home.path, { width: 390, init: [instrument] })
+    const p = o.page
+    try {
+      const st = () => p.evaluate(NAME_STATE)
+      await p.locator('button[data-name]').scrollIntoViewIfNeeded()
+      await p.locator('button[data-name]').tap()
+      await sleep(350)
       const s = await st()
-      if (s.media !== before || s.playing) c.fail('N', `${tag}: Mute did not silence the name (${s.media - before} plays)`)
-      if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
+      if (!s.shown) c.fail('N', `${tag}: a tap on the name did not open the tooltip`)
+      if (s.tip && (s.tip.l < 0 || s.tip.r > s.vw || s.tip.t < 0)) c.fail('N', `${tag}: the tooltip leaves the screen (${Math.round(s.tip.l)}–${Math.round(s.tip.r)} of ${s.vw})`)
+      if (overlaps(s.tip, s.name)) c.fail('N', `${tag}: the tooltip covers the name`)
+      await p.touchscreen.tap(195, 800)
+      await sleep(250)
+      if ((await st()).shown) c.fail('N', `${tag}: a tap outside did not close the tooltip`)
     } catch (e) {
       c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
     } finally {
@@ -463,44 +494,132 @@ async function ruleN(ctx, info, c) {
     }
   }
 
-  // a phone: tap to open, on screen, tap the bubble, tap outside
-  for (const reduced of [false, true]) {
-    const tag = `${home.path} @390${reduced ? ' reduced motion' : ''}`
-    const o = await openPage(ctx, home.path, { width: 390, reduced, init: [instrument] })
+  // ---- the fixture build: five recordings, the egg ----
+  if (!ctx.fixtureBase) {
+    c.fail('N', 'the egg needs the fixture build (LAB_FIXTURE=kinds), and this run has none')
+    return
+  }
+  const fx = { ...ctx, base: ctx.fixtureBase }
+  for (const width of [1440, 390]) {
+    const phone = width < 600
+    const tag = `fixture ${home.path} @${width}`
+    const o = await openPage(fx, home.path, { width, init: [instrument] })
+    const p = o.page
+    const reqs = requests(p)
+    try {
+      await stubClips(o.context)
+      const st = () => p.evaluate(NAME_STATE)
+      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(CLIPS))
+      if (early.length) c.fail('N', `${tag}: fetched on load: ${early.join(', ')}`)
+      if (!phone) await hover(p)
+      // two presses: nothing yet
+      await pressName(p, 2, { tap: phone })
+      let s = await st()
+      if (s.egg) c.fail('N', `${tag}: something shows after 2 presses (${s.egg})`)
+      // the third: the hint
+      await pressName(p, 1, { tap: phone })
+      s = await st()
+      if (s.egg !== 'hint' || !/7 more/.test(s.eggText) || s.pips !== 3) c.fail('N', `${tag}: after 3 presses the hint reads "${s.eggText}" with ${s.pips} pips (want "7 more…", 3)`)
+      // nine: still not found
+      await pressName(p, 6, { tap: phone })
+      s = await st()
+      if (s.egg !== 'hint' || !/1 more/.test(s.eggText)) c.fail('N', `${tag}: after 9 presses: ${s.egg} "${s.eggText}"`)
+      if (s.stored.egg === '1') c.fail('N', `${tag}: found after 9 presses`)
+      if (s.media) c.fail('N', `${tag}: something played before the find`)
+      if (!s.shown) c.fail('N', `${tag}: the tooltip closed under the presses`)
+      // the tenth: found, obvious, remembered, a trophy
+      await pressName(p, 1, { tap: phone })
+      s = await st()
+      if (s.egg !== 'found' || !/Easter egg found/i.test(s.eggText)) c.fail('N', `${tag}: the 10th press shows ${s.egg} "${s.eggText}" (want the find)`)
+      if (s.stored.egg !== '1') c.fail('N', `${tag}: the find is not remembered (lab.nameEgg ${s.stored.egg})`)
+      if (!String(s.stored.trophies).includes('own-voice')) c.fail('N', `${tag}: the find is not in the canvas's trophies (canvas.eggs ${s.stored.trophies})`)
+      if (s.media || reqs.some((u) => u.startsWith(CLIPS))) c.fail('N', `${tag}: a clip was fetched or played before the first play`)
+      if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (found): ${x}`)
+      // presses play 1, 2, … and wrap; one <audio>
+      const order = []
+      await pressName(p, 1, { tap: phone, gap: 0 })
+      await p.waitForFunction(() => document.querySelector('[data-name-egg="playing"]'), null, { timeout: 4000 }).catch(() => {})
+      s = await st()
+      if (s.count !== '1 / 5') c.fail('N', `${tag}: the first play shows "${s.count}" (want "1 / 5")`)
+      if (!s.moving) c.fail('N', `${tag}: the meter is still while a clip plays`)
+      order.push(s.clipSrc)
+      s = await untilDone(p)
+      if (s.egg === 'playing' || s.moving) c.fail('N', `${tag}: still "playing" after the clip ended`)
+      // the second, then a press mid-clip: it stops and the third plays
+      await pressName(p, 1, { tap: phone, gap: 300 })
+      s = await st()
+      order.push(s.clipSrc)
+      if (s.count !== '2 / 5') c.fail('N', `${tag}: the second play shows "${s.count}"`)
+      await pressName(p, 1, { tap: phone, gap: 350 })
+      s = await st()
+      order.push(s.clipSrc)
+      if (s.count !== '3 / 5' || s.clipDone) c.fail('N', `${tag}: a press mid-clip shows "${s.count}", playing ${!s.clipDone} (want the next, playing)`)
+      for (let i = 0; i < 3; i++) {
+        await untilDone(p)
+        await pressName(p, 1, { tap: phone, gap: 300 })
+        order.push((await st()).clipSrc)
+      }
+      const want = [1, 2, 3, 4, 5, 1].map((n) => `${CLIPS}fx-clip-${n}.ogg`)
+      if (order.join() !== want.join()) c.fail('N', `${tag}: played ${order.map((x) => x?.split('/').pop()).join(', ')} (want 1–5 then 1)`)
+      s = await st()
+      if (s.clips !== 1) c.fail('N', `${tag}: ${s.clips} <audio> elements for the clips (want one)`)
+      if (s.media !== 6) c.fail('N', `${tag}: ${s.media} plays for 6 presses`)
+      if (s.contexts) c.fail('N', `${tag}: the clips started an AudioContext`)
+      // a Mute the reader sets: the muted line, nothing plays
+      await untilDone(p)
+      await p.locator('button[data-sound]').click()
+      await sleep(250)
+      await p.locator('[data-sound-mute]').click()
+      await p.keyboard.press('Escape')
+      await sleep(200)
+      const before = (await st()).media
+      if (!phone) await hover(p)
+      await pressName(p, 1, { tap: phone, gap: 300 })
+      s = await st()
+      if (s.egg !== 'muted' || !/muted/i.test(s.eggText)) c.fail('N', `${tag}: a press while muted shows ${s.egg} "${s.eggText}" (want the muted line)`)
+      if (s.media !== before) c.fail('N', `${tag}: a press while muted played something`)
+      if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (muted): ${x}`)
+      if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  // a pause starts the count again; reduced motion stands still; a returning finder plays at once
+  {
+    const tag = `fixture ${home.path} @390 reduced motion`
+    const o = await openPage(fx, home.path, { width: 390, reduced: true, init: [instrument] })
     const p = o.page
     try {
+      await stubClips(o.context)
       const st = () => p.evaluate(NAME_STATE)
-      await p.locator('button[data-name]').scrollIntoViewIfNeeded()
-      await p.locator('button[data-name]').tap()
-      await sleep(350)
+      await pressName(p, 8, { tap: true })
+      await sleep(4600)
       let s = await st()
-      if (!s.shown) c.fail('N', `${tag}: a tap on the name did not open the tooltip`)
-      if (s.tip && (s.tip.l < 0 || s.tip.r > s.vw || s.tip.t < 0)) c.fail('N', `${tag}: the tooltip leaves the screen (${Math.round(s.tip.l)}–${Math.round(s.tip.r)} of ${s.vw}, top ${Math.round(s.tip.t)})`)
-      if (overlaps(s.tip, s.name)) c.fail('N', `${tag}: the tooltip covers the name`)
-      if (s.media) c.fail('N', `${tag}: the tap on the name played something`)
-      await p.locator('[data-name-say]').tap()
-      let playingSeen = false
-      let moved = false
-      let heights = []
-      for (let i = 0; i < 20; i++) {
-        s = await st()
-        if (s.playing) {
-          playingSeen = true
-          heights = s.dotHeights
-        }
-        if (s.moving) moved = true
-        if (playingSeen && (moved || reduced)) break
-        await sleep(50)
-      }
-      if (s.media !== 1) c.fail('N', `${tag}: a tap on the bubble played ${s.media} times`)
-      if (!playingSeen) c.fail('N', `${tag}: the bubble never showed playing`)
-      if (reduced) {
-        if (moved) c.fail('N', `${tag}: the dots move under reduced motion`)
-        if (playingSeen && new Set(heights).size < 2) c.fail('N', `${tag}: no still "playing" state under reduced motion (dots ${heights.join('/')}px)`)
-      } else if (!moved) c.fail('N', `${tag}: the dots did not move while it played`)
-      await p.touchscreen.tap(195, 800)
-      await sleep(250)
-      if ((await st()).shown) c.fail('N', `${tag}: a tap outside did not close the tooltip`)
+      if (s.egg) c.fail('N', `${tag}: the hint stayed after a 4s pause (${s.eggText})`)
+      await pressName(p, 2, { tap: true })
+      s = await st()
+      if (s.egg) c.fail('N', `${tag}: the count did not start again after the pause (${s.eggText})`)
+      await pressName(p, 8, { tap: true })
+      s = await st()
+      if (s.egg !== 'found') c.fail('N', `${tag}: 10 presses after the pause did not find it (${s.egg})`)
+      if (s.moving) c.fail('N', `${tag}: the find moves under reduced motion`)
+      await pressName(p, 1, { tap: true, gap: 300 })
+      s = await st()
+      if (s.egg !== 'playing') c.fail('N', `${tag}: no playing state (${s.egg})`)
+      if (s.moving) c.fail('N', `${tag}: the meter moves under reduced motion`)
+      if (new Set(s.barHeights).size < 2) c.fail('N', `${tag}: no still meter under reduced motion (${s.barHeights.join('/')}px)`)
+      // a new page: the find is remembered, and a press plays straight away
+      await untilDone(p)
+      await p.reload({ waitUntil: 'networkidle' })
+      await p.locator('button[data-name]').tap()
+      await sleep(300)
+      s = await st()
+      if (s.egg !== 'ready') c.fail('N', `${tag}: a returning finder's tooltip shows ${s.egg} (want "press again")`)
+      await pressName(p, 1, { tap: true, gap: 300 })
+      s = await st()
+      if (s.egg !== 'playing') c.fail('N', `${tag}: a returning finder's press did not play (${s.egg})`)
       if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
     } catch (e) {
       c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
@@ -922,10 +1041,10 @@ async function runSound(ctx) {
   return { info, c }
 }
 
-const rule = (id, title) => ({
+const rule = (id, title, more = []) => ({
   id,
   title,
-  needs: ['server', 'browser'],
+  needs: ['server', 'browser', ...more],
   async run(ctx) {
     const { info, c } = await runAll(ctx)
     if (info.notBuilt) return { notBuilt: info.notBuilt }
@@ -935,7 +1054,7 @@ const rule = (id, title) => ({
 
 const rules = [
   rule('20', 'No AudioContext and no media on load; the Lab\'s cues peak ≤ 0.08; no hover sound'),
-  rule('N', 'The name: आहिल · اءحل and a bubble labelled AA-hil; hover never plays; a click plays once; the dots move only while it plays; Escape closes; nothing fetched on load'),
+  rule('N', 'The name: आहिल · اءحل, no button; no recordings, no egg; with the fixture\'s, 10 presses find it (hint from the 3rd), then clips play in order and wrap through one <audio>; Mute says so; nothing fetched on load', ['fixture']),
   rule('S', 'The Sound menu is the canvas\'s 292 × 417 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged'),
   rule('23', 'A stored "on" never resumes, not even on the first gesture'),
   rule('24', 'The menu never covers the column beside the rail; closes outside, and on a phone on a pick, a scroll, Esc and a tap outside'),

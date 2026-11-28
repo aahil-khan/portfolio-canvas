@@ -75,6 +75,7 @@ How his real content slots in. Ids are lowercase with dashes and never `index`, 
 | a link card | `content/data/lab-unfurls.json`, by URL | written by the unfurl script, not by hand |
 | a study's board | `node --experimental-strip-types scripts/lab-import-study.ts --id=<study>` | reads the tracker by a column allowlist; never paste tracker columns by hand |
 | images | `public/lab/<entry-id>/*.webp` | sizes declared wherever they're used |
+| a recording of his voice | the file in `public/audio/name/` (`.opus`, `.ogg`, `.mp3` or `.m4a`), then a row in `lab.json` → `nameClips[]`: `{ "src": "/audio/name/<file>", "caption": "…" }` | the easter egg on his name: ten presses on "Aahil" find it, then each press plays the next row, in this order, round and round. Captions ≤ 60 characters. To remove one, delete its row and its file. **An empty list turns the egg off**; it ships empty, and only his own recordings go in it |
 
 The rules that refuse a save are in `lib/lab/rules.ts`: every link and reference resolves, a long
 entry has a `pull` that is a sentence of its body word for word, a build or experiment ends with

@@ -1,0 +1,91 @@
+/**
+ * The easter egg on his name (Aahil, 28 Nov): ten presses on the name find it, and after that each
+ * press plays the next of his recordings (`nameClips` in `content/data/lab.json`), wrapping round.
+ * With no recordings there is no egg: presses count for nothing and nothing hints at it.
+ *
+ * `press()` is the whole rule, pure, so it is tested without a browser. The rest is the small store
+ * the tooltip reads: whether this visitor has found it (`lab.nameEgg`, local storage, wrapped in a
+ * try because storage can be absent) and which clip plays next (memory, for the visit).
+ *
+ * Plain TypeScript with no imports, so Node's tests load it directly.
+ */
+
+/** Presses that find it. */
+export const PRESSES = 10
+/** After this many presses the tooltip starts hinting. */
+export const HINT_AFTER = 3
+/** A pause this long between presses starts the count again. */
+export const RESET_MS = 4000
+
+export interface EggState {
+  /** Presses so far in this run of presses. */
+  count: number
+  /** When the last press landed, ms. */
+  last: number
+  found: boolean
+  /** The clip the next press plays. */
+  next: number
+}
+
+export type EggEvent =
+  | { kind: 'off' }
+  | { kind: 'count'; count: number }
+  | { kind: 'hint'; count: number; left: number }
+  | { kind: 'found' }
+  | { kind: 'play'; index: number }
+
+export const startState = (found = false, next = 0): EggState => ({ count: 0, last: -Infinity, found, next })
+
+/** One press on the name at `now`, with `clips` recordings in the list. */
+export function press(s: EggState, now: number, clips: number): { state: EggState; event: EggEvent } {
+  if (clips <= 0) return { state: s, event: { kind: 'off' } }
+  if (s.found) {
+    const index = ((s.next % clips) + clips) % clips
+    return { state: { ...s, last: now, next: (index + 1) % clips }, event: { kind: 'play', index } }
+  }
+  const count = now - s.last > RESET_MS ? 1 : s.count + 1
+  if (count >= PRESSES) return { state: { count: 0, last: now, found: true, next: 0 }, event: { kind: 'found' } }
+  const state = { ...s, count, last: now }
+  return { state, event: count >= HINT_AFTER ? { kind: 'hint', count, left: PRESSES - count } : { kind: 'count', count } }
+}
+
+// ---------- the store ----------
+
+const KEY = 'lab.nameEgg'
+let found: boolean | null = null
+let nextClip = 0
+const listeners = new Set<() => void>()
+
+function readFound(): boolean {
+  if (found !== null) return found
+  try {
+    found = localStorage.getItem(KEY) === '1'
+  } catch {
+    found = false
+  }
+  return found
+}
+
+export const subscribeNameEgg = (fn: () => void) => {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+/** Found by this visitor? From an effect, a handler or `useSyncExternalStore`, never on the server. */
+export const getNameEggSnapshot = (): boolean => readFound()
+export const getNameEggServerSnapshot = (): boolean => false
+
+export function rememberFound(): void {
+  found = true
+  try {
+    localStorage.setItem(KEY, '1')
+  } catch {
+    /* private mode: found for this visit */
+  }
+  for (const fn of listeners) fn()
+}
+
+/** The clip the next press plays, held for the visit across soft navigations. */
+export const nextClipIndex = (): number => nextClip
+export const setNextClipIndex = (i: number): void => {
+  nextClip = i
+}

@@ -168,23 +168,23 @@ Native `:focus-visible` rings are untouched — the dot is decoration, not a rep
 
 ## Sound
 
-Synthesised via Web Audio. **Zero audio files, with one exception: his name** (below). Muted on
+Synthesised via Web Audio. **Zero audio files, with one exception: his own recordings** (below). Muted on
 arrival. One `AudioContext`, unlocked on first gesture. This must never be startling.
 
-**The one file.** `public/audio/name.opus` (4.7 KB) is take 1 of the name round (PR #53): Kokoro-82M,
-voice `am_michael`, American male, from the phonemes `ˈɑːhɪl` at speed 0.9, rendered on the server
-by `prototype/lab-v2b-extras/tools/render-takes.py`. Kokoro-82M and its voices are **Apache 2.0**
-(hexgrad/Kokoro-82M). Copied unchanged from `prototype/lab-v2b-extras/audio/kokoro-am-michael-p1-90.opus`.
-It is fetched the first time the name's tooltip opens, never on load, and played through one
-`<audio>` element (`playClip()` in `lib/audio.ts`) at **half the Master level**: the file peaks at
-−0.9 dBFS, and at full Master it would sit ~11 dB over the cues and above the radio.
+**The one exception: his own recordings.** The Lab's easter egg on his name plays recordings of
+his voice (`nameClips` in `content/data/lab.json`, files in `public/audio/name/`; see "The name"
+below). It ships with none. They play through one `<audio>` element (`playClip()` in
+`lib/audio.ts`), fetched only by the press that plays each, at 0.6 of Master: a voice recorded on
+a phone lands near full scale, and at Master alone it would sit over the cues and the radio. The
+synthesised take of the name (Kokoro, #53) is gone (Aahil, 28 Nov, evening: "ditch the name voice
+completely").
 
 **Mute and "muted on arrival" are two different things**, and `lib/audio.ts` is the one owner of
 both. Arrival leaves the interface cues off (`canvas.sound`), a default nobody chose. **Mute** (the
 Lab's Sound menu, beside Master) is a choice, and silences everything: cues, the radio, the noise
-and the name. A press on the name's voice bubble is the one sound the arrival default does not
-block (Aahil, 28 Nov); Mute always does. Mute holds for the visit across the Lab's soft
-navigations and is not stored.
+and his recordings. A press on his name that plays a recording is the one sound the arrival
+default does not block (Aahil, 28 Nov); Mute always does, and the tooltip then says it is muted.
+Mute holds for the visit across the Lab's soft navigations and is not stored.
 
 **The Lab's cues** (`peek`, `turn`, `counter`, `deal`) sit under the desk's: none peaks above 0.04,
 inside the 0.08 ceiling, through the same chain and make-up gain. `peek` plays for a preview opened
@@ -468,25 +468,43 @@ filled `--raised`. The footer hop happens only once `p = 1`. Chapter ticks are 1
 
 Wherever a Lab page says his name (`Name`, API.md §6), the first word, **Aahil**, is
 double-underlined (1px, `--ink-muted`, 4px offset; `currentColor` and 3px on hover, focus and open).
-With JavaScript off it is only that word; once the script runs it is a button.
+With JavaScript off it is only that word; once the script runs it is a button. Nothing on a Lab page
+pronounces it.
 
-- **The tooltip**: one line, **आहिल · اءحل** and a voice bubble. No second "Aahil": the reader is
+- **The tooltip**: one line, **आहिल · اءحل**, and no button in it. No second "Aahil": the reader is
   pointing at it. Devanagari in Tiro Devanagari Hindi at 1.3125rem, Arabic script (Naskh, not
   Nastaliq) at 1.25rem, `lang="hi"` and `lang="ar" dir="rtl"`, a `--ink-muted` middle dot between.
-  The spellings are final and are copy (`copy.nameDevanagari`, `copy.nameArabic`).
-- **The frame**: `--raised`, the 2px `--box-edge` frame, 12px radius, the box's hard offset; 48px
-  tall (56px on a coarse pointer). The bubble is the one accent: an `--accent` pill under
-  `--accent-ink`, framed, a 2px offset, three 4px dots and **AA-hil** at the meta size, 700. Its
-  accessible name and its `title` carry the pronunciation, "AA-hil", never "AH-hil".
-- **Opening**: on hover (a mouse or pen) or keyboard focus, 140ms opacity and 180ms transform, rising
-  4px. Above the name, or below it where the bar leaves no room; slid sideways to stay 8px inside
-  the screen at 390px; never over the name. Closing: Escape, a press outside, focus leaving, or the
-  pointer leaving, after a 220ms grace (`INTENT.close`) and across a bridge over the 10px gap. On
-  touch, a tap on the name opens and closes it, a tap outside closes it.
-- **Sound only from the bubble**: a click, a tap, Enter or Space. Never on hover or focus. Each
-  press plays the clip once from its start. While it sounds, and only then, the dots bounce
-  (520ms, staggered 110ms); under reduced motion they stand still as a small level meter instead.
-- **Loading**: nothing on load. The first open fetches the two fonts and the clip.
+  The spellings are final and are copy (`copy.nameDevanagari`, `copy.nameArabic`). `--raised`, the
+  2px `--box-edge` frame, 12px radius, the box's hard offset; 48px tall.
+- **Opening**: on hover (a mouse or pen), keyboard focus or a tap, 140ms opacity and 180ms transform,
+  rising 4px. Above the name, or below it where the bar leaves no room; slid sideways to stay 8px
+  inside the screen at 390px; never over the name. Closing: Escape, a press outside, focus leaving,
+  or the pointer leaving, after a 220ms grace (`INTENT.close`) and across a bridge over the 10px gap.
+- **Loading**: nothing on load. The first open fetches the two fonts.
+
+**The easter egg** (Aahil, 28 Nov, evening: "on clicking the name like 10 times, unlock … then
+subsequently clicking would play each of these new recordings in order … make it configurable …
+and obvious that its an easter egg"). Only while `nameClips` holds a recording; with none there is
+no egg at all, and nothing hints at one. The rule is `lib/lab/name-egg.ts`.
+
+- **Counting**: every press on the name (a click, a tap, Enter) counts, and keeps the tooltip open.
+  From the **3rd** a row under the scripts hints: ten 7px pips filling with ink and "7 more…"
+  (`copy.nameEggHint`). Four seconds without a press start the count again, and the hint goes.
+- **The find, on the 10th**: the row lifts into a chip, `--mark` under `--accent-ink`, framed, a 2px
+  offset, a padlock whose shackle swings open once (520ms), and **Easter egg found**: "Aahil, in
+  his own voice" (`copy.nameEggFound*`; "unlock" is a banned word, rule 2). It enters over 420ms,
+  rising 4px with a slight overshoot; under reduced motion, opacity alone and the shackle at rest
+  open. After 2.6s it settles to "Press the name again for the next one". The find is remembered
+  (`lab.nameEgg`, local storage) and recorded with the canvas's trophies (`own-voice` in
+  `canvas.eggs`), so the terminal's `eggs` lists it.
+- **Then**: each press plays the next recording in the list's order, wrapping round from the last to
+  the first; a press while one plays stops it and plays the next. The row shows **2 / 5**, the
+  caption (ellipsised) and the canvas's three-bar meter, moving while it sounds and still under
+  reduced motion. A Mute the reader set turns a press into "Muted. Unmute in the Sound menu to hear
+  it", and the next recording waits.
+- **Adding and removing**: a file in `public/audio/name/` and a row in `nameClips`
+  (`{ src, caption }`, caption ≤ 60 characters), held by `validateNameClips` in `lib/edit/rules.ts`.
+  `.claude/skills/update-content/SKILL.md` says how.
 
 ### Demo content
 

@@ -22,6 +22,8 @@ export const EGGS = [
   { id: 'chameleon', label: 'Wore every theme', hint: 'All eighteen of them' },
   { id: 'still-here', label: 'Still here?', hint: 'Stop touching it for a while' },
   { id: 'xyzzy', label: 'xyzzy', hint: 'A magic word, somewhere you can type' },
+  // found in the Lab, not on the desk: ten presses on his name (lib/lab/name-egg.ts)
+  { id: 'own-voice', label: 'In his own voice', hint: 'Somewhere in the Lab, press a name. Keep pressing' },
 ] as const
 
 export type EggId = (typeof EGGS)[number]['id']

@@ -1,0 +1,22 @@
+[
+  {
+    "src": "/audio/name/fx-clip-1.ogg",
+    "caption": "Hello, it's me"
+  },
+  {
+    "src": "/audio/name/fx-clip-2.ogg",
+    "caption": "Yes, that's how it's said"
+  },
+  {
+    "src": "/audio/name/fx-clip-3.ogg",
+    "caption": "A second take, slower"
+  },
+  {
+    "src": "/audio/name/fx-clip-4.ogg",
+    "caption": "Still here?"
+  },
+  {
+    "src": "/audio/name/fx-clip-5.ogg",
+    "caption": "The last one, then round again"
+  }
+]

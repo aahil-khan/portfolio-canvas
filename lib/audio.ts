@@ -432,9 +432,9 @@ export function setSoundOn(on: boolean): void {
  *   - **Muted** is a choice: the Mute button in the Lab's Sound menu. It silences everything that
  *     comes out of this site — the cues, the radio, the noise and the name.
  *
- * His name is the exception to the first and never to the second (Aahil's decision, 28 Nov): a
- * reader who presses the voice bubble asked to hear it, so the arrival default does not block it,
- * while a reader who pressed Mute is never spoken to. Components ask `clipAllowed()`; none of them
+ * His recordings (the easter egg on his name) are the exception to the first and never to the
+ * second (Aahil's decision, 28 Nov): a reader pressing the name asked to hear it, so the arrival
+ * default does not block it, while a reader who pressed Mute is never spoken to. Components ask `clipAllowed()`; none of them
  * reads either flag itself.
  *
  * Mute lives in memory for the visit. The Lab's pages are soft navigations, so it holds across
@@ -450,7 +450,7 @@ export function isMuted(): boolean {
 
 export function setMuted(m: boolean): void {
   muted = m
-  if (muted) for (const a of clips.values()) a.pause()
+  if (muted) stopClip()
   for (const l of listeners) l()
 }
 
@@ -469,76 +469,84 @@ export function clipAllowed(): boolean {
 }
 
 /*
- * Clips: the site's one exception to "zero audio files" is his name, a 4.7 KB Opus file. Each
- * source gets one `<audio>` element, made the first time it is prepared and reused for every play,
- * so pressing the bubble ten times fetches it once. Nothing is made, and nothing fetched, until a
- * caller asks: the name prepares its clip when its tooltip first opens, never on load.
+ * Clips: his own recordings, the easter egg on his name in the Lab (`nameClips` in
+ * `content/data/lab.json`), and the site's one exception to "zero audio files".
  *
- * An element rather than a decoded buffer: it needs no AudioContext, so hearing the name never
- * starts the Web Audio graph, and it plays at the Master level.
+ * One `<audio>` element plays every clip, made on the first play and never before, with
+ * `preload="none"`, so nothing is fetched until the press that plays it. A press while one clip
+ * plays hands over: the old caller hears `onDone`, the element switches source, the new one plays.
+ * An element rather than a decoded buffer: it needs no AudioContext, so hearing his voice never
+ * starts the Web Audio graph.
  */
-const clips = new Map<string, HTMLAudioElement>()
 /*
- * The name clip is mastered near full scale (it peaks at −0.9 dBFS). At the Master level alone it
- * would land some 11 dB over the cues and above the radio (≈ 0.4), which is startling for a word.
- * Half of Master puts its peak near the music's, so pressing the bubble is never the loudest thing
- * on the page.
+ * A voice recorded on a phone lands near full scale; at the Master level alone it would sit over
+ * the cues and the radio (≈ 0.4). Most of Master keeps it the loudest thing for a second without
+ * being startling. Tune here, not per clip.
  */
-const CLIP_LEVEL = 0.5
-/** Who is listening to each clip's current play, so a second press hands over cleanly. */
-const runs = new Map<string, { onPlaying?: () => void; onDone?: () => void }>()
+const CLIP_LEVEL = 0.6
+type ClipRun = { on: { onPlaying?: () => void; onDone?: () => void }; started: boolean }
+let clipEl: HTMLAudioElement | null = null
+let run: ClipRun | null = null
 
-function clipElement(src: string): HTMLAudioElement {
-  let a = clips.get(src)
-  if (a) return a
+function clipElement(): HTMLAudioElement {
+  if (clipEl) return clipEl
   const el = new Audio()
-  el.preload = 'auto'
+  el.preload = 'none'
   el.hidden = true
   el.setAttribute('aria-hidden', 'true')
   el.dataset.clip = ''
-  el.src = src
-  const finish = () => {
-    const run = runs.get(src)
-    runs.delete(src)
-    run?.onDone?.()
+  const finish = (e: Event) => {
+    const r = run
+    // a pause or end left over from the clip before this one arrives before this one's `playing`
+    if (!r || (!r.started && e.type !== 'error')) return
+    run = null
+    r.on.onDone?.()
   }
-  el.addEventListener('playing', () => runs.get(src)?.onPlaying?.())
+  el.addEventListener('playing', () => {
+    if (!run) return
+    run.started = true
+    run.on.onPlaying?.()
+  })
   el.addEventListener('ended', finish)
   el.addEventListener('pause', finish)
   el.addEventListener('error', finish)
   document.body.appendChild(el)
-  clips.set(src, el)
-  a = el
-  return a
+  clipEl = el
+  return el
 }
 
-/** Starts fetching a clip, so a later `playClip` starts at once. Safe to call repeatedly. */
-export function prepareClip(src: string): void {
-  clipElement(src)
+/** Stops whatever clip is playing. */
+export function stopClip(): void {
+  clipEl?.pause()
 }
 
 /**
- * Plays a clip once from its start, unless the reader muted. `onPlaying` fires when sound actually
- * starts, `onDone` when it ends, is paused (Mute) or fails; a caller ties its "playing" look to
- * exactly that span. A press while it plays starts it again from the top, without a pause between.
- * Returns false when nothing will play.
+ * Plays a clip from its start, unless the reader muted. `onPlaying` fires when sound actually
+ * starts; `onDone` when it ends, is stopped (Mute, or another clip taking over) or fails, so a
+ * caller ties its "playing" look to exactly that span. Returns false when nothing will play.
  */
 export function playClip(src: string, on: { onPlaying?: () => void; onDone?: () => void } = {}): boolean {
   if (!clipAllowed()) return false
   loadVolumes()
-  const a = clipElement(src)
-  const prev = runs.get(src)
-  runs.set(src, on)
+  const a = clipElement()
+  const prev = run
+  const me: ClipRun = { on, started: false }
+  run = me
+  prev?.on.onDone?.()
   a.volume = masterVolume * CLIP_LEVEL
-  a.currentTime = 0
-  if (!a.paused) {
-    // already sounding: back to the top, no pause between; the new caller takes over the run
-    if (prev && prev !== on) prev.onDone?.()
+  const url = new URL(src, location.href).href
+  if (a.src === url && !a.paused) {
+    // the same clip again, mid-play: back to the top without a pause between
+    a.currentTime = 0
+    me.started = true
     on.onPlaying?.()
+    return true
   }
+  if (a.src !== url) a.src = url
+  else a.currentTime = 0
   a.play().catch(() => {
-    if (runs.get(src) !== on) return
-    runs.delete(src)
+    if (run !== me) return
+    run = null
     on.onDone?.()
   })
   return true

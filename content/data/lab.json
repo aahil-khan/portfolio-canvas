@@ -14,7 +14,6 @@
     "newStartH": "Where to start",
     "newStart": "Pick a section below; each one says in a line what it holds. Every page carries the date it was written, and the date it last changed.",
     "homeLatest": "Latest",
-    "nameSay": "AA-hil",
     "cardTerm": "A term",
     "cardTag": "A tag",
     "cardRef": "Reference {n}",
@@ -276,7 +275,13 @@
     "nameTipLabel": "Aahil, in Devanagari and Arabic script",
     "nameDevanagari": "आहिल",
     "nameArabic": "اءحل",
-    "nameSayLabel": "Hear how Aahil is said: AA-hil",
+    "nameEggHint": "{n} more…",
+    "nameEggProgress": "{count} of {total} presses",
+    "nameEggFound": "Easter egg found",
+    "nameEggFoundLine": "Aahil, in his own voice",
+    "nameEggReady": "Press the name again for the next one",
+    "nameEggCount": "{n} / {total}",
+    "nameEggMuted": "Muted. Unmute in the Sound menu to hear it",
     "soundLabel": "Sound",
     "soundTitle": "Sound",
     "soundUi": "Interface sounds",
@@ -313,5 +318,6 @@
   },
   "sections": [],
   "tags": [],
-  "entries": []
+  "entries": [],
+  "nameClips": []
 }

@@ -1,5 +1,5 @@
 import { check, type Issue } from './schema.ts'
-import { FILES, SCHEMAS, type ContentSet } from '../../content/schema/index.ts'
+import { FILES, NAME_CLIP_DIR, NAME_CLIP_TYPES, SCHEMAS, nameClipsField, type ContentSet } from '../../content/schema/index.ts'
 
 /**
  * Every rule the editable content must pass, as one pure function.
@@ -113,5 +113,29 @@ export function validateSet(set: ContentSet, fileExists: (publicPath: string) =>
     for (const [re, why] of FORBIDDEN) if (re.test(s)) out.push({ path, message: `forbidden text ${why}` })
   })
 
+  return out
+}
+
+/**
+ * `nameClips` in `content/data/lab.json`: his recordings for the easter egg on his name. The
+ * schema (`nameClipsField`: the shape, and captions of at most 60 characters), then what it cannot say: each `src` is a file that exists under
+ * `public/audio/name/`, of a type every browser plays, and appears once.
+ */
+export function validateNameClips(clips: unknown, fileExists: (publicPath: string) => boolean, at = 'nameClips'): Issue[] {
+  if (clips === undefined) return []
+  const out = check(nameClipsField, clips, at)
+  const seen = new Set<string>()
+  arr(clips).forEach((c, i) => {
+    const src = typeof c.src === 'string' ? c.src : ''
+    const p = `${at}[${i}].src`
+    if (!src) return
+    if (!src.startsWith(NAME_CLIP_DIR) || src.includes('..') || src.slice(NAME_CLIP_DIR.length).includes('/'))
+      out.push({ path: p, message: `"${src}" must be a file directly in public${NAME_CLIP_DIR}` })
+    else if (!NAME_CLIP_TYPES.some((t) => src.toLowerCase().endsWith(t)))
+      out.push({ path: p, message: `"${src}" must be ${NAME_CLIP_TYPES.join(', ')}` })
+    else if (!fileExists(src)) out.push({ path: p, message: `no file at public${src}` })
+    if (seen.has(src)) out.push({ path: p, message: `"${src}" is listed twice` })
+    seen.add(src)
+  })
   return out
 }
