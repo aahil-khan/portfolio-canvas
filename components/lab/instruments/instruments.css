@@ -397,6 +397,11 @@
   .lab .lab-tbl td { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; }
   .lab .lab-tbl td::before { content: attr(data-col); font-weight: 500; color: var(--ink); }
   .lab .lab-tbl td.chosen::before { font-weight: 700; }
+  /* compare: its column names are phrases, so each label sits on its own line above the value, and the
+     row heading takes the full width (the desktop's 22% column would cut words) */
+  .lab .lab-tbl[data-kind='compare'] tbody th { width: auto; }
+  .lab .lab-tbl[data-kind='compare'] td { display: block; padding: 6px 0 2px; }
+  .lab .lab-tbl[data-kind='compare'] td::before { display: block; margin-bottom: 1px; }
   .lab .lab-tbl .n { text-align: left; }
 }
 
