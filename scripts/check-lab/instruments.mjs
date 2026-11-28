@@ -1,8 +1,8 @@
 /**
- * The instruments' rules (plan PR 11): 22 (the fixture, and every lead working) and 22h (the
+ * The instruments' rules (plan PR 11): 22l (every lead working, in the fixture too) and 22h (the
  * haggle's fidelity), and `leadMotion`, the leads' half of rule M. Lane module for
  * scripts/check-lab.mjs (API.md §11). Rule M belongs to PR 10 (previews.mjs), which calls
- * `leadMotion`; until that file defines M, rule 22 runs it.
+ * `leadMotion`; until that file defines M, rule 22l runs it.
  *
  *   leadMotion  Motion as DIRECTION's Lab table says, read through `getAnimations()` and frame sampling:
  *        - every lead draws once on first view: CSS animations `lab-draw-*`, 450ms on the one
@@ -13,10 +13,11 @@
  *          ≤ 120ms), and under reduced motion only fades, in ≤ 120ms;
  *        - a page change: the column fades and rises 8px over 240ms, the bar does not move;
  *        - the home's band stagger, once its bands exist (PR 9); a note until then.
- *   22   The fixture (`LAB_FIXTURE=kinds`, its own build): every kind's template renders with the
- *        lead its chain reaches (`resolveLead`), on the first screen at 390 and 1440; the fixture's
- *        section is shown and its empty one never is. And in the default build every interactive
- *        lead works: the board and the scenario list are each one tab stop moved by the arrow keys.
+ *   22l  Every lead working (rule 22 itself, the fixture's sections and bands, is PR 9's lists.mjs):
+ *        in the fixture build (`LAB_FIXTURE=kinds`) each kind's entry has the lead its chain reaches
+ *        (`resolveLead`), on the first screen at 390 and 1440, the experiment showing its value and
+ *        the build its install line; in the default build the board and the scenario list are each
+ *        one tab stop moved by the arrow keys.
  *   22h  The haggle runs the spec: `lib/lab/haggle.ts` passes persona cards A1, A9, A10, B1 and B13
  *        (the unit test's table), and the page's toy, driven by A1's and B13's offers, answers
  *        exactly as the module does, fires `lab:cue` `counter` and `deal`, and shows the floor only
@@ -124,7 +125,7 @@ function motionOf(samples) {
 
 /**
  * The leads' motion, as one function rule M calls (PR 10's scripts/check-lab/previews.mjs owns M).
- * Until a file defines M, rule 22 below runs it. Returns `{ fail, notes }`, or `{ notBuilt }`.
+ * Until a file defines M, rule 22l below runs it. Returns `{ fail, notes }`, or `{ notBuilt }`.
  */
 export async function leadMotion(ctx) {
     const info = await builtRoutes(ctx)
@@ -262,7 +263,7 @@ export async function leadMotion(ctx) {
     return c.result('M')
 }
 
-/** Whether another lane's file defines rule M (PR 10); until one does, rule 22 runs `leadMotion`. */
+/** Whether another lane's file defines rule M (PR 10); until one does, rule 22l runs `leadMotion`. */
 function mDefinedElsewhere(root) {
   const dir = path.join(root, 'scripts/check-lab')
   return readdirSync(dir).some((f) => f.endsWith('.mjs') && f !== 'instruments.mjs' && /\bid:\s*['"]M['"]/.test(readFileSync(path.join(dir, f), 'utf8')))
@@ -307,25 +308,25 @@ async function oneTabStop(page, sel) {
 }
 
 const fixture = {
-  id: '22',
-  title: 'Fixture: every kind’s template and lead renders on the first screen; its section shows, its empty one never; the board and the scenario list are each one tab stop; leads draw as DIRECTION says (until rule M runs leadMotion)',
+  id: '22l',
+  title: 'Leads: every kind in the fixture reaches the lead its chain names, on the first screen; the board and the scenario list are each one tab stop; leads draw as DIRECTION says (until rule M runs leadMotion)',
   needs: ['server', 'browser', 'fixture'],
   async run(ctx) {
-    const c = collector(['22'])
+    const c = collector(['22l'])
     const fx = fixtureEntries(ctx.root)
     const kinds = new Set(fx.entries.map((x) => x.e.kind))
-    for (const k of Object.keys(LEAD_CHAINS)) if (!kinds.has(k)) c.fail('22', `the fixture has no ${k}`)
+    for (const k of Object.keys(LEAD_CHAINS)) if (!kinds.has(k)) c.fail('22l', `the fixture has no ${k}`)
 
     for (const { e, path: p, lead } of fx.entries) {
       if (!lead) {
-        c.fail('22', `${p}: its chain (${LEAD_CHAINS[e.kind].join(' → ')}) reaches nothing`)
+        c.fail('22l', `${p}: its chain (${LEAD_CHAINS[e.kind].join(' → ')}) reaches nothing`)
         continue
       }
       for (const width of [390, 1440]) {
         const tag = `fixture ${p} @${width}`
         const o = await openPage(ctx, p, { width, contextOptions: {} }).catch((err) => ({ err }))
         if (o.err) {
-          c.fail('22', `${tag}: ${o.err.message.split('\n')[0]}`)
+          c.fail('22l', `${tag}: ${o.err.message.split('\n')[0]}`)
           continue
         }
         try {
@@ -338,45 +339,21 @@ const fixture = {
             return { n: leads.length, name: l?.getAttribute('data-lead'), top: r?.top ?? null, h: r?.height ?? 0, text: (l?.textContent ?? '').trim().slice(0, 200), status: document.title }
           })
           const vh = heightOf(ctx, width)
-          if (m.n !== 1) c.fail('22', `${tag}: ${m.n} [data-lead]; exactly one`)
+          if (m.n !== 1) c.fail('22l', `${tag}: ${m.n} [data-lead]; exactly one`)
           else {
-            if (m.name !== lead) c.fail('22', `${tag}: the lead is "${m.name}", its chain reaches "${lead}"`)
-            if (m.top >= vh - 60) c.fail('22', `${tag}: the lead starts at ${Math.round(m.top)}px, not on the first screen`)
-            if (m.h < 20 || !m.text) c.fail('22', `${tag}: the lead is empty (${Math.round(m.h)}px, "${m.text}")`)
-            if (e.kind === 'experiment' && !m.text.includes(e.result.value)) c.fail('22', `${tag}: the result lead does not show "${e.result.value}"`)
-            if (e.kind === 'build' && lead === 'install' && !m.text.includes(e.install)) c.fail('22', `${tag}: the install lead does not show "${e.install}"`)
+            if (m.name !== lead) c.fail('22l', `${tag}: the lead is "${m.name}", its chain reaches "${lead}"`)
+            if (m.top >= vh - 60) c.fail('22l', `${tag}: the lead starts at ${Math.round(m.top)}px, not on the first screen`)
+            if (m.h < 20 || !m.text) c.fail('22l', `${tag}: the lead is empty (${Math.round(m.h)}px, "${m.text}")`)
+            if (e.kind === 'experiment' && !m.text.includes(e.result.value)) c.fail('22l', `${tag}: the result lead does not show "${e.result.value}"`)
+            if (e.kind === 'build' && lead === 'install' && !m.text.includes(e.install)) c.fail('22l', `${tag}: the install lead does not show "${e.install}"`)
           }
         } catch (err) {
-          c.fail('22', `${tag}: threw ${err.message.split('\n')[0]}`)
+          c.fail('22l', `${tag}: threw ${err.message.split('\n')[0]}`)
         } finally {
           await o.close()
         }
       }
     }
-
-    // the fixture's section is shown; its empty section never is
-    const shown = fx.sections.filter((s) => fx.entries.some((x) => x.e.section === s.id))
-    const empty = fx.sections.filter((s) => !shown.includes(s))
-    // section pages are PR 9's: hold the fixture's to them once the default build has any
-    const sectionRoute = ctx.lab.routes.find((r) => r.kind === 'section')
-    const sectionsBuilt = !!sectionRoute && (await ctx.get(sectionRoute.path)).status === 200
-    if (!sectionsBuilt) c.note('22', 'no section page answers yet (PR 9): the fixture section is checked on the home only')
-    else
-      for (const s of shown) {
-        const r = await ctx.get(`/lab/${s.id}`, { fixture: true })
-        if (r.status !== 200) c.fail('22', `fixture /lab/${s.id} answered ${r.status}; a section with entries must have its page`)
-      }
-    for (const s of empty) {
-      const r = await ctx.get(`/lab/${s.id}`, { fixture: true })
-      if (r.status !== 404) c.fail('22', `fixture /lab/${s.id} answered ${r.status}; an empty section must never be a page`)
-    }
-    const home = (await ctx.get('/lab', { fixture: true })).text
-    // the home shows a section by its title or a link to its page (PR 9's bands link it; PR 6's name it)
-    const onHome = (s) => home.includes(`href="/lab/${s.id}"`) || home.includes(`>${s.title}<`)
-    for (const s of shown) if (!onHome(s)) c.fail('22', `the fixture home does not show its section "${s.title}"`)
-    for (const s of empty) if (onHome(s)) c.fail('22', `the fixture home shows the empty section "${s.title}"`)
-    // and the default build never has them
-    for (const s of fx.sections) if ((await ctx.get(`/lab/${s.id}`)).status === 200) c.fail('22', `the default build serves the fixture's /lab/${s.id}`)
 
     // the interactive leads in the default build: one tab stop each, moved by the arrows
     const pages = await instrumentPages(ctx)
@@ -386,35 +363,35 @@ const fixture = {
     ]) {
       const route = pages.get(name)
       if (!route) {
-        c.note('22', `no page renders the ${name} instrument`)
+        c.note('22l', `no page renders the ${name} instrument`)
         continue
       }
       const o = await openPage(ctx, route.path, { width: 1440 })
       try {
         const k = await oneTabStop(o.page, sel)
-        if (k.missing) c.fail('22', `${route.path}: no ${sel}`)
+        if (k.missing) c.fail('22l', `${route.path}: no ${sel}`)
         else {
-          if (k.tab !== 0) c.fail('22', `${route.path}: the ${name} is not a tab stop (tabIndex ${k.tab})`)
-          if (k.inner) c.fail('22', `${route.path}: the ${name} holds ${k.inner} more tab stops; it must be one`)
-          if (!k.a0 || !k.a1 || k.a0 === k.a1) c.fail('22', `${route.path}: the arrow keys did not move the ${name}'s active item (${k.a0} → ${k.a1})`)
+          if (k.tab !== 0) c.fail('22l', `${route.path}: the ${name} is not a tab stop (tabIndex ${k.tab})`)
+          if (k.inner) c.fail('22l', `${route.path}: the ${name} holds ${k.inner} more tab stops; it must be one`)
+          if (!k.a0 || !k.a1 || k.a0 === k.a1) c.fail('22l', `${route.path}: the arrow keys did not move the ${name}'s active item (${k.a0} → ${k.a1})`)
         }
       } catch (err) {
-        c.fail('22', `${route.path}: threw ${err.message.split('\n')[0]}`)
+        c.fail('22l', `${route.path}: threw ${err.message.split('\n')[0]}`)
       } finally {
         await o.close()
       }
     }
-    c.note('22', `${fx.entries.length} fixture entries at 390 and 1440: ${fx.entries.map((x) => `${x.e.kind} → ${x.lead}`).join(', ')}`)
+    c.note('22l', `${fx.entries.length} fixture entries at 390 and 1440: ${fx.entries.map((x) => `${x.e.kind} → ${x.lead}`).join(', ')}`)
 
     // the leads' motion: rule M's (PR 10) once that file exists; here until then
-    if (mDefinedElsewhere(ctx.root)) c.note('22', 'lead motion is checked by rule M (another lane defines it)')
+    if (mDefinedElsewhere(ctx.root)) c.note('22l', 'lead motion is checked by rule M (another lane defines it)')
     else {
       const m = await leadMotion(ctx)
-      if (m.notBuilt) c.fail('22', `lead motion: not built (${m.notBuilt})`)
-      for (const f of m.fail ?? []) c.fail('22', `lead motion: ${f}`)
-      for (const n of m.notes ?? []) c.note('22', `lead motion: ${n}`)
+      if (m.notBuilt) c.fail('22l', `lead motion: not built (${m.notBuilt})`)
+      for (const f of m.fail ?? []) c.fail('22l', `lead motion: ${f}`)
+      for (const n of m.notes ?? []) c.note('22l', `lead motion: ${n}`)
     }
-    return c.result('22')
+    return c.result('22l')
   },
 }
 
