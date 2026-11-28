@@ -1052,7 +1052,9 @@ const rules = [
   rule('W', 'Whole-entry windows: every paragraph, contained wheel, a stack of 3 cascading, Esc closes the top, a press closes those above, prefixed ids'),
   rule('W2', 'Never over the link at any width or edge; 360/460 and min(60vh, 500px); 300 / 90 / 220ms; the safe triangle; re-placement; the phone sheet'),
   rule('Z', 'Unfurl cards: image, favicon, domain, 2-line title, 3-line description; a text card; the quiet card; zero cross-origin requests'),
-  rule('M', 'Motion: windows in 180ms (opacity 120) rising 6px from 0.98, cascaded from their side, out 120ms 4px down; reduced: opacity ≤ 120ms; the bands (PR 9)'),
+  // spelled out with its id, so lists.mjs (PR 9) sees rule M is defined here and leaves bandMotion
+  // to it rather than running it again under H1
+  { ...rule('M', 'Motion: windows in 180ms (opacity 120) rising 6px from 0.98, cascaded from their side, out 120ms 4px down; reduced: opacity ≤ 120ms; the bands (PR 9)'), id: 'M' },
 ]
 
 export default rules
