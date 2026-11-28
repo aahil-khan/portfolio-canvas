@@ -49,7 +49,8 @@ button.lab-name:focus-visible,
    Only with his recordings in `nameClips`. Under the scripts, in the tooltip's own frame: the hint
    (ten pips, "7 more…"), the find (a lock opening, on --mark under --accent-ink, the one fill), then
    what plays ("2 / 5", its caption, a moving meter) or the muted line. */
-.lab-name-tip[data-egg] { flex-direction: column; align-items: stretch; gap: 0; height: auto; padding: 0 14px 10px; max-width: min(360px, calc(100vw - 16px)); white-space: normal; }
+/* sized by its own content, not by the one-word wrapper it hangs from, up to 360px */
+.lab-name-tip[data-egg] { flex-direction: column; align-items: stretch; gap: 0; height: auto; padding: 0 14px 10px; width: max-content; max-width: min(360px, calc(100vw - 16px)); white-space: normal; }
 .lab-name-line { display: inline-flex; align-items: center; gap: 10px; height: 44px; white-space: nowrap; }
 .lab-name-tip[data-egg] .lab-name-line { height: 40px; }
 .lab-name-egg-live:empty { display: none; }
@@ -61,7 +62,9 @@ button.lab-name:focus-visible,
   transition: opacity 140ms var(--lab-ease);
 }
 @starting-style { .lab-name-egg { opacity: 0; } }
+.lab-name-egg > svg { flex: none; }
 .lab-name-egg-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.lab-name-egg[data-name-egg='hint'] .lab-name-egg-text { white-space: nowrap; }
 .lab-name-egg-text strong { color: inherit; font-weight: 700; }
 
 .lab-name-pips { display: inline-flex; gap: 3px; flex: none; }

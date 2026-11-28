@@ -586,6 +586,25 @@ async function ruleN(ctx, info, c) {
       await o.close()
     }
   }
+  // a returning finder on a desktop: hovering opens it at "press again", and the press plays
+  {
+    const tag = `fixture ${home.path} @1440 returning`
+    const o = await openPage(fx, home.path, { width: 1440, init: [instrument, [storage, { 'lab.nameEgg': '1' }]] })
+    const p = o.page
+    try {
+      await stubClips(o.context)
+      await hover(p)
+      let s = await p.evaluate(NAME_STATE)
+      if (s.egg !== 'ready') c.fail('N', `${tag}: hovering shows ${s.egg} (want "press again")`)
+      await pressName(p, 1, { gap: 300 })
+      s = await p.evaluate(NAME_STATE)
+      if (s.egg !== 'playing' || s.count !== '1 / 5') c.fail('N', `${tag}: the first press shows ${s.egg} "${s.count}" (want "1 / 5" playing)`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
   // a pause starts the count again; reduced motion stands still; a returning finder plays at once
   {
     const tag = `fixture ${home.path} @390 reduced motion`
@@ -613,13 +632,11 @@ async function ruleN(ctx, info, c) {
       // a new page: the find is remembered, and a press plays straight away
       await untilDone(p)
       await p.reload({ waitUntil: 'networkidle' })
-      await p.locator('button[data-name]').tap()
-      await sleep(300)
-      s = await st()
-      if (s.egg !== 'ready') c.fail('N', `${tag}: a returning finder's tooltip shows ${s.egg} (want "press again")`)
+      // on touch the tap that opens it is itself a press, so it plays straight away
       await pressName(p, 1, { tap: true, gap: 300 })
       s = await st()
-      if (s.egg !== 'playing') c.fail('N', `${tag}: a returning finder's press did not play (${s.egg})`)
+      if (s.egg !== 'playing') c.fail('N', `${tag}: a returning finder's first tap did not play (${s.egg})`)
+      if (s.count !== '1 / 5') c.fail('N', `${tag}: a new page starts at "${s.count}" (want "1 / 5")`)
       if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
     } catch (e) {
       c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
