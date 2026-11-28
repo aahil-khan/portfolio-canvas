@@ -17,7 +17,7 @@ const api = createLab(demo.lab, demo.bodies)
 
 test('routes() with demo on equals the mockup’s Lab.routes(), mapped to real paths', () => {
   const ours = api.routes().map((r) => r.path)
-  // real paths: `#/x` → `/lab/x`, with the three ids the demo set renames (DEMO_RENAMES)
+  // real paths: `#/x` → `/lab/x`, with the ids the demo set renames (DEMO_RENAMES)
   const theirs = mockupRoutes(loadMockup()).map(renamedPath)
   assert.deepEqual([...ours].sort(), [...theirs].sort())
   const kinds = (k: string) => api.routes().filter((r) => r.kind === k).length

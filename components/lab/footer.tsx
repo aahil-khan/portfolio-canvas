@@ -19,7 +19,7 @@ function buildSha(): string {
 
 /**
  * The footer: the Bareilly clock, links only to pages that exist (the front page, the Lab, the
- * desk; the colophon and "For AI agents" join with PR 15), and the build hash. Leaving the Lab is
+ * desk, the colophon and For AI agents), and the build hash. Leaving the Lab is
  * a full page load (`<a>`), so the Lab's look never follows a reader onto the canvas.
  */
 export function Footer({ copy }: { copy: Record<string, string> }) {
@@ -33,6 +33,11 @@ export function Footer({ copy }: { copy: Record<string, string> }) {
         <a href="/">{copy.footHome}</a>
         <Link href="/lab">{copy.footLab}</Link>
         <a href="/canvas">{copy.footDesk}</a>
+        {/* site pages, themed by the site's theme: full page loads too */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/colophon">{copy.footColophon}</a>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/agents">{copy.footAgents}</a>
         <span className="lab-foot-build">
           {copy.footBuild} <code data-build={sha}>{sha.slice(0, 7)}</code>
         </span>

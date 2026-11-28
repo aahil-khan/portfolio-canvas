@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 
 import { profile } from '@/content'
 
+import { twinPath } from '../lab/pages.ts'
 import { SITE_URL } from '../site.ts'
 
 /** Where the feed is served (`app/feed.xml/route.ts`). */
@@ -13,6 +14,11 @@ const TWITTER_IMAGE = { url: '/twitter-image', width: 1200, height: 630, alt: pr
 
 /** The feed as an alternate, which every page with its own `alternates` must repeat. */
 export const feedAlternate = { 'application/rss+xml': FEED_PATH }
+
+/** A page's alternates: the feed, and its `.md` twin (`app/md/[...path]/route.ts`), absolute. */
+export function pageAlternates(path: string) {
+  return { ...feedAlternate, 'text/markdown': `${SITE_URL}${twinPath(path)}` }
+}
 
 /**
  * The metadata every indexable page needs, in one shape: an absolute canonical, the feed link,
@@ -51,7 +57,7 @@ export function pageMeta({
   return {
     title,
     description,
-    alternates: { canonical: url, types: feedAlternate },
+    alternates: { canonical: url, types: pageAlternates(path) },
     openGraph: { type, url, title: shareTitle, description, siteName: profile.name, ...(ownImage ? {} : { images: [OG_IMAGE] }) },
     twitter: { card: 'summary_large_image', title: shareTitle, description, ...(ownImage ? {} : { images: [TWITTER_IMAGE] }) },
   }

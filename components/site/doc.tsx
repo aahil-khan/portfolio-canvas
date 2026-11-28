@@ -27,7 +27,7 @@ export function DocBar({ back }: { back: { href: string; label: string } }) {
        */}
       <Cursor />
 
-      <header className="bar" data-site-bar>
+      <header className="bar" data-site-bar data-doc-bar>
       <Link className="mark" href="/" aria-label={site.workPage.home}>
         {profile.initials}
       </Link>

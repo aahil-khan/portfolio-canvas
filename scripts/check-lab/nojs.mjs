@@ -2,10 +2,10 @@
  * Rule J: with JavaScript disabled, every route is complete. Lane module for scripts/check-lab.mjs
  * (API.md §11). Non-negotiable 5 for `/`, and the same promise for the Lab.
  *
- * Routes: `/` and every Lab route `scripts/lab-routes.ts` lists, so a new entry is covered with no
- * edit here. A route that does not answer 200 with HTML yet is skipped, with a note. Each at 390
- * and 1440. (The plan's other pages join this list when they are built; the route list is the
- * place to add them.)
+ * Routes: `/`, the site pages PR 15 added (`/agents`, `/colophon`: `SITE_PAGES` in agents.mjs), and
+ * every Lab route `scripts/lab-routes.ts` lists, so a new entry is covered with no edit here. A
+ * route that does not answer 200 with HTML yet is skipped, with a note. Each at 390 and 1440. (The
+ * plan's other pages join this list when they are built; the route list is the place to add them.)
  *
  * With JavaScript off:
  *   - **every paragraph**: each run of text in `main` that the page lays out with JavaScript on is
@@ -23,6 +23,8 @@
  *
  * Numbers are compared as `#`, so a clock or a count that a script refreshes is not a difference.
  */
+
+import { SITE_PAGES } from './agents.mjs'
 
 const WIDTHS = [
   { width: 390, height: 844 },
@@ -81,7 +83,7 @@ function survey() {
 }
 
 async function routesToCheck(ctx, notes) {
-  const paths = ['/', ...ctx.lab.routes.map((r) => r.path)]
+  const paths = ['/', ...SITE_PAGES, ...ctx.lab.routes.map((r) => r.path)]
   if (!ctx.lab.built) notes.push('no Lab loaders yet (PR 2): checking / only')
   const skipped = []
   const out = []

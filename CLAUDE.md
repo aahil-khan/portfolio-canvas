@@ -70,6 +70,7 @@ wrappers.
 | `profile.ts`, `projects.ts`, … | thin wrappers that type the JSON; components import from `@/content` as before |
 | `apps.ts`, `themes.ts`, `tutorial.ts`, `eggs.ts`, `props.ts`, … | still code — not editable in `/edit` |
 | `edit.ts` | the editor's own copy |
+| `pages/*.md`, `pages/credits.json` | `/agents` and `/colophon`: their prose (Markdown, through the Lab's pipeline; `::figure{of="…"}` places a block drawn from data, `lib/lab/pages.ts`) and the colophon's fonts and libraries. Their labels are `data/lab.json` → `copy.agents*` / `copy.colophon*`. Every page's `.md` twin, `llms.txt` and `llms-full.txt` come from `lib/lab/markdown-twin.ts`, never by hand |
 | `data/lab.json`, `lab/` | the Lab (`/lab`): its two switches (`public`, `demo`), its copy, sections, tags and entries; bodies are Markdown under `content/lab/`, the demo set under `content/lab/demo/`. **`content/lab/API.md` is the contract every Lab PR builds on.** Not in `/edit` until the Lab's editor PR. |
 
 The "wins" headline number is computed from `awards` (`{"derived":"wins"}` in `profile.json`).
