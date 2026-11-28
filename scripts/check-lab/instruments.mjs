@@ -1,8 +1,9 @@
 /**
- * The instruments' rules (plan PR 11): 22l (every lead working, in the fixture too) and 22h (the
- * haggle's fidelity), and `leadMotion`, the leads' half of rule M. Lane module for
+ * The instruments' rule (plan PR 11), 22h (the haggle's fidelity), and two checks other lanes' rules
+ * call: `leadChecks`, the leads' half of rule 22, and `leadMotion`, the leads' half of rule M. Lane module for
  * scripts/check-lab.mjs (API.md §11). Rule M belongs to PR 10 (previews.mjs), which calls
- * `leadMotion`; until that file defines M, rule 22l runs it.
+ * `leadMotion`, and PR 9's rule 22 (lists.mjs) is the place for `leadChecks`; until each is called
+ * there, rule 22h runs it.
  *
  *   leadMotion  Motion as DIRECTION's Lab table says, read through `getAnimations()` and frame sampling:
  *        - every lead draws once on first view: CSS animations `lab-draw-*`, 450ms on the one
@@ -13,7 +14,7 @@
  *          ≤ 120ms), and under reduced motion only fades, in ≤ 120ms;
  *        - a page change: the column fades and rises 8px over 240ms, the bar does not move;
  *        - the home's band stagger, once its bands exist (PR 9); a note until then.
- *   22l  Every lead working (rule 22 itself, the fixture's sections and bands, is PR 9's lists.mjs):
+ *   leadChecks  Every lead working (rule 22 itself, the fixture's sections and bands, is PR 9's):
  *        in the fixture build (`LAB_FIXTURE=kinds`) each kind's entry has the lead its chain reaches
  *        (`resolveLead`), on the first screen at 390 and 1440, the experiment showing its value and
  *        the build its install line; in the default build the board and the scenario list are each
@@ -125,7 +126,7 @@ function motionOf(samples) {
 
 /**
  * The leads' motion, as one function rule M calls (PR 10's scripts/check-lab/previews.mjs owns M).
- * Until a file defines M, rule 22l below runs it. Returns `{ fail, notes }`, or `{ notBuilt }`.
+ * Until a file defines M, rule 22h runs it (through leadChecks). Returns `{ fail, notes }`, or `{ notBuilt }`.
  */
 export async function leadMotion(ctx) {
     const info = await builtRoutes(ctx)
@@ -263,7 +264,13 @@ export async function leadMotion(ctx) {
     return c.result('M')
 }
 
-/** Whether another lane's file defines rule M (PR 10); until one does, rule 22l runs `leadMotion`. */
+/** Whether another lane's check file calls one of this file's exports (`leadChecks`, `leadMotion`). */
+function calledElsewhere(root, fn) {
+  const dir = path.join(root, 'scripts/check-lab')
+  return readdirSync(dir).some((f) => f.endsWith('.mjs') && f !== 'instruments.mjs' && new RegExp(`\\b${fn}\\s*\\(`).test(readFileSync(path.join(dir, f), 'utf8')))
+}
+
+/** Whether another lane's file defines rule M (PR 10); until one does, `leadChecks` runs `leadMotion`. */
 function mDefinedElsewhere(root) {
   const dir = path.join(root, 'scripts/check-lab')
   return readdirSync(dir).some((f) => f.endsWith('.mjs') && f !== 'instruments.mjs' && /\bid:\s*['"]M['"]/.test(readFileSync(path.join(dir, f), 'utf8')))
@@ -307,53 +314,63 @@ async function oneTabStop(page, sel) {
   }, sel)
 }
 
-const fixture = {
-  id: '22l',
-  title: 'Leads: every kind in the fixture reaches the lead its chain names, on the first screen; the board and the scenario list are each one tab stop; leads draw as DIRECTION says (until rule M runs leadMotion)',
-  needs: ['server', 'browser', 'fixture'],
-  async run(ctx) {
-    const c = collector(['22l'])
-    const fx = fixtureEntries(ctx.root)
-    const kinds = new Set(fx.entries.map((x) => x.e.kind))
-    for (const k of Object.keys(LEAD_CHAINS)) if (!kinds.has(k)) c.fail('22l', `the fixture has no ${k}`)
+/**
+ * Every lead working, as one function: in the fixture build each kind's entry has the lead its
+ * chain reaches, on the first screen at 390 and 1440 (the experiment showing its value, the build
+ * its install line); in the default build the board and the scenario list are each one tab stop
+ * moved by the arrow keys; and `leadMotion` while no file defines rule M. Rule 22 is PR 9's
+ * (lists.mjs) and is the place to call this; until it does, rule 22h runs it.
+ * Returns `{ fail, notes }`.
+ */
+export async function leadChecks(ctx) {
+  const fail = []
+  const notes = []
+  const c = { fail: (_, m) => fail.push(m), note: (_, m) => notes.push(m) }
+  if (!ctx.fixtureBase) notes.push('no fixture build in this run: its leads are not checked')
+  else {
+      const fx = fixtureEntries(ctx.root)
+      const kinds = new Set(fx.entries.map((x) => x.e.kind))
+      for (const k of Object.keys(LEAD_CHAINS)) if (!kinds.has(k)) c.fail('', `the fixture has no ${k}`)
 
-    for (const { e, path: p, lead } of fx.entries) {
-      if (!lead) {
-        c.fail('22l', `${p}: its chain (${LEAD_CHAINS[e.kind].join(' → ')}) reaches nothing`)
-        continue
-      }
-      for (const width of [390, 1440]) {
-        const tag = `fixture ${p} @${width}`
-        const o = await openPage(ctx, p, { width, contextOptions: {} }).catch((err) => ({ err }))
-        if (o.err) {
-          c.fail('22l', `${tag}: ${o.err.message.split('\n')[0]}`)
+      for (const { e, path: p, lead } of fx.entries) {
+        if (!lead) {
+          c.fail('', `${p}: its chain (${LEAD_CHAINS[e.kind].join(' → ')}) reaches nothing`)
           continue
         }
-        try {
-          // openPage loads from ctx.base; reload from the fixture server
-          await o.page.goto(ctx.fixtureBase + p, { waitUntil: 'networkidle' })
-          const m = await o.page.evaluate(() => {
-            const leads = [...document.querySelectorAll('[data-lead]')]
-            const l = leads[0]
-            const r = l?.getBoundingClientRect()
-            return { n: leads.length, name: l?.getAttribute('data-lead'), top: r?.top ?? null, h: r?.height ?? 0, text: (l?.textContent ?? '').trim().slice(0, 200), status: document.title }
-          })
-          const vh = heightOf(ctx, width)
-          if (m.n !== 1) c.fail('22l', `${tag}: ${m.n} [data-lead]; exactly one`)
-          else {
-            if (m.name !== lead) c.fail('22l', `${tag}: the lead is "${m.name}", its chain reaches "${lead}"`)
-            if (m.top >= vh - 60) c.fail('22l', `${tag}: the lead starts at ${Math.round(m.top)}px, not on the first screen`)
-            if (m.h < 20 || !m.text) c.fail('22l', `${tag}: the lead is empty (${Math.round(m.h)}px, "${m.text}")`)
-            if (e.kind === 'experiment' && !m.text.includes(e.result.value)) c.fail('22l', `${tag}: the result lead does not show "${e.result.value}"`)
-            if (e.kind === 'build' && lead === 'install' && !m.text.includes(e.install)) c.fail('22l', `${tag}: the install lead does not show "${e.install}"`)
+        for (const width of [390, 1440]) {
+          const tag = `fixture ${p} @${width}`
+          const o = await openPage(ctx, p, { width, contextOptions: {} }).catch((err) => ({ err }))
+          if (o.err) {
+            c.fail('', `${tag}: ${o.err.message.split('\n')[0]}`)
+            continue
           }
-        } catch (err) {
-          c.fail('22l', `${tag}: threw ${err.message.split('\n')[0]}`)
-        } finally {
-          await o.close()
+          try {
+            // openPage loads from ctx.base; reload from the fixture server
+            await o.page.goto(ctx.fixtureBase + p, { waitUntil: 'networkidle' })
+            const m = await o.page.evaluate(() => {
+              const leads = [...document.querySelectorAll('[data-lead]')]
+              const l = leads[0]
+              const r = l?.getBoundingClientRect()
+              return { n: leads.length, name: l?.getAttribute('data-lead'), top: r?.top ?? null, h: r?.height ?? 0, text: (l?.textContent ?? '').trim().slice(0, 200), status: document.title }
+            })
+            const vh = heightOf(ctx, width)
+            if (m.n !== 1) c.fail('', `${tag}: ${m.n} [data-lead]; exactly one`)
+            else {
+              if (m.name !== lead) c.fail('', `${tag}: the lead is "${m.name}", its chain reaches "${lead}"`)
+              if (m.top >= vh - 60) c.fail('', `${tag}: the lead starts at ${Math.round(m.top)}px, not on the first screen`)
+              if (m.h < 20 || !m.text) c.fail('', `${tag}: the lead is empty (${Math.round(m.h)}px, "${m.text}")`)
+              if (e.kind === 'experiment' && !m.text.includes(e.result.value)) c.fail('', `${tag}: the result lead does not show "${e.result.value}"`)
+              if (e.kind === 'build' && lead === 'install' && !m.text.includes(e.install)) c.fail('', `${tag}: the install lead does not show "${e.install}"`)
+            }
+          } catch (err) {
+            c.fail('', `${tag}: threw ${err.message.split('\n')[0]}`)
+          } finally {
+            await o.close()
+          }
         }
       }
-    }
+      c.note('', `${fx.entries.length} fixture entries at 390 and 1440: ${fx.entries.map((x) => `${x.e.kind} → ${x.lead}`).join(', ')}`)
+  }
 
     // the interactive leads in the default build: one tab stop each, moved by the arrows
     const pages = await instrumentPages(ctx)
@@ -363,36 +380,34 @@ const fixture = {
     ]) {
       const route = pages.get(name)
       if (!route) {
-        c.note('22l', `no page renders the ${name} instrument`)
+        c.note('', `no page renders the ${name} instrument`)
         continue
       }
       const o = await openPage(ctx, route.path, { width: 1440 })
       try {
         const k = await oneTabStop(o.page, sel)
-        if (k.missing) c.fail('22l', `${route.path}: no ${sel}`)
+        if (k.missing) c.fail('', `${route.path}: no ${sel}`)
         else {
-          if (k.tab !== 0) c.fail('22l', `${route.path}: the ${name} is not a tab stop (tabIndex ${k.tab})`)
-          if (k.inner) c.fail('22l', `${route.path}: the ${name} holds ${k.inner} more tab stops; it must be one`)
-          if (!k.a0 || !k.a1 || k.a0 === k.a1) c.fail('22l', `${route.path}: the arrow keys did not move the ${name}'s active item (${k.a0} → ${k.a1})`)
+          if (k.tab !== 0) c.fail('', `${route.path}: the ${name} is not a tab stop (tabIndex ${k.tab})`)
+          if (k.inner) c.fail('', `${route.path}: the ${name} holds ${k.inner} more tab stops; it must be one`)
+          if (!k.a0 || !k.a1 || k.a0 === k.a1) c.fail('', `${route.path}: the arrow keys did not move the ${name}'s active item (${k.a0} → ${k.a1})`)
         }
       } catch (err) {
-        c.fail('22l', `${route.path}: threw ${err.message.split('\n')[0]}`)
+        c.fail('', `${route.path}: threw ${err.message.split('\n')[0]}`)
       } finally {
         await o.close()
       }
     }
-    c.note('22l', `${fx.entries.length} fixture entries at 390 and 1440: ${fx.entries.map((x) => `${x.e.kind} → ${x.lead}`).join(', ')}`)
 
     // the leads' motion: rule M's (PR 10) once that file exists; here until then
-    if (mDefinedElsewhere(ctx.root)) c.note('22l', 'lead motion is checked by rule M (another lane defines it)')
+    if (mDefinedElsewhere(ctx.root)) c.note('', 'lead motion is checked by rule M (another lane defines it)')
     else {
       const m = await leadMotion(ctx)
-      if (m.notBuilt) c.fail('22l', `lead motion: not built (${m.notBuilt})`)
-      for (const f of m.fail ?? []) c.fail('22l', `lead motion: ${f}`)
-      for (const n of m.notes ?? []) c.note('22l', `lead motion: ${n}`)
+      if (m.notBuilt) c.fail('', `lead motion: not built (${m.notBuilt})`)
+      for (const f of m.fail ?? []) c.fail('', `lead motion: ${f}`)
+      for (const n of m.notes ?? []) c.note('', `lead motion: ${n}`)
     }
-    return c.result('22l')
-  },
+  return { fail, notes }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -420,7 +435,7 @@ async function drive(page, offers) {
 
 const haggle = {
   id: '22h',
-  title: 'Haggle fidelity: A1, A9, A10, B1 and B13 meet the spec, and the page answers as lib/lab/haggle.ts does, with lab:cue counter and deal',
+  title: 'Haggle fidelity: A1, A9, A10, B1 and B13 meet the spec, and the page answers as lib/lab/haggle.ts does, with lab:cue counter and deal; and every lead working (until rule 22 calls leadChecks)',
   needs: ['server', 'browser'],
   async run(ctx) {
     const c = collector(['22h'])
@@ -476,10 +491,18 @@ const haggle = {
       await o.close()
     }
     c.note('22h', `module: ${fidelity().map((r) => `${r.id} ${r.ok ? 'ok' : 'FAIL'}`).join(', ')}; page: ${route.path}`)
+
+    // every lead working: rule 22's (PR 9's lists.mjs) once it calls leadChecks; here until then
+    if (calledElsewhere(ctx.root, 'leadChecks')) c.note('22h', 'the leads are checked by rule 22 (lists.mjs calls leadChecks)')
+    else {
+      const l = await leadChecks(ctx)
+      for (const f of l.fail) c.fail('22h', `leads: ${f}`)
+      for (const n of l.notes) c.note('22h', `leads: ${n}`)
+    }
     return c.result('22h')
   },
 }
 
-const rules = [fixture, haggle]
+const rules = [haggle]
 
 export default rules
