@@ -12,7 +12,6 @@ import { Demo } from './demo'
 import { Haggle, type LogWords } from './haggle'
 import { Install } from './install'
 import { Keyline, Logline } from './keyline'
-import { Drawn } from './live'
 import { Cover, Opening } from './opening'
 import { Passk, type PasskCopy } from './passk'
 import { SeriesProgress } from './progress'
@@ -32,7 +31,7 @@ import './instruments.css'
  * board, the haggle, the scenario browser, pass@k, the screens carousel, the demo's pause and the
  * install line's copy; the rest are figures that only draw. Controls that need JavaScript carry
  * `data-needs-js` (hidden under `scripting: none`); what stands in for them without it carries
- * `data-no-js`. Each lead draws once, on first view (`live.tsx`, `instruments.css`).
+ * `data-no-js`. Each lead draws once, from first paint (`[data-draw]` in `instruments.css`; why, `live.tsx`).
  *
  * Words come from the data (an entry's fields, a figure's `caption` and `data.copy`) or from the
  * Lab's copy (`lab.json`, the `instr*` block and the keys PR 2 wrote), passed in; nothing here is a
@@ -130,15 +129,15 @@ function draw(f: FigureData, copy: Copy): ReactNode {
   }
 }
 
-/** A figure in its frame: a box that draws on first view, then the words under it. */
+/** A figure in its frame: a box whose parts draw in a lead (never in a body), then the words under it. */
 function Framed({ f, copy, body }: { f: FigureData; copy: Copy; body: boolean }) {
   const inner = draw(f, copy)
   if (!inner) return null
   return (
     <>
-      <Drawn className="lab-instr box" data-box="" data-instrument={f.instrument}>
+      <div className="lab-instr box" data-box="" data-instrument={f.instrument}>
         {inner}
-      </Drawn>
+      </div>
       <Under f={f} as={body ? 'figcaption' : 'p'} />
     </>
   )
@@ -171,14 +170,14 @@ export function Lead({ entry: e, name, copy, figures, study, chapters, rendered 
   switch (name) {
     case 'board':
       return study ? (
-        <Drawn className="lab-instr box" data-box="" data-instrument="board">
+        <div className="lab-instr box" data-box="" data-instrument="board">
           <Board
             study={study}
             notes={topicNotes(e.id)}
             today={today}
             labels={{ label: copy.boardLabel, key: copy.boardKey, track: copy.topicTrack, hours: copy.instrHours, note: copy.topicNote, status: statusWords(copy) }}
           />
-        </Drawn>
+        </div>
       ) : null
     case 'logline': {
       const last = e.kind === 'study' ? e.log?.[e.log.length - 1] : undefined
@@ -186,9 +185,9 @@ export function Lead({ entry: e, name, copy, figures, study, chapters, rendered 
     }
     case 'progress':
       return chapters?.length ? (
-        <Drawn className="lab-instr box" data-box="" data-instrument="progress">
+        <div className="lab-instr box" data-box="" data-instrument="progress">
           <SeriesProgress chapters={chapters} label={copy.progressSeries} />
-        </Drawn>
+        </div>
       ) : e.kind === 'series' && e.premise ? (
         <Logline did={e.premise} />
       ) : null
@@ -219,15 +218,15 @@ export function Lead({ entry: e, name, copy, figures, study, chapters, rendered 
     }
     case 'install':
       return e.kind === 'build' && e.install ? (
-        <Drawn className="lab-instr box" data-box="" data-instrument="install">
+        <div className="lab-instr box" data-box="" data-instrument="install">
           <Install command={e.install} labels={{ copy: copy.instrCopy, copied: copy.instrCopied }} />
-        </Drawn>
+        </div>
       ) : null
     case 'result':
       return e.kind === 'experiment' ? (
-        <Drawn className="lab-instr box" data-box="" data-instrument="result">
+        <div className="lab-instr box" data-box="" data-instrument="result">
           <Result result={e.result} against={copy.instrAgainst} />
-        </Drawn>
+        </div>
       ) : null
     case 'cover':
       return e.lead?.cover ? <Cover image={e.lead.cover} /> : null

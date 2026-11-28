@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useSyncExternalStore, type ElementType, type ReactNode } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 
 import { track } from '@/lib/events'
-import { prefersReducedMotion, useReducedMotion } from '@/lib/motion/reduced'
+import { useReducedMotion } from '@/lib/motion/reduced'
 import { EASE_BEZIER, LAB, REDUCED, sec } from '@/lib/motion/tokens'
 
 /**
@@ -15,9 +15,9 @@ import { EASE_BEZIER, LAB, REDUCED, sec } from '@/lib/motion/tokens'
  * first paint, before hydration: a lead on the first screen never flashes drawn and then undrawn,
  * nothing is ever stuck undrawn where this island never hydrates (a page fetched into a preview
  * window), and with JavaScript off or reduced motion the lead is simply there. A figure in the body
- * does not draw. `Drawn` adds the "on first view" half for a lead that is not on the screen when
- * the page hydrates (a page restored scrolled down): its draw is rewound and paused, and plays the
- * first time a fifth of it scrolls into view.
+ * does not draw. A lead's top is on the first screen (rule 10), so the page's first paint is its
+ * first view, and nothing in script holds a draw back: a draw started on scroll could be caught
+ * half-transparent by a reader or the contrast check.
  *
  * **Enters and exits** inside an instrument (a new line in the haggle, a scenario swapped in) are
  * Motion's (`m`, under the Lab's `LazyMotion`), on `enter()`'s values: a preview window's 180ms
@@ -69,48 +69,6 @@ export function useEnter() {
     },
     exit: { opacity: 0, y: LAB.windowOut.drop, transition: { duration: sec(LAB.windowOut.duration), ease: EASE_BEZIER } },
   }
-}
-
-/** How much of a figure must be in view before it draws. */
-const IN_VIEW = 0.2
-
-/**
- * A lead that draws on first view. Server-rendered as a plain element holding its
- * children; the only thing the client adds is the pause-until-seen described above.
- */
-export function Drawn({ as: Tag = 'div', className, children, ...rest }: { as?: ElementType; className?: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
-  const ref = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const root = ref.current
-    if (!root || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return
-    const anims = () => root.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation && a.animationName.startsWith('lab-draw'))
-    const r = root.getBoundingClientRect()
-    const seen = r.top < innerHeight && r.bottom > 0
-    if (seen) return
-    const list = anims()
-    if (!list.length) return
-    for (const a of list) {
-      a.pause()
-      a.currentTime = 0
-    }
-    root.setAttribute('data-draw-wait', '')
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return
-        io.disconnect()
-        root.removeAttribute('data-draw-wait')
-        for (const a of list) a.play()
-      },
-      { threshold: IN_VIEW },
-    )
-    io.observe(root)
-    return () => io.disconnect()
-  }, [])
-  return (
-    <Tag ref={ref} className={className} data-drawn="" {...rest}>
-      {children}
-    </Tag>
-  )
 }
 
 /** The clipboard, and the old selection trick where the async API is missing or refused. */
