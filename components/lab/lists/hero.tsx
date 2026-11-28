@@ -112,7 +112,7 @@ export function Strip({ section, entries, today }: { section: Section; entries: 
                     {day ? <time dateTime={day}>{formatDay(day, today)}</time> : null}
                   </div>
                   <h3 className="lab-card-title">
-                    <Link className="lab-card-link" href={pathOf(e)}>
+                    <Link className="lab-card-link" href={pathOf(e)} data-preview={`entry:${e.id}`}>
                       {e.title}
                     </Link>
                   </h3>
