@@ -249,6 +249,7 @@ export function prepareBlow(o: Options): BlowRun {
   const { pieces, faders, hidden } = collect(stage, ground)
   const sx = o.origin.left + o.origin.width / 2
   const sy = o.origin.top + o.origin.height / 2
+  stage.dataset.origin = `${Math.round(sx)},${Math.round(sy)}`
   const diag = Math.hypot(innerWidth, innerHeight)
   const D = o.clip.duration
   const from = o.clip.blowFrom ?? 0

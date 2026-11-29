@@ -182,10 +182,13 @@ Synthesised via Web Audio. **Zero audio files, with one exception: his own recor
 arrival. One `AudioContext`, unlocked on first gesture. This must never be startling.
 
 **The one exception: his own recordings.** The Lab's easter egg on his name plays recordings of
-his voice (`nameClips` in `content/data/lab.json`, files in `public/audio/name/`; see "The name"
-below). It ships with none. They play through one `<audio>` element (`playClip()` in
-`lib/audio.ts`), fetched only by the press that plays each, at 0.6 of Master: a voice recorded on
-a phone lands near full scale, and at Master alone it would sit over the cues and the radio. The
+his voice (13 of them, sealed in `content/lab/egg/` and served only by `/api/lab/egg`; see "The
+name" below). They play through one `<audio>` element (`playClip()` in `lib/audio.ts`), fetched
+only by the press that plays each, at 0.6 of Master: a voice recorded on a phone lands near full
+scale, and at Master alone it would sit over the cues and the radio. A clip's make-up `gain` from
+its manifest (+3.4 dB on the blow) raises that volume, never past 1. **Levels** (Aahil, 28 Nov,
+night: "the volume jump is the joke"): 1–9 at −20 LUFS; 10–13 recorded ~25 dB hotter and clipped
+on purpose, kept at about −11 LUFS with their distortion; every file's true peak ≤ −1 dBTP. The
 synthesised take of the name (Kokoro, #53) is gone (Aahil, 28 Nov, evening: "ditch the name voice
 completely").
 
@@ -494,8 +497,10 @@ pronounces it.
 
 **The easter egg** (Aahil, 28 Nov, evening: "on clicking the name like 10 times, unlock … then
 subsequently clicking would play each of these new recordings in order … make it configurable …
-and obvious that its an easter egg"). Only while `nameClips` holds a recording; with none there is
-no egg at all, and nothing hints at one. The rule is `lib/lab/name-egg.ts`.
+and obvious that its an easter egg"). Only while the server holds the key (`LAB_EGG_KEY`) and a
+sealed manifest; without them there is no egg at all, nothing hints at one, and its routes 404.
+The count is `lib/lab/name-egg.ts`; the list, its captions and its effects are the manifest's
+(`lib/lab/egg/manifest.ts`), which reaches a browser only after the tenth press.
 
 - **Counting**: every press on the name (a click, a tap, Enter) counts, and keeps the tooltip open.
   From the **3rd** a row under the scripts hints: ten 7px pips filling with ink and "7 more…"
@@ -507,13 +512,37 @@ no egg at all, and nothing hints at one. The rule is `lib/lab/name-egg.ts`.
   open. After 2.6s it settles to "Press the name again for the next one". The find is remembered
   (`lab.nameEgg`, local storage) and recorded with the canvas's trophies (`own-voice` in
   `canvas.eggs`), so the terminal's `eggs` lists it.
-- **Then**: each press plays the next recording in the list's order, wrapping round from the last to
-  the first; a press while one plays stops it and plays the next. The row shows **2 / 5**, the
-  caption (ellipsised) and the canvas's three-bar meter, moving while it sounds and still under
-  reduced motion. A Mute the reader set turns a press into "Muted. Unmute in the Sound menu to hear
-  it", and the next recording waits.
-- **Adding and removing**: a file in `public/audio/name/` and a row in `nameClips`
-  (`{ src, caption }`, caption ≤ 60 characters), held by `validateNameClips` in `lib/edit/rules.ts`.
+- **Then**: each press plays the next recording in the list's order (the 11th press plays the
+  first); a press while one plays stops it and plays the next. The row shows **11 / 13**, the
+  caption as a subtitle (wrapping, up to three lines; a long clip's follows along in parts at its
+  segment times) and the canvas's three-bar meter, moving while it sounds and still under reduced
+  motion. A loud clip's caption is set heavier and shakes by at most 1.5px with the level, never
+  under reduced motion. A Mute the reader set turns a press into "Muted. Unmute in the Sound menu
+  to hear it", and the next recording waits. A list without a blow plays straight through and wraps.
+- **The blow** (Aahil, 28 Nov, night: "during those 2 seconds blow away everything on the site and
+  just leave a small play button"). While the `blow` clip sounds, from `blowFrom` (his breath in,
+  then 1.34 s in, the gust), every visible block flies off from the name's position: pushed away,
+  tumbling (at most 420°/s), fading. The force is the clip's own envelope (measured into the
+  manifest), so a nearer block lets go first and a stronger gust throws harder; during the inhale
+  blocks lean up to 4px toward the name. Blocks are snapshotted once and moved by WAAPI transforms
+  and opacity only, on the clip's clock: no reflow, no `backdrop-filter`. Large painted boxes fade
+  in the blow's last third. When it ends the page is the ground (`--canvas-base`) and one **44px
+  play button** where the name was: `--raised`, the 2px `--box-edge`, 12px radius, the box's hard
+  offset, `--mark` under `--accent-ink` while the finale plays. Under reduced motion nothing flies:
+  the page fades out with the breath.
+- **The finale**: the button plays the `finale` clip, its caption under the button in the tooltip's
+  frame with "13 / 13". When it ends, a full load of `/lab` from the top (the egg's history entry
+  replaced), the count started again (`lab.nameEgg` cleared) and the `own-voice` trophy kept.
+  **Escape**, or the browser's **Back**, at any point of the blow or the lone button puts the page
+  back as it was, no reload, the egg still found.
+- **Private** (Aahil: "ensure nothing else can reach these recordings, last time brave search picked
+  up my meme photo"). The repo is public, so the clips and the manifest are AES-256-GCM ciphertext
+  at rest, each clip named by its ciphertext's hash. The manifest answers only a same-origin POST;
+  a clip only an `<audio>` request; anything else 404s; every egg response is `noindex, nofollow,
+  noarchive, nosnippet`, private, inline. `/api/lab/egg` is in robots.txt's Disallow. `check:lab`
+  rule EG proves no hash, caption or audio reaches `public/`, a chunk or a prerendered page.
+- **Adding and removing**: `npm run egg` (list, add, remove, move, caption, flags), held by
+  `validateEggManifest`: at most one `blow`, the `finale` right after it.
   `.claude/skills/update-content/SKILL.md` says how.
 
 ### Demo content
