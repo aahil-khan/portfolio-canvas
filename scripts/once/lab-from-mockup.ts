@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url'
 
 import sharp from 'sharp'
 
+import { sortLabCopy } from '../../lib/edit/rules.ts'
 import { DEMO_CONTENT, DEMO_PUBLIC } from '../../lib/lab/visibility.ts'
 import { DEMO_RENAMES, loadMockup, MOCK, txt, type Any } from './mockup.ts'
 
@@ -331,7 +332,7 @@ async function main() {
   const labFile = path.join(ROOT, 'content/data/lab.json')
   const lab = JSON.parse(fs.readFileSync(labFile, 'utf8'))
   lab.copy = { ...chromeCopy(L), ...lab.copy }
-  write(labFile, lab)
+  write(labFile, sortLabCopy(lab))
 
   // --- the fixture: its own set of sections and entries, ids `fx-…`
   const F = loadMockup(true)

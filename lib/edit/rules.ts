@@ -18,6 +18,17 @@ import { validateSite } from './site-rules.ts'
 
 export { validateSite }
 
+/**
+ * `lab.json` with `copy`'s keys in code-unit order (`Array.sort`). PRs that each add copy then
+ * add it in different places, instead of all at the end, where every pair of them conflicts.
+ * Everything that writes `lab.json`'s copy goes through this.
+ */
+export function sortLabCopy<T>(lab: T): T {
+  const copy = (lab as { copy?: unknown } | null)?.copy
+  if (!copy || typeof copy !== 'object' || Array.isArray(copy)) return lab
+  return { ...lab, copy: Object.fromEntries(Object.entries(copy).sort(([a], [b]) => (a < b ? -1 : 1))) }
+}
+
 type Obj = Record<string, unknown>
 const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {})
 const arr = <T = Obj>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
@@ -107,6 +118,10 @@ export function validateLabPart(set: Partial<ContentSet>, fileExists: (publicPat
   issues.push(...labFileIssues(set.lab))
   for (const [k, v] of Object.entries(obj(obj(set.lab).copy)))
     if (typeof v !== 'string' || !v.trim()) issues.push({ path: `lab.copy.${k}`, message: 'every line of the Lab’s copy is words', file: fileOf('lab') })
+  const keys = Object.keys(obj(obj(set.lab).copy))
+  const late = keys.find((k, i) => i > 0 && k < keys[i - 1])
+  if (late !== undefined)
+    issues.push({ path: `lab.copy.${late}`, message: `the Lab’s copy is kept in key order: move ${late} to its sorted place (Array.sort order)`, file: fileOf('lab') })
   if (!Array.isArray(set.labTerms)) issues.push({ path: 'labTerms', message: 'the glossary must be a list', file: fileOf('labTerms') })
   for (const id of ['labFigures', 'labUnfurls'] as const)
     if (set[id] === null || typeof set[id] !== 'object' || Array.isArray(set[id]))
