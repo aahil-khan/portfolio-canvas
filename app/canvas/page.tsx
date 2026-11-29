@@ -11,6 +11,8 @@ import { validateContent } from '@/content/validate'
 import { consoleHelloScript } from '@/lib/console-hello'
 import { pageMeta } from '@/lib/seo/meta'
 
+import '../desktop.css'
+
 /*
  * Content is checked here, at module scope. This runs while `next build` prerenders the page,
  * so bad content fails the build instead of rendering a blank card in production — and in dev

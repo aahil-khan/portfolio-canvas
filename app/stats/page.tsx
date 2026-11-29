@@ -15,6 +15,7 @@ import {
   type PingDiag,
 } from '@/lib/store'
 
+import '../desktop.css'
 import '../resume/resume.css'
 import '../work/work.css'
 import './stats.css'

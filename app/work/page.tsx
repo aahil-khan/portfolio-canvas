@@ -7,6 +7,7 @@ import { itemListLd, jsonLd } from '@/lib/seo/json-ld'
 import { pageMeta } from '@/lib/seo/meta'
 import { SITE_URL } from '@/lib/site'
 
+import '../desktop.css'
 import '../site.css'
 
 /*

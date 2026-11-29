@@ -5,6 +5,7 @@ import { DocBar, DocFoot } from '@/components/site/doc'
 import { profile } from '@/content'
 import { errors } from '@/content/errors'
 
+import './desktop.css'
 import './site.css'
 import './errors.css'
 
