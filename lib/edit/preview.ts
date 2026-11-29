@@ -32,8 +32,9 @@ const TAGS = new Set([
 ])
 const VOID = new Set(['hr', 'br', 'img'])
 const ATTRS = new Set(['href', 'src', 'alt', 'width', 'height', 'id', 'title', 'loading', 'decoding', 'aria-label', 'align', 'start'])
-const SAFE_URL = /^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i
-const SAFE_SRC = /^\/(?!\/)/
+/** `/\\host` is read by browsers as `//host`, so a path may start with neither `//` nor `/\\`. */
+const SAFE_URL = /^(?:https?:\/\/|mailto:|\/(?![/\\])|#)/i
+const SAFE_SRC = /^\/(?![/\\])/
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 const kebab = (k: string) => (k.startsWith('--') ? k : k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))

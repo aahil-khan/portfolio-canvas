@@ -7,7 +7,8 @@ import { FILES, LAB_BODY_DIR } from '../../content/schema/index.ts'
  *   - a Lab body: `content/lab/<section>/<slug>.md` or `content/lab/<section>/<parent>/<slug>.md`,
  *     every segment an id (lowercase letters, digits, dashes), never under `demo/`, `fixture/` or
  *     `egg/`, and never `content/lab/API.md`, which is one level up and so never matches;
- *   - `content/lab/egg/*.bin` and its manifest, only when the egg module asks (`{ egg: true }`).
+ *   - `content/lab/egg/*.bin` (the clips and `manifest.bin`, all ciphertext), only when the egg
+ *     module asks (`{ egg: true }`).
  *
  * Each refusal is named, so a test can hold each one. The checks before the shape are not
  * redundant with it: they are what a path that slipped past a looser shape would hit first, and
@@ -25,7 +26,11 @@ const BODY = new RegExp(`^${LAB_BODY_DIR}/${SEG}(?:/${SEG})?/${SEG}\\.md$`)
 /** Directories beside the bodies that are not the real set's (API.md, `RESERVED_IDS`), and the egg. */
 const NOT_BODIES = new Set(['demo', 'fixture', 'egg'])
 export const EGG_DIR = `${LAB_BODY_DIR}/egg`
-const EGG = new RegExp(`^${EGG_DIR}/(?:[a-z0-9][a-z0-9-]{0,63}\\.bin|manifest\\.json)$`)
+/**
+ * Ciphertext only: each clip and the manifest are `.bin`. The repo is public, so captions, order
+ * and names are never committed in the clear, and no plaintext path here is ever writable.
+ */
+const EGG = new RegExp(`^${EGG_DIR}/(?:[a-z0-9][a-z0-9-]{0,63}|manifest)\\.bin$`)
 
 const WRITABLE_JSON = new Set(FILES.filter((f) => !f.readOnly).map((f) => f.path))
 

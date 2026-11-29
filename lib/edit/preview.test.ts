@@ -61,3 +61,19 @@ test('the allowlist writer drops what a body cannot produce', () => {
   `)
   assert.equal(html, '<div>alert(1)<a>bad</a><img alt="a&quot;b"><span style="color:var(--ink)">&lt;b&gt;</span></div>')
 })
+
+test('a path that browsers read as another host (/\\x.com, //x.com) is dropped from href and src', () => {
+  const html = inChild<string>(`
+    const { toHtml } = await import(${JSON.stringify(MOD)})
+    const React = await import('react')
+    const h = React.createElement
+    out(toHtml(h('p', null,
+      h('a', { href: '/\\\\x.com' }, 'a'),
+      h('a', { href: '//x.com' }, 'b'),
+      h('img', { src: '/\\\\x.com/p.png', alt: 'c' }),
+      h('a', { href: '/lab/ok' }, 'd'),
+      h('img', { src: '/lab/ok.webp', alt: 'e' }),
+    )))
+  `)
+  assert.equal(html, '<p><a>a</a><a>b</a><img alt="c"><a href="/lab/ok">d</a><img src="/lab/ok.webp" alt="e"></p>')
+})

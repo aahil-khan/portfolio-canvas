@@ -26,4 +26,12 @@ test('the allowlist: the listed JSON and the real set\'s bodies; the egg only fo
   assert.ok(ok('content/lab/egg/one.bin', { egg: true }))
   assert.ok(!ok('content/lab/egg/../one.bin', { egg: true }))
   assert.ok(!ok('content/lab/egg/x.md', { egg: true }))
+  assert.ok(ok('content/lab/egg/manifest.bin', { egg: true }))
+  assert.ok(!ok('content/lab/egg/manifest.bin'))
+})
+
+test('the egg has no plaintext path: manifest.json is refused, even for the egg', () => {
+  assert.ok(!checkPath('content/lab/egg/manifest.json', { egg: true }).ok)
+  assert.ok(!checkPath('content/lab/egg/manifest.json').ok)
+  assert.ok(!checkPath('content/lab/egg/captions.txt', { egg: true }).ok)
 })

@@ -118,7 +118,7 @@ for (const [why, path] of [
   ['the read-only unfurls', 'content/data/lab-unfurls.json'],
   ['a file that is not markdown', 'content/lab/bench/first.txt'],
   ['an upper-case segment', 'content/lab/Bench/first.md'],
-  ['the egg, from the content route', 'content/lab/egg/manifest.json'],
+  ['the egg, from the content route', 'content/lab/egg/manifest.bin'],
 ] as const)
   test(`a write outside the allowlist is refused: ${why}`, async () => {
     const git = seeded()
