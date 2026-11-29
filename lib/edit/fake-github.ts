@@ -30,6 +30,9 @@ export interface FakeGit extends Git {
   commits(): number
   lastMessage(): string
   read(path: string): string
+  readBytes(path: string): Uint8Array
+  /** Every commit, oldest first. */
+  commitShas(): string[]
   has(path: string): boolean
   failNextCommit(): void
 }
@@ -134,6 +137,8 @@ export function fakeGit(initial: Record<string, Uint8Array>, { modes = {} }: { m
     commits: () => all.size,
     lastMessage: () => at(head).message,
     read: (path) => new TextDecoder().decode(at(head).files.get(path)),
+    readBytes: (path) => at(head).files.get(path) ?? new Uint8Array(),
+    commitShas: () => [...all.keys()],
     has: (path) => at(head).files.has(path),
     failNextCommit: () => {
       failNext = true

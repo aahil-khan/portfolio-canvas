@@ -4,7 +4,7 @@
  * `seal.ts`) and reaches a browser only after the tenth press, from `POST /api/lab/egg`.
  *
  * `validateEggManifest` is the one validator. `npm run egg` calls it before it writes, the route
- * calls it before it answers, `content:check` and the build call it, and `/edit` will (plan PR 14).
+ * calls it before it answers, `content:check` and the build call it, and `/edit` calls it before every save (`lib/edit/egg.ts`).
  *
  * Plain TypeScript with no imports, so Node's tests and the script load it directly, and a client
  * module may import its types and helpers without pulling anything of the server's along.
