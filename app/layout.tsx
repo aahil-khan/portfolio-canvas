@@ -10,7 +10,7 @@ import { SITE_URL } from '@/lib/site'
 import { feedAlternate } from '@/lib/seo/meta'
 
 import './globals.css'
-import './desktop.css'
+import './shared.css'
 
 /*
  * Self-hosted, never a CDN (design/DIRECTION.md). The file is Google Fonts' latin subset of the

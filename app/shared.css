@@ -1,0 +1,153 @@
+/*
+ * The part of the desk's CSS that every page needs, the Lab included: the cursor dot, the mobile
+ * shell's pre-hydration guard, `.lede`, and the door between the canvas and the Lab. Moved here
+ * verbatim from desktop.css, which only the desk's own routes import, so a Lab page no longer
+ * blocks its first paint on the canvas's stylesheet (plan PR 17's perf PR). The root layout
+ * imports this right after globals.css, where desktop.css used to be.
+ */
+
+.lede {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--ink) !important;
+}
+
+/* ---------- cursor ---------- */
+#cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--canvas-base) 75%, transparent);
+  pointer-events: none;
+  z-index: 200;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.16s ease, width 0.18s var(--ease-out), height 0.18s var(--ease-out),
+    background 0.18s ease;
+}
+#cursor.on {
+  opacity: 1;
+}
+#cursor.big {
+  width: 22px;
+  height: 22px;
+  background: transparent;
+  border: 2px solid var(--ink);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--canvas-base) 80%, transparent),
+    inset 0 0 0 1.5px color-mix(in srgb, var(--canvas-base) 80%, transparent);
+}
+#cursor.precise {
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 1.5px var(--ink),
+    0 0 0 3px color-mix(in srgb, var(--canvas-base) 75%, transparent);
+}
+/*
+ * One owner for cursor suppression. `:has(#viewport)` carries ID-level specificity, so no
+ * `.cmdk` rule — `!important` or not — can ever win against it. Anything that needs the real
+ * cursor back has to be excused here rather than fighting from the other end.
+ */
+@media (hover: hover) and (pointer: fine) {
+  body:has(#viewport):not(:has(.cmdk)):not(:has(.lb)),
+  body:has(#viewport):not(:has(.cmdk)):not(:has(.lb)) * {
+    cursor: none !important;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  #cursor {
+    display: none;
+  }
+}
+
+/*
+ * Pre-hydration guard. The server can't know the viewport, so a phone briefly receives the
+ * canvas markup. This hides it during that frame — an empty page beats a 717px dock crushed
+ * into a 390px screen — until React swaps shells.
+ */
+html[data-mobile] #viewport,
+html[data-mobile] #pill,
+html[data-mobile] #dock,
+html[data-mobile] #zoom-controls,
+html[data-mobile] #coach,
+html[data-mobile] #cursor {
+  display: none !important;
+}
+
+/*
+ * Same bargain as the command palette: the viewer gets the REAL cursor back. The decorative dot
+ * is z-index 200 and this is 400, so `cursor: none` would leave no visible pointer at all.
+ */
+body:has(.lb) #cursor {
+  display: none;
+}
+
+/*
+ * The palette gets the REAL cursor back. The custom dot is z-index 200 and the palette is 300,
+ * so the dot rendered behind the panel while `cursor: none` suppressed the native one — no
+ * visible pointer at all. A text field also wants an I-beam and rows want a pointer, which a
+ * decorative dot cannot express.
+ */
+body:has(.cmdk) #cursor {
+  display: none;
+}
+
+/*
+ * The surface the window becomes: fixed over everything, outside the transformed world (no
+ * backdrop-filter, nothing to repaint on pan). Shown by `data-door` on <html>: "out" once the
+ * window has grown into it, "back" while the desk restores behind it.
+ */
+.door-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  background: var(--door-ground);
+  pointer-events: none;
+}
+html[data-door='out'] .door-veil,
+html[data-door='back'] .door-veil { display: block; pointer-events: auto; }
+html[data-mobile] .door-veil { display: none; }
+
+/*
+ * The View Transitions. `lab-door` is the window on one side and the surface on the other; the
+ * group carries the rect from one to the other with the one easing (DOOR.morph, 380ms). The rest
+ * of the page is the same before and after, so it holds still rather than crossfading with itself.
+ * The snapshots crossfade on the same curve, so colour and rect settle together. The surface's
+ * snapshot fills its group; the window's keeps its aspect, top-anchored and clipped, so its title
+ * bar leads.
+ */
+html[data-door-vt]::view-transition-old(root),
+html[data-door-vt]::view-transition-new(root) { animation: none; }
+html[data-door-vt]::view-transition-group(lab-door) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: clip;
+}
+html[data-door-vt]::view-transition-old(lab-door),
+html[data-door-vt]::view-transition-new(lab-door) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-door-vt='out']::view-transition-new(lab-door),
+html[data-door-vt='back']::view-transition-old(lab-door) { height: 100%; }
+
+/* Coming back from the Lab: the two pages crossfade, ground to ground (DOOR.fade, 180ms) */
+html[data-door='back']::view-transition-old(root),
+html[data-door='back']::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Reduced motion: no surface and no morph, only the pages' crossfade, at most 120ms */
+@media (prefers-reduced-motion: reduce) {
+  html[data-door='back'] .door-veil { display: none; }
+  html[data-door='back']::view-transition-old(root),
+  html[data-door='back']::view-transition-new(root) { animation-duration: 120ms; }
+}

@@ -6,6 +6,7 @@ import { getLab } from '@/lib/lab/content'
 import { pageHead } from '@/lib/lab/pages'
 import { pageMeta } from '@/lib/seo/meta'
 
+import '../desktop.css'
 import '../site.css'
 import '../prose.css'
 

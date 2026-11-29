@@ -11,6 +11,7 @@ import { editCopy } from '@/content/edit'
 import { devFake, editConfig } from '@/lib/edit/config'
 import { COOKIE, unseal } from '@/lib/edit/session'
 
+import '../desktop.css'
 import './edit.css'
 
 /*
