@@ -4,7 +4,7 @@ import { apps, dockLayout, labApp } from '@/content/apps'
 import type { DockNode } from '@/content/apps'
 import type { AppDef } from '@/content/types'
 import { getLab, homeBands, latest, pathOf } from '@/lib/lab/content'
-import { noun } from '@/lib/lab/lists'
+import { noun, onePerFamily } from '@/lib/lab/lists'
 import { plainInline } from '@/lib/lab/text'
 import type { Entry } from '@/lib/lab/types'
 import { bareillyToday, formatDay, kindWords } from '@/lib/lab/view'
@@ -52,11 +52,14 @@ function door(e: Entry, today: string): DoorEntry {
 
 const sectionTitle = (id: string) => getLab().sections.find((s) => s.id === id)?.title ?? id
 
-/** `/`'s From the Lab band: the three newest entries of any kind, and every shown section. */
+/**
+ * `/`'s From the Lab band: the three newest entries of any kind, at most one per series or study
+ * (a chapter stands for its series), and every shown section.
+ */
 export function bandDoor(today = bareillyToday()) {
   const { copy } = getLab()
   return {
-    latest: latest(3).map((e) => ({ ...door(e, today), section: sectionTitle(e.section) })),
+    latest: onePerFamily(latest(Infinity), 3).map((e) => ({ ...door(e, today), section: sectionTitle(e.section) })),
     sections: homeBands().map((b) => ({
       href: `/lab/${b.section.id}`,
       title: b.section.title,

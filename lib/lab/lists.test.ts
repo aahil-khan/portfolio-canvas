@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { byYear, counted, holdsWords, kindCounts, kindLabel, kindParam, letterOf, lettersOf, listJoin, sectionGroups, splitLink, stripOf, tagged } from './lists.ts'
+import { byYear, counted, holdsWords, kindCounts, kindLabel, kindParam, letterOf, lettersOf, listJoin, onePerFamily, sectionGroups, splitLink, stripOf, tagged } from './lists.ts'
 import type { Entry, Term } from './types.ts'
 
 const copy = {
@@ -139,4 +139,12 @@ test('kindParam accepts only a kind the index lists', () => {
   assert.equal(kindParam('build', ['build', 'essay']), 'build')
   assert.equal(kindParam('study', ['build', 'essay']), 'all')
   assert.equal(kindParam(null, ['build']), 'all')
+})
+
+test('onePerFamily: the newest of any kind, a chapter standing for its series and a note for its study', () => {
+  const newest = [...entries].filter((e) => e.published).sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''))
+  // c1 (28 Nov) stands for the series, so c2 and the series itself are skipped; n2 stands for the study
+  assert.deepEqual(onePerFamily(newest, 3).map((e) => e.id), ['c1', 'n2', 'other'])
+  assert.deepEqual(onePerFamily(newest, 10).map((e) => e.id), ['c1', 'n2', 'other', 'loose'])
+  assert.deepEqual(onePerFamily([], 3), [])
 })

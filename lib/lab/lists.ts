@@ -114,6 +114,25 @@ export function stripOf(entries: readonly Entry[], section: string, n = 3): Entr
     .map((g) => g.entry)
 }
 
+/**
+ * The newest `n` entries of any kind, at most one per family: a chapter stands for its series and a
+ * note for its study, so a series that just gained three chapters takes one row, not three, and the
+ * next row comes from elsewhere. Whichever of a family is newest is the one shown (the newest
+ * chapter, or the series itself if nothing under it is newer). `newestFirst` order in, the same out.
+ */
+export function onePerFamily(newest: readonly Entry[], n: number): Entry[] {
+  const seen = new Set<string>()
+  const out: Entry[] = []
+  for (const e of newest) {
+    const family = ('parent' in e && e.parent) || e.id
+    if (seen.has(family)) continue
+    seen.add(family)
+    out.push(e)
+    if (out.length === n) break
+  }
+  return out
+}
+
 /** The index: published entries grouped by the year they were written, newest year first. */
 export function byYear(entries: readonly Entry[]): { year: string; entries: Entry[] }[] {
   const out: { year: string; entries: Entry[] }[] = []
