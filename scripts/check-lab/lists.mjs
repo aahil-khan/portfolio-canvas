@@ -16,7 +16,9 @@
  *   22  the fixture (`LAB_FIXTURE=kinds`): its new section appears (home band and page), every
  *       kind's entry renders its template with one lead on the first screen, the index lists the
  *       fixture's entries and offers the experiment kind; an empty section (fx-empty, and
- *       Experiments, which holds nothing in either build) never appears.
+ *       Experiments, which holds nothing in either build) never appears. Then the instruments'
+ *       half, from instruments.mjs: `leadChecks(ctx)` (every lead working) and `haggleChecks(ctx)`
+ *       (the haggle runs its spec).
  *
  * `bandMotion(ctx)` holds the home's band reveal to DIRECTION ("Motion and hover timing"): rows of a
  * band below the fold wait hidden and rise 8px over 240ms, 30ms apart, on the one easing, the first
@@ -42,6 +44,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { haggleChecks, leadChecks } from './instruments.mjs'
 import { builtRoutes, collector, openPage, sleep } from './layout.mjs'
 
 /** Words that date a page: the home and sections must read the same in a month (mockup H2, H3). */
@@ -624,15 +627,27 @@ const rules = [
   fromPass('H3', 'Section pages evergreen, their hero from data, every entry listed; the index, tags and glossary'),
   {
     id: '22',
-    title: 'Fixture: every kind renders, the new section appears, an empty section never does',
+    title: 'Fixture: every kind renders, the new section appears, an empty section never does; every lead works; the haggle runs its spec',
     needs: ['server', 'browser', 'fixture'],
     async run(ctx) {
       const c = collector(['22'])
-      try {
-        await fixture(ctx, c)
-      } catch (e) {
-        c.fail('22', `threw: ${e.message.split('\n')[0]}`)
+      const guard = async (what, fn) => {
+        try {
+          await fn()
+        } catch (e) {
+          c.fail('22', `${what}threw: ${e.message.split('\n')[0]}`)
+        }
       }
+      await guard('', () => fixture(ctx, c))
+      for (const [what, fn] of [
+        ['leads', leadChecks],
+        ['haggle', haggleChecks],
+      ])
+        await guard(`${what}: `, async () => {
+          const r = await fn(ctx)
+          for (const f of r.fail) c.fail('22', `${what}: ${f}`)
+          for (const n of r.notes) c.note('22', `${what}: ${n}`)
+        })
       return c.result('22')
     },
   },

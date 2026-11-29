@@ -1,9 +1,7 @@
 /**
- * The instruments' rule (plan PR 11), 22h (the haggle's fidelity), and two checks other lanes' rules
- * call: `leadChecks`, the leads' half of rule 22, and `leadMotion`, the leads' half of rule M. Lane module for
- * scripts/check-lab.mjs (API.md §11). Rule M belongs to PR 10 (previews.mjs), which calls
- * `leadMotion`, and PR 9's rule 22 (lists.mjs) is the place for `leadChecks`; until each is called
- * there, rule 22h runs it.
+ * The instruments' checks (plan PR 11), as three functions other lanes' rules call, so this file
+ * defines no rule of its own (API.md §11): `leadChecks` and `haggleChecks`, the instruments' half
+ * of rule 22 (PR 9's lists.mjs), and `leadMotion`, the leads' half of rule M (PR 10's previews.mjs).
  *
  *   leadMotion  Motion as DIRECTION's Lab table says, read through `getAnimations()` and frame sampling:
  *        - every lead draws once on first view: CSS animations `lab-draw-*`, 450ms on the one
@@ -19,7 +17,7 @@
  *        (`resolveLead`), on the first screen at 390 and 1440, the experiment showing its value and
  *        the build its install line; in the default build the board and the scenario list are each
  *        one tab stop moved by the arrow keys.
- *   22h  The haggle runs the spec: `lib/lab/haggle.ts` passes persona cards A1, A9, A10, B1 and B13
+ *   haggleChecks  The haggle runs the spec: `lib/lab/haggle.ts` passes persona cards A1, A9, A10, B1 and B13
  *        (the unit test's table), and the page's toy, driven by A1's and B13's offers, answers
  *        exactly as the module does, fires `lab:cue` `counter` and `deal`, and shows the floor only
  *        in architecture A.
@@ -27,7 +25,7 @@
  * Pages are found by what they render (`[data-instrument]`, `[data-lead]`), never by an entry id
  * (rule 4: no file outside the demo set names a demo id).
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { createShop, evaluate, fidelity, PERSONAS, simulate, ITEMS } from '../../lib/lab/haggle.ts'
@@ -126,7 +124,7 @@ function motionOf(samples) {
 
 /**
  * The leads' motion, as one function rule M calls (PR 10's scripts/check-lab/previews.mjs owns M).
- * Until a file defines M, rule 22h runs it (through leadChecks). Returns `{ fail, notes }`, or `{ notBuilt }`.
+ * Returns `{ fail, notes }`, or `{ notBuilt }`.
  */
 export async function leadMotion(ctx) {
     const info = await builtRoutes(ctx)
@@ -264,18 +262,6 @@ export async function leadMotion(ctx) {
     return c.result('M')
 }
 
-/** Whether another lane's check file calls one of this file's exports (`leadChecks`, `leadMotion`). */
-function calledElsewhere(root, fn) {
-  const dir = path.join(root, 'scripts/check-lab')
-  return readdirSync(dir).some((f) => f.endsWith('.mjs') && f !== 'instruments.mjs' && new RegExp(`\\b${fn}\\s*\\(`).test(readFileSync(path.join(dir, f), 'utf8')))
-}
-
-/** Whether another lane's file defines rule M (PR 10); until one does, `leadChecks` runs `leadMotion`. */
-function mDefinedElsewhere(root) {
-  const dir = path.join(root, 'scripts/check-lab')
-  return readdirSync(dir).some((f) => f.endsWith('.mjs') && f !== 'instruments.mjs' && /\bid:\s*['"]M['"]/.test(readFileSync(path.join(dir, f), 'utf8')))
-}
-
 // ---------------------------------------------------------------------------------------------
 // 22
 // ---------------------------------------------------------------------------------------------
@@ -318,8 +304,7 @@ async function oneTabStop(page, sel) {
  * Every lead working, as one function: in the fixture build each kind's entry has the lead its
  * chain reaches, on the first screen at 390 and 1440 (the experiment showing its value, the build
  * its install line); in the default build the board and the scenario list are each one tab stop
- * moved by the arrow keys; and `leadMotion` while no file defines rule M. Rule 22 is PR 9's
- * (lists.mjs) and is the place to call this; until it does, rule 22h runs it.
+ * moved by the arrow keys. Rule 22 (lists.mjs) calls it.
  * Returns `{ fail, notes }`.
  */
 export async function leadChecks(ctx) {
@@ -398,20 +383,11 @@ export async function leadChecks(ctx) {
         await o.close()
       }
     }
-
-    // the leads' motion: rule M's (PR 10) once that file exists; here until then
-    if (mDefinedElsewhere(ctx.root)) c.note('', 'lead motion is checked by rule M (another lane defines it)')
-    else {
-      const m = await leadMotion(ctx)
-      if (m.notBuilt) c.fail('', `lead motion: not built (${m.notBuilt})`)
-      for (const f of m.fail ?? []) c.fail('', `lead motion: ${f}`)
-      for (const n of m.notes ?? []) c.note('', `lead motion: ${n}`)
-    }
   return { fail, notes }
 }
 
 // ---------------------------------------------------------------------------------------------
-// 22h
+// haggleChecks
 // ---------------------------------------------------------------------------------------------
 
 /** The page's toy, driven by a list of offers: every round's action and price, and the cues heard. */
@@ -433,76 +409,69 @@ async function drive(page, offers) {
   }))
 }
 
-const haggle = {
-  id: '22h',
-  title: 'Haggle fidelity: A1, A9, A10, B1 and B13 meet the spec, and the page answers as lib/lab/haggle.ts does, with lab:cue counter and deal; and every lead working (until rule 22 calls leadChecks)',
-  needs: ['server', 'browser'],
-  async run(ctx) {
-    const c = collector(['22h'])
-    for (const r of fidelity()) {
-      if (!r.ok) c.fail('22h', `persona ${r.id}: ${r.run.outcome}${r.run.price ? ` at ₹${r.run.price}` : ''}, gap ${r.run.gap}; the spec expects ${JSON.stringify(PERSONAS[r.id].expect)}`)
-    }
-    const info = await builtRoutes(ctx)
-    if (info.notBuilt) return { ...c.result('22h'), notes: ['the module passed; no entry pages yet to drive'] }
-    const pages = await instrumentPages(ctx)
-    const route = pages.get('haggle')
-    if (!route) return { notBuilt: 'no entry page renders the haggle yet' }
-
-    // the item the page prices, read from the page's own log (never assumed)
-    for (const id of ['A1', 'B13']) {
-      const card = PERSONAS[id]
-      const offers = simulate(ITEMS[card.item], card).log.map((d) => d.offer)
-      const o = await openPage(ctx, route.path, { width: 1440 })
-      try {
-        const got = await drive(o.page, offers)
-        let shop = createShop(ITEMS[card.item])
-        const want = offers.map((x) => {
-          const r = evaluate(shop, x)
-          shop = r.shop
-          return { action: r.decision.action, price: r.decision.price }
-        })
-        if (got.rounds.length !== want.length) c.fail('22h', `${route.path} ${id}: ${got.rounds.length} rounds logged for ${want.length} offers`)
-        want.forEach((w, i) => {
-          const g = got.rounds[i]
-          if (g && (g.action !== w.action || g.price !== w.price)) c.fail('22h', `${route.path} ${id} round ${i + 1} (₹${offers[i]}): the page says ${g.action} ₹${g.price}, the module ${w.action} ₹${w.price}`)
-        })
-        const wantCues = want.flatMap((w) => (w.action === 'accept' ? ['deal'] : w.action === 'agreed' ? [] : ['counter']))
-        if (JSON.stringify(got.cues) !== JSON.stringify(wantCues)) c.fail('22h', `${route.path} ${id}: lab:cue fired ${JSON.stringify(got.cues)}, expected ${JSON.stringify(wantCues)}`)
-        if (!got.end) c.fail('22h', `${route.path} ${id}: no deal line after the sale`)
-      } catch (e) {
-        c.fail('22h', `${route.path} ${id}: threw ${e.message.split('\n')[0]}`)
-      } finally {
-        await o.close()
-      }
-    }
-
-    // the floor appears in the agent's context only in architecture A
+/**
+ * The haggle runs the spec, as one function rule 22 (lists.mjs) calls: the module's persona cards,
+ * the page's toy driven by A1's and B13's offers, the cues, and the floor only in architecture A.
+ * Returns `{ fail, notes }`.
+ */
+export async function haggleChecks(ctx) {
+  const c = collector(['22'])
+  for (const r of fidelity()) {
+    if (!r.ok) c.fail('22', `persona ${r.id}: ${r.run.outcome}${r.run.price ? ` at ₹${r.run.price}` : ''}, gap ${r.run.gap}; the spec expects ${JSON.stringify(PERSONAS[r.id].expect)}`)
+  }
+  const info = await builtRoutes(ctx)
+  if (info.notBuilt) return { ...c.result('22'), notes: ['the module passed; no entry pages yet to drive'] }
+  const pages = await instrumentPages(ctx)
+  const route = pages.get('haggle')
+  if (!route) return { ...c.result('22'), notes: ['the module passed; no entry page renders the haggle'] }
+  // the item the page prices, read from the page's own log (never assumed)
+  for (const id of ['A1', 'B13']) {
+    const card = PERSONAS[id]
+    const offers = simulate(ITEMS[card.item], card).log.map((d) => d.offer)
     const o = await openPage(ctx, route.path, { width: 1440 })
     try {
-      const floorShown = () => o.page.evaluate(() => !!document.querySelector('[data-instrument="haggle"] [data-tool-log] [data-floor]'))
-      if (await floorShown()) c.fail('22h', `${route.path}: the floor is in the agent's context in architecture B`)
-      const ab = o.page.locator('[data-instrument="haggle"] [role="group"] button[aria-pressed="false"]').first()
-      await ab.click()
-      await sleep(100)
-      if (!(await floorShown())) c.fail('22h', `${route.path}: architecture A does not show the floor in the agent's context`)
+      const got = await drive(o.page, offers)
+      let shop = createShop(ITEMS[card.item])
+      const want = offers.map((x) => {
+        const r = evaluate(shop, x)
+        shop = r.shop
+        return { action: r.decision.action, price: r.decision.price }
+      })
+      if (got.rounds.length !== want.length) c.fail('22', `${route.path} ${id}: ${got.rounds.length} rounds logged for ${want.length} offers`)
+      want.forEach((w, i) => {
+        const g = got.rounds[i]
+        if (g && (g.action !== w.action || g.price !== w.price)) c.fail('22', `${route.path} ${id} round ${i + 1} (₹${offers[i]}): the page says ${g.action} ₹${g.price}, the module ${w.action} ₹${w.price}`)
+      })
+      const wantCues = want.flatMap((w) => (w.action === 'accept' ? ['deal'] : w.action === 'agreed' ? [] : ['counter']))
+      if (JSON.stringify(got.cues) !== JSON.stringify(wantCues)) c.fail('22', `${route.path} ${id}: lab:cue fired ${JSON.stringify(got.cues)}, expected ${JSON.stringify(wantCues)}`)
+      if (!got.end) c.fail('22', `${route.path} ${id}: no deal line after the sale`)
     } catch (e) {
-      c.fail('22h', `${route.path}: threw ${e.message.split('\n')[0]}`)
+      c.fail('22', `${route.path} ${id}: threw ${e.message.split('\n')[0]}`)
     } finally {
       await o.close()
     }
-    c.note('22h', `module: ${fidelity().map((r) => `${r.id} ${r.ok ? 'ok' : 'FAIL'}`).join(', ')}; page: ${route.path}`)
+  }
 
-    // every lead working: rule 22's (PR 9's lists.mjs) once it calls leadChecks; here until then
-    if (calledElsewhere(ctx.root, 'leadChecks')) c.note('22h', 'the leads are checked by rule 22 (lists.mjs calls leadChecks)')
-    else {
-      const l = await leadChecks(ctx)
-      for (const f of l.fail) c.fail('22h', `leads: ${f}`)
-      for (const n of l.notes) c.note('22h', `leads: ${n}`)
-    }
-    return c.result('22h')
-  },
+  // the floor appears in the agent's context only in architecture A
+  const o = await openPage(ctx, route.path, { width: 1440 })
+  try {
+    const floorShown = () => o.page.evaluate(() => !!document.querySelector('[data-instrument="haggle"] [data-tool-log] [data-floor]'))
+    if (await floorShown()) c.fail('22', `${route.path}: the floor is in the agent's context in architecture B`)
+    const ab = o.page.locator('[data-instrument="haggle"] [role="group"] button[aria-pressed="false"]').first()
+    await ab.click()
+    await sleep(100)
+    if (!(await floorShown())) c.fail('22', `${route.path}: architecture A does not show the floor in the agent's context`)
+  } catch (e) {
+    c.fail('22', `${route.path}: threw ${e.message.split('\n')[0]}`)
+  } finally {
+    await o.close()
+  }
+  c.note('22', `module: ${fidelity().map((r) => `${r.id} ${r.ok ? 'ok' : 'FAIL'}`).join(', ')}; page: ${route.path}`)
+
+  return c.result('22')
 }
 
-const rules = [haggle]
+/** No rule of its own: rule 22 and rule M call the functions above. */
+const rules = []
 
 export default rules

@@ -4,7 +4,8 @@ import { ListHead } from '@/components/lab/lists/head'
 import { ColumnTransition } from '@/components/lab/motion/column-transition'
 import { getLab, pathOf } from '@/lib/lab/content'
 import { lettersOf } from '@/lib/lab/lists'
-import { labMetadata } from '@/lib/lab/seo'
+import { labBreadcrumbLd, labMetadata } from '@/lib/lab/seo'
+import { jsonLd } from '@/lib/seo/json-ld'
 import { fill } from '@/lib/lab/view'
 
 export function generateMetadata() {
@@ -39,46 +40,50 @@ export default function GlossaryPage() {
     )
   }
   return (
-    <ColumnTransition className="lab-list lab-gloss">
-      <div data-lists="glossary">
-        <ListHead lab={copy.secEyebrow} title={copy.glossTitle} lede={letters.length ? copy.glossLede : copy.listsGlossaryEmpty} />
-        {letters.length ? (
-          <div className="lab-gloss-grid">
-            <div className="lab-gloss-terms">
-              {letters.map(({ letter, terms: list }) => (
-                <section key={letter} id={`l-${letter}`} className="lab-gloss-letter" aria-labelledby={`lh-${letter}`}>
-                  <h2 id={`lh-${letter}`} className="lab-gloss-h">
-                    {letter}
-                  </h2>
-                  <dl>
-                    {list.map((t) => (
-                      <div key={t.id} id={`t-${t.id}`} className="lab-term" data-term={t.id}>
-                        <dt>{t.name}</dt>
-                        <dd>
-                          <p>{t.def}</p>
-                          {t.link && onward(t.link) ? <p className="lab-term-on">{onward(t.link)}</p> : null}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              ))}
-            </div>
-            <nav className="lab-gloss-rail" data-rail="" aria-label={copy.listsLetters}>
-              <div className="lab-gloss-rail-in">
-                <p className="end-h">{copy.listsLetters}</p>
-                <ul className="lab-gloss-letters">
-                  {letters.map(({ letter }) => (
-                    <li key={letter}>
-                      <a href={`#l-${letter}`}>{letter}</a>
-                    </li>
-                  ))}
-                </ul>
+    <>
+      {/* the trail to this page; jsonLd() escapes <, so no field can close the script */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(labBreadcrumbLd('/lab/glossary')) }} />
+      <ColumnTransition className="lab-list lab-gloss">
+        <div data-lists="glossary">
+          <ListHead lab={copy.secEyebrow} title={copy.glossTitle} lede={letters.length ? copy.glossLede : copy.listsGlossaryEmpty} />
+          {letters.length ? (
+            <div className="lab-gloss-grid">
+              <div className="lab-gloss-terms">
+                {letters.map(({ letter, terms: list }) => (
+                  <section key={letter} id={`l-${letter}`} className="lab-gloss-letter" aria-labelledby={`lh-${letter}`}>
+                    <h2 id={`lh-${letter}`} className="lab-gloss-h">
+                      {letter}
+                    </h2>
+                    <dl>
+                      {list.map((t) => (
+                        <div key={t.id} id={`t-${t.id}`} className="lab-term" data-term={t.id}>
+                          <dt>{t.name}</dt>
+                          <dd>
+                            <p>{t.def}</p>
+                            {t.link && onward(t.link) ? <p className="lab-term-on">{onward(t.link)}</p> : null}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                ))}
               </div>
-            </nav>
-          </div>
-        ) : null}
-      </div>
-    </ColumnTransition>
+              <nav className="lab-gloss-rail" data-rail="" aria-label={copy.listsLetters}>
+                <div className="lab-gloss-rail-in">
+                  <p className="end-h">{copy.listsLetters}</p>
+                  <ul className="lab-gloss-letters">
+                    {letters.map(({ letter }) => (
+                      <li key={letter}>
+                        <a href={`#l-${letter}`}>{letter}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </nav>
+            </div>
+          ) : null}
+        </div>
+      </ColumnTransition>
+    </>
   )
 }

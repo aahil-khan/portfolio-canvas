@@ -1,5 +1,5 @@
 /**
- * The haggle's pricing logic against the Shopkeeper spec v1 (rule 22h). Each persona card is
+ * The haggle's pricing logic against the Shopkeeper spec v1 (rule 22). Each persona card is
  * played by the spec's customer-simulator rules, and must reach the outcome its scenario states.
  */
 import assert from 'node:assert/strict'
