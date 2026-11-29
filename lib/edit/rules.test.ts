@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { sortLabCopy, validateNameClips, validateSet } from './rules.ts'
+import { sortLabCopy, validateSet } from './rules.ts'
 import type { ContentSet } from '../../content/schema/index.ts'
 import { fixture } from './test-fixture.ts'
 
@@ -122,28 +122,6 @@ test('no headline numbers at all is valid', () => {
   const s = fixture()
   ;(s.profile as { headlineStats: unknown[] }).headlineStats = []
   assert.deepEqual(run(s), [])
-})
-
-test('nameClips: a file under public/audio/name/, of a playable type, once each', () => {
-  const have = new Set(['/audio/name/hello.opus', '/audio/name/two.mp3'])
-  const ok = (p: string) => have.has(p)
-  assert.deepEqual(validateNameClips(undefined, ok), [])
-  assert.deepEqual(validateNameClips([], ok), [])
-  assert.deepEqual(validateNameClips([{ src: '/audio/name/hello.opus', caption: 'Hello' }, { src: '/audio/name/two.mp3', caption: 'Two' }], ok), [])
-  const bad = validateNameClips(
-    [
-      { src: '/audio/name/missing.opus', caption: 'Gone' },
-      { src: '/audio/name/hello.wav', caption: 'Wrong type' },
-      { src: '/work/hello.opus', caption: 'Wrong place' },
-      { src: '/audio/name/../x.opus', caption: 'Escapes' },
-      { src: '/audio/name/hello.opus', caption: 'x'.repeat(61) },
-      { src: '/audio/name/hello.opus', caption: 'Twice' },
-      { caption: 'No file' },
-    ],
-    ok,
-  ).map((i) => `${i.path}: ${i.message}`)
-  for (const want of ['[0].src: no file', '[1].src: "/audio/name/hello.wav" must be', '[2].src: "/work/hello.opus" must be a file directly', '[3].src:', '[4].caption', '[5].src: "/audio/name/hello.opus" is listed twice', '[6].src'])
-    assert.ok(bad.some((b) => b.includes(want)), `expected an issue at ${want}; got ${bad.join(' | ')}`)
 })
 
 test('validateSet holds the Lab too: the fixture with a Lab set is valid, and a Lab break is named by path and file', async () => {

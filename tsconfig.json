@@ -37,7 +37,9 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts",
     ".next/fixture/types/**/*.ts",
-    ".next/fixture/dev/types/**/*.ts"
+    ".next/fixture/dev/types/**/*.ts",
+    ".next/eggproof/types/**/*.ts",
+    ".next/eggproof/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

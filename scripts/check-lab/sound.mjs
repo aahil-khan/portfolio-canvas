@@ -3,14 +3,20 @@
  * module for scripts/check-lab.mjs (API.md §11), plan PR 12. Rule N is the one Aahil settled on
  * 28 Nov, which replaces the plan's "said once per hover":
  *
- *   N   the name (Aahil, 28 Nov, evening): the tooltip shows आहिल · اءحل and no button, and
- *       nothing on load fetches its fonts or any clip. With no recordings (the default build)
- *       presses count for nothing and nothing shows. With the fixture's five (`LAB_FIXTURE=kinds`,
- *       `content/lab/fixture/name-clips.json`, answered here with generated tones), 9 presses don't
- *       find the egg and the 10th does, the hint shows from the 3rd, the find is remembered and
- *       recorded as a trophy; then presses play clip 1, 2, … in order and wrap, through one
- *       `<audio>`, nothing fetched before the first play; a press mid-clip plays the next; a set
- *       Mute shows the muted line; a pause starts the count again; reduced motion stands still.
+ *   N   the name (Aahil, 28 Nov): the tooltip shows आहिल · اءحل and no button, and nothing on
+ *       load fetches its fonts or anything of the egg. With no LAB_EGG_KEY (the default build)
+ *       presses count for nothing, nothing shows, and the egg's routes 404. With the fixture's 13
+ *       sealed test clips (`LAB_FIXTURE=kinds`, `content/lab/fixture/egg/`, its public test key):
+ *       a GET or a cross-origin POST to the manifest 404s; nothing of the manifest (hashes,
+ *       captions) is in the page or any script it loaded before the find; 9 presses don't find it
+ *       and the 10th does, the hint from the 3rd, remembered, a trophy, and only then is the
+ *       manifest fetched; presses 11–21 play clips 1–11 in order through one `<audio>`, captions
+ *       following along, every clip response noindex, private, inline; the 22nd blows the page
+ *       away and leaves exactly one visible control, the play button, where the name was; Escape
+ *       and Back each restore the page without a reload, still found; the lone button plays
+ *       clip 13 and ends on /lab, whole, at the top, the count started again, the trophy kept.
+ *       A returning finder plays at once; a set Mute shows the muted line; a pause starts the
+ *       count again; under reduced motion the meter stands still and the blow is a fade.
  *       Plus: never over the name, on screen at 390, Escape, pointer leave, keyboard and touch.
  *   S   the Lab's menu measures the canvas's 292 × 417 (±10%) at 1440 and 390, opening it reflows
  *       nothing, it holds the canvas's six stations, keeps the frame, and its text holds 4.5:1; the
@@ -29,10 +35,89 @@
  * Stations are stubbed: every request off the server's origin is answered with a few seconds of
  * silent WAV, so nothing here reaches the internet.
  */
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { EGG_ROUTE, EGG_X_ROBOTS as EGG_ROBOTS } from '../../lib/lab/egg/manifest.ts'
+import { open, parseKey } from '../../lib/lab/egg/seal.ts'
 import { builtRoutes, collector, fifthChapter, openPage, pool, sleep } from './layout.mjs'
 
 const IDS = ['N', 'S', '20', '23', '24', '25', '26']
-const CLIPS = '/audio/name/'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+
+/** The fixture's sealed manifest, opened with its public test key: what the fixture build serves. */
+function fixtureEgg() {
+  const dir = path.join(ROOT, 'content/lab/fixture/egg')
+  const key = parseKey(fs.readFileSync(path.join(dir, 'fixture-key.txt'), 'utf8'))
+  return JSON.parse(open(fs.readFileSync(path.join(dir, 'manifest.bin')), key).toString('utf8'))
+}
+
+/** Which of `needles` the page's HTML or any script it loaded holds. */
+async function LEAKS({ needles }) {
+  const texts = [document.documentElement.outerHTML]
+  for (const e of performance.getEntriesByType('resource'))
+    if (/\.js(\?|$)/.test(new URL(e.name).pathname)) texts.push(await (await fetch(e.name)).text())
+  return needles.filter((n) => texts.some((t) => t.includes(n)))
+}
+
+/** The page during and after the blow. */
+function BLOW_STATE() {
+  const vis = (el) => {
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false
+    const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2))
+    const y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2))
+    const top = document.elementFromPoint(x, y)
+    return !!top && (top === el || el.contains(top))
+  }
+  const controls = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [role="button"]')]
+    .filter(vis)
+    .map((el) => (el.matches('[data-egg-play]') ? 'egg-play' : el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24) || el.tagName))
+  const anims = document.getAnimations()
+  const kf = (a) => a.effect?.getKeyframes?.() ?? []
+  const travels = anims.filter((a) => a.playState === 'running' && kf(a).some((k) => typeof k.transform === 'string' && k.transform !== 'none' && /translate|rotate/.test(k.transform))).length
+  const fading = anims.some((a) => a.playState === 'running' && kf(a).some((k) => k.opacity !== undefined && Number(k.opacity) < 1))
+  // text still showing anywhere on screen: a grid of probes, each hitting the ground or the stage's own boxes
+  let visibleText = ''
+  for (let y = 10; y < innerHeight && !visibleText; y += 37)
+    for (let x = 10; x < innerWidth && !visibleText; x += 37) {
+      const el = document.elementFromPoint(x, y)
+      if (el && !el.closest('[data-egg-stage]') && el.textContent.trim()) visibleText = el.textContent.trim().slice(0, 40)
+    }
+  const stage = document.querySelector('[data-egg-stage]')
+  const btn = document.querySelector('[data-egg-play]')?.getBoundingClientRect()
+  const [ox, oy] = (stage?.dataset.origin ?? '').split(',').map(Number)
+  return {
+    controls,
+    travels,
+    flying: travels > 0,
+    fading,
+    visibleText,
+    backdrop: !!stage && [stage, ...stage.querySelectorAll('*')].some((el) => getComputedStyle(el).backdropFilter !== 'none'),
+    focused: document.activeElement?.matches?.('[data-egg-play]') ?? false,
+    button: btn ? { x: btn.left + btn.width / 2, y: btn.top + btn.height / 2 } : null,
+    name: Number.isFinite(ox) ? { x: ox, y: oy } : null,
+  }
+}
+
+/** Is the page whole again: no stage, no blow left on any box, the name where it was? */
+function RESTORED() {
+  const name = document.querySelector('button[data-name]')
+  const r = name?.getBoundingClientRect()
+  const top = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null
+  const left = document.getAnimations().filter((a) => (a.effect?.getKeyframes?.() ?? []).some((k) => typeof k.transform === 'string' && /rotate\(/.test(k.transform)))
+  const why = document.querySelector('[data-egg-stage]') ? 'the stage is still up' : !name ? 'no name' : left.length ? `${left.length} blow animations left` : !(top && name.closest('[data-name-wrap]').contains(top)) ? `the name is covered by ${top?.tagName}.${top?.className}` : ''
+  let found = null
+  let trophies = null
+  try {
+    found = localStorage.getItem('lab.nameEgg')
+    trophies = localStorage.getItem('canvas.eggs')
+  } catch {
+    /* none */
+  }
+  return { whole: !why, why, found, trophies, scrollY: Math.round(scrollY) }
+}
 const FONTS = '/fonts/lab-name/'
 /** The canvas's menu, measured at 1440 × 900 in cream (27 Nov): `.sound__menu[data-open]`. */
 const CANVAS_MENU = { w: 292, h: 417 }
@@ -156,37 +241,6 @@ function silentWav(seconds = 6, rate = 8000) {
   return b
 }
 const SILENCE = silentWav()
-
-/** A short sine tone, standing in for one of his recordings in the fixture build. */
-function toneWav(freq, seconds = 1.2, rate = 22050) {
-  const n = Math.floor(seconds * rate)
-  const b = Buffer.alloc(44 + n * 2)
-  b.write('RIFF', 0)
-  b.writeUInt32LE(36 + n * 2, 4)
-  b.write('WAVEfmt ', 8)
-  b.writeUInt32LE(16, 16)
-  b.writeUInt16LE(1, 20)
-  b.writeUInt16LE(1, 22)
-  b.writeUInt32LE(rate, 24)
-  b.writeUInt32LE(rate * 2, 28)
-  b.writeUInt16LE(2, 32)
-  b.writeUInt16LE(16, 34)
-  b.write('data', 36)
-  b.writeUInt32LE(n * 2, 40)
-  for (let i = 0; i < n; i++) {
-    const env = Math.min(1, i / 400, (n - i) / 400)
-    b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / rate) * 0.3 * env * 32767), 44 + i * 2)
-  }
-  return b
-}
-
-/** Answers the fixture's clip paths (`/audio/name/fx-clip-<n>.ogg`, not on disk) with tones. */
-async function stubClips(context) {
-  await context.route('**/audio/name/fx-clip-*', (route) => {
-    const n = Number(new URL(route.request().url()).pathname.match(/fx-clip-(\d+)/)?.[1] ?? 1)
-    return route.fulfill({ status: 200, contentType: 'audio/wav', body: toneWav(330 + n * 55) })
-  })
-}
 
 async function stubStations(ctx, context) {
   const origin = new URL(ctx.base).origin
@@ -390,7 +444,11 @@ async function ruleN(ctx, info, c) {
     return box
   }
 
-  // ---- the default build: no recordings, so the tooltip and nothing else, in every look ----
+  // ---- the default build: no key, so the egg is off; the tooltip and nothing else, in every look ----
+  for (const [what, init] of [['GET', {}], ['a same-origin POST', { method: 'POST', headers: { Origin: new URL(ctx.base).origin } }]]) {
+    const res = await fetch(`${ctx.base}${EGG_ROUTE}`, init)
+    if (res.status !== 404) c.fail('N', `with no key, ${what} to ${EGG_ROUTE} answered ${res.status} (want 404)`)
+  }
   for (const look of ctx.looks) {
     const tag = `${home.path} @1440 ${look.name}`
     const o = await openPage(ctx, home.path, { width: 1440, query: look.query, init: [instrument] })
@@ -398,13 +456,15 @@ async function ruleN(ctx, info, c) {
     const reqs = requests(p)
     try {
       const st = () => p.evaluate(NAME_STATE)
+      // hydration can trail networkidle on a loaded machine
+      await p.waitForSelector('button[data-name]', { timeout: 5000 }).catch(() => {})
       let s = await st()
       if (!s.hasName) {
         c.fail('N', `${tag}: the name is not a button once the page has hydrated`)
         continue
       }
       if (s.shown) c.fail('N', `${tag}: the tooltip is open on arrival`)
-      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(CLIPS))
+      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(EGG_ROUTE))
       if (early.length) c.fail('N', `${tag}: fetched on load: ${early.join(', ')}`)
       const box = await hover(p)
       s = await st()
@@ -420,11 +480,11 @@ async function ruleN(ctx, info, c) {
       if (!s.devLoaded || !s.arLoaded) c.fail('N', `${tag}: the name's fonts did not load on the first open`)
       if (!/Lab Name Devanagari/.test(s.devFont)) c.fail('N', `${tag}: the Devanagari is set in ${s.devFont}`)
       for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag}: the tooltip's text ${x}`)
-      // no recordings: twelve presses count for nothing and show nothing
+      // the egg off (this build has no LAB_EGG_KEY): twelve presses count for nothing and show nothing
       await pressName(p, 12)
       s = await st()
-      if (s.egg) c.fail('N', `${tag}: with no recordings, presses showed "${s.egg}" (${s.eggText})`)
-      if (s.media || s.clips || reqs.some((u) => u.startsWith(CLIPS))) c.fail('N', `${tag}: with no recordings, presses reached for audio`)
+      if (s.egg) c.fail('N', `${tag}: with the egg off (no key), presses showed "${s.egg}" (${s.eggText})`)
+      if (s.media || s.clips || reqs.some((u) => u.startsWith(EGG_ROUTE))) c.fail('N', `${tag}: with the egg off, presses reached for the egg`)
       if (!s.shown) c.fail('N', `${tag}: the tooltip closed under the presses`)
       // Escape closes; the pointer leaving closes, after its grace
       await p.keyboard.press('Escape')
@@ -494,91 +554,161 @@ async function ruleN(ctx, info, c) {
     }
   }
 
-  // ---- the fixture build: five recordings, the egg ----
+  // ---- the fixture build: thirteen sealed test clips, the egg, the blow and the finale ----
   if (!ctx.fixtureBase) {
     c.fail('N', 'the egg needs the fixture build (LAB_FIXTURE=kinds), and this run has none')
     return
   }
   const fx = { ...ctx, base: ctx.fixtureBase }
+  const egg = fixtureEgg()
+  const ids = egg.clips.map((k) => k.id)
+  const srcOf = (i) => `${EGG_ROUTE}/${ids[i]}`
+  const blowAt = egg.clips.findIndex((k) => k.effect === 'blow')
+  const total = egg.clips.length
+  if (total !== 13 || blowAt !== 11 || !egg.clips[12].finale) c.fail('N', `the fixture holds ${total} clips, the blow at ${blowAt + 1} (want 13, the blow at 12, the finale at 13)`)
+
+  // the routes answer nothing but the Lab's own requests
+  {
+    const get = await fetch(`${fx.base}${EGG_ROUTE}`)
+    if (get.status !== 404) c.fail('N', `fixture: GET ${EGG_ROUTE} answered ${get.status} (want 404)`)
+    const cross = await fetch(`${fx.base}${EGG_ROUTE}`, { method: 'POST', headers: { Origin: 'https://example.com' } })
+    if (cross.status !== 404) c.fail('N', `fixture: a cross-origin POST to ${EGG_ROUTE} answered ${cross.status} (want 404)`)
+    const bare = await fetch(`${fx.base}${srcOf(0)}`, { headers: { 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Site': 'none' } })
+    if (bare.status !== 404) c.fail('N', `fixture: a clip opened as a document answered ${bare.status} (want 404)`)
+    const own = await fetch(`${fx.base}${EGG_ROUTE}`, { method: 'POST', headers: { Origin: fx.base } })
+    if (own.status !== 200) c.fail('N', `fixture: a same-origin POST to ${EGG_ROUTE} answered ${own.status} (want 200)`)
+    for (const [what, res] of [['the manifest', own], ['a 404', get]]) {
+      if (res.headers.get('x-robots-tag') !== EGG_ROBOTS) c.fail('N', `fixture: ${what} sends X-Robots-Tag "${res.headers.get('x-robots-tag')}"`)
+      if (!/private/.test(res.headers.get('cache-control') ?? '')) c.fail('N', `fixture: ${what} sends Cache-Control "${res.headers.get('cache-control')}"`)
+    }
+    c.note('N', `fixture routes: GET 404, cross-origin POST 404, a clip as a document 404, same-origin POST 200`)
+  }
+
   for (const width of [1440, 390]) {
     const phone = width < 600
     const tag = `fixture ${home.path} @${width}`
     const o = await openPage(fx, home.path, { width, init: [instrument] })
     const p = o.page
     const reqs = requests(p)
+    const audioHeaders = []
+    p.on('response', (r) => {
+      if (new URL(r.url()).pathname.startsWith(`${EGG_ROUTE}/`)) audioHeaders.push({ status: r.status(), robots: r.headers()['x-robots-tag'], cache: r.headers()['cache-control'], disp: r.headers()['content-disposition'] })
+    })
     try {
-      await stubClips(o.context)
       const st = () => p.evaluate(NAME_STATE)
-      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(CLIPS))
+      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(EGG_ROUTE))
       if (early.length) c.fail('N', `${tag}: fetched on load: ${early.join(', ')}`)
+      // nothing of the manifest in the page or anything it loaded before the find
+      const leaked = await p.evaluate(LEAKS, { needles: [...ids, ...egg.clips.map((k) => k.caption)] })
+      if (leaked.length) c.fail('N', `${tag}: before the find, the page holds ${leaked.slice(0, 3).join(', ')}`)
       if (!phone) await hover(p)
-      // two presses: nothing yet
       await pressName(p, 2, { tap: phone })
       let s = await st()
       if (s.egg) c.fail('N', `${tag}: something shows after 2 presses (${s.egg})`)
-      // the third: the hint
       await pressName(p, 1, { tap: phone })
       s = await st()
       if (s.egg !== 'hint' || !/7 more/.test(s.eggText) || s.pips !== 3) c.fail('N', `${tag}: after 3 presses the hint reads "${s.eggText}" with ${s.pips} pips (want "7 more…", 3)`)
-      // nine: still not found
       await pressName(p, 6, { tap: phone })
       s = await st()
       if (s.egg !== 'hint' || !/1 more/.test(s.eggText)) c.fail('N', `${tag}: after 9 presses: ${s.egg} "${s.eggText}"`)
       if (s.stored.egg === '1') c.fail('N', `${tag}: found after 9 presses`)
-      if (s.media) c.fail('N', `${tag}: something played before the find`)
-      if (!s.shown) c.fail('N', `${tag}: the tooltip closed under the presses`)
-      // the tenth: found, obvious, remembered, a trophy
+      if (reqs.some((u) => u.startsWith(EGG_ROUTE))) c.fail('N', `${tag}: the manifest was fetched before the 10th press`)
+      // the tenth: found, obvious, remembered, a trophy, and only now the manifest
+      const manifest = p.waitForResponse((r) => new URL(r.url()).pathname === EGG_ROUTE, { timeout: 5000 }).catch(() => null)
       await pressName(p, 1, { tap: phone })
       s = await st()
       if (s.egg !== 'found' || !/Easter egg found/i.test(s.eggText)) c.fail('N', `${tag}: the 10th press shows ${s.egg} "${s.eggText}" (want the find)`)
       if (s.stored.egg !== '1') c.fail('N', `${tag}: the find is not remembered (lab.nameEgg ${s.stored.egg})`)
       if (!String(s.stored.trophies).includes('own-voice')) c.fail('N', `${tag}: the find is not in the canvas's trophies (canvas.eggs ${s.stored.trophies})`)
-      if (s.media || reqs.some((u) => u.startsWith(CLIPS))) c.fail('N', `${tag}: a clip was fetched or played before the first play`)
+      const got = await manifest
+      if (!got) c.fail('N', `${tag}: the 10th press did not fetch the manifest`)
+      else if (got.status() !== 200) c.fail('N', `${tag}: the manifest answered the page ${got.status()}`)
+      if (s.media) c.fail('N', `${tag}: a clip played before the first play`)
       if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (found): ${x}`)
-      // presses play 1, 2, … and wrap; one <audio>
+      // presses 11–21 play recordings 1–11, in order, through one <audio>; a press mid-clip hands over
       const order = []
-      await pressName(p, 1, { tap: phone, gap: 0 })
-      await p.waitForFunction(() => document.querySelector('[data-name-egg="playing"]'), null, { timeout: 4000 }).catch(() => {})
-      s = await st()
-      if (s.count !== '1 / 5') c.fail('N', `${tag}: the first play shows "${s.count}" (want "1 / 5")`)
-      if (!s.moving) c.fail('N', `${tag}: the meter is still while a clip plays`)
-      order.push(s.clipSrc)
-      s = await untilDone(p)
-      if (s.egg === 'playing' || s.moving) c.fail('N', `${tag}: still "playing" after the clip ended`)
-      // the second, then a press mid-clip: it stops and the third plays
-      await pressName(p, 1, { tap: phone, gap: 300 })
-      s = await st()
-      order.push(s.clipSrc)
-      if (s.count !== '2 / 5') c.fail('N', `${tag}: the second play shows "${s.count}"`)
-      await pressName(p, 1, { tap: phone, gap: 350 })
-      s = await st()
-      order.push(s.clipSrc)
-      if (s.count !== '3 / 5' || s.clipDone) c.fail('N', `${tag}: a press mid-clip shows "${s.count}", playing ${!s.clipDone} (want the next, playing)`)
-      for (let i = 0; i < 3; i++) {
-        await untilDone(p)
-        await pressName(p, 1, { tap: phone, gap: 300 })
-        order.push((await st()).clipSrc)
+      for (let i = 0; i < blowAt; i++) {
+        await pressName(p, 1, { tap: phone, gap: 0 })
+        const want = `${i + 1} / ${total}`
+        await p.waitForFunction((w) => document.querySelector('[data-name-count]')?.textContent.trim() === w && document.querySelector('[data-name-egg="playing"]'), want, { timeout: 4000 }).catch(() => {})
+        s = await st()
+        order.push(s.clipSrc)
+        if (s.count !== want) c.fail('N', `${tag}: press ${i + 11} shows "${s.count}" (want "${want}")`)
+        if (i === 0 && !s.moving) c.fail('N', `${tag}: the meter is still while a clip plays`)
+        if (i === 6 && !phone) {
+          // a caption in parts follows the clip
+          await sleep(650)
+          const cap = await p.evaluate(() => document.querySelector('[data-name-caption]')?.textContent ?? '')
+          if (cap !== egg.clips[6].parts[1].text) c.fail('N', `${tag}: 0.65s into clip 7 the caption reads "${cap}" (want its second part)`)
+        }
+        if (i === 9 && !(await p.evaluate(() => document.querySelector('[data-name-caption]')?.hasAttribute('data-loud')))) c.fail('N', `${tag}: clip 10's caption is not marked loud`)
+        if (i === 10) {
+          const loudText = await p.evaluate(() => document.querySelector('[data-name-caption]')?.textContent ?? '')
+          if (loudText !== egg.clips[10].caption) c.fail('N', `${tag}: clip 11 shows "${loudText}"`)
+        }
+        await sleep(150)
       }
-      const want = [1, 2, 3, 4, 5, 1].map((n) => `${CLIPS}fx-clip-${n}.ogg`)
-      if (order.join() !== want.join()) c.fail('N', `${tag}: played ${order.map((x) => x?.split('/').pop()).join(', ')} (want 1–5 then 1)`)
+      const want = ids.slice(0, blowAt).map((_, i) => srcOf(i))
+      if (order.join() !== want.join()) c.fail('N', `${tag}: played ${order.map((x, i) => (x === want[i] ? i + 1 : `?${x?.slice(-6)}`)).join(', ')} (want 1–${blowAt} in order)`)
       s = await st()
       if (s.clips !== 1) c.fail('N', `${tag}: ${s.clips} <audio> elements for the clips (want one)`)
-      if (s.media !== 6) c.fail('N', `${tag}: ${s.media} plays for 6 presses`)
       if (s.contexts) c.fail('N', `${tag}: the clips started an AudioContext`)
-      // a Mute the reader sets: the muted line, nothing plays
       await untilDone(p)
-      await p.locator('button[data-sound]').click()
-      await sleep(250)
-      await p.locator('[data-sound-mute]').click()
+
+      // the blow: the page goes, one control stays
+      const runBlow = async (label) => {
+        await pressName(p, 1, { tap: phone, gap: 0 })
+        await p.waitForSelector('[data-egg-stage]', { timeout: 4000 })
+        await sleep(egg.clips[blowAt].blowFrom * 1000 + 700)
+        const mid = await p.evaluate(BLOW_STATE)
+        if (!mid.flying) c.fail('N', `${tag} (${label}): nothing is flying mid-blow`)
+        if (mid.backdrop) c.fail('N', `${tag} (${label}): something uses backdrop-filter during the blow`)
+        await p.waitForSelector('[data-egg-play]', { timeout: 6000 })
+        await sleep(450)
+        return p.evaluate(BLOW_STATE)
+      }
+      let b = await runBlow('first')
+      if (b.controls.length !== 1 || b.controls[0] !== 'egg-play') c.fail('N', `${tag}: after the blow ${b.controls.length} controls are visible (${b.controls.join(', ')}), want the play button alone`)
+      if (b.visibleText) c.fail('N', `${tag}: after the blow, text is still visible: "${b.visibleText}"`)
+      if (!b.focused) c.fail('N', `${tag}: the play button does not take focus`)
+      if (b.button && b.name && Math.hypot(b.button.x - b.name.x, b.button.y - b.name.y) > 60) c.fail('N', `${tag}: the play button sits ${Math.round(Math.hypot(b.button.x - b.name.x, b.button.y - b.name.y))}px from where the name was`)
+      // Escape restores it, no reload, still found
+      const marker = await p.evaluate(() => (window.__eggMarker = Math.random()))
       await p.keyboard.press('Escape')
-      await sleep(200)
-      const before = (await st()).media
-      if (!phone) await hover(p)
-      await pressName(p, 1, { tap: phone, gap: 300 })
-      s = await st()
-      if (s.egg !== 'muted' || !/muted/i.test(s.eggText)) c.fail('N', `${tag}: a press while muted shows ${s.egg} "${s.eggText}" (want the muted line)`)
-      if (s.media !== before) c.fail('N', `${tag}: a press while muted played something`)
-      if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (muted): ${x}`)
+      await sleep(400)
+      let r = await p.evaluate(RESTORED)
+      if (!r.whole) c.fail('N', `${tag}: Escape did not restore the page (${r.why})`)
+      if ((await p.evaluate(() => window.__eggMarker)) !== marker) c.fail('N', `${tag}: Escape reloaded the page`)
+      if (r.found !== '1') c.fail('N', `${tag}: Escape lost the find`)
+      // Back restores it too
+      b = await runBlow('again')
+      await p.goBack()
+      await sleep(500)
+      r = await p.evaluate(RESTORED)
+      if (!r.whole) c.fail('N', `${tag}: Back did not restore the page (${r.why})`)
+      if ((await p.evaluate(() => window.__eggMarker)) !== marker) c.fail('N', `${tag}: Back reloaded or left the page`)
+      // the finale: the lone button plays 13, then /lab, whole, the count started again
+      b = await runBlow('finale')
+      const landed = p.waitForEvent('framenavigated', { predicate: (f) => f === p.mainFrame(), timeout: 10000 }).catch(() => null)
+      await p.locator('[data-egg-play]').click()
+      await p.waitForSelector('[data-egg-caption]', { timeout: 4000 }).catch(() => {})
+      await sleep(250)
+      const fin = await p.evaluate(() => [...(document.querySelector('[data-egg-caption]')?.children ?? [])].map((e) => e.textContent.trim()).join(' '))
+      if (fin !== `${total} / ${total} ${egg.clips[12].caption}`) c.fail('N', `${tag}: the finale shows "${fin}"`)
+      const finSrc = await p.evaluate(() => new URL(document.querySelector('audio[data-clip]')?.currentSrc ?? '', location.href).pathname)
+      if (finSrc !== srcOf(12)) c.fail('N', `${tag}: the lone button played ${finSrc} (want clip 13)`)
+      if (!(await landed)) c.fail('N', `${tag}: the finale did not load a page`)
+      else if (new URL(p.url()).pathname !== '/lab') c.fail('N', `${tag}: the finale ended on ${p.url()} (want /lab)`)
+      await p.waitForLoadState('networkidle').catch(() => {})
+      await sleep(300)
+      r = await p.evaluate(RESTORED)
+      if (!r.whole) c.fail('N', `${tag}: /lab after the finale is not whole (${r.why})`)
+      if (r.scrollY !== 0) c.fail('N', `${tag}: /lab after the finale opens at scrollY ${r.scrollY}`)
+      if (r.found !== null) c.fail('N', `${tag}: after the finale the egg is still found (lab.nameEgg ${r.found}); the count should start again`)
+      if (!String(r.trophies).includes('own-voice')) c.fail('N', `${tag}: the finale dropped the own-voice trophy`)
+      if (!audioHeaders.length) c.fail('N', `${tag}: no clip response was seen`)
+      for (const h of audioHeaders) if (h.robots !== EGG_ROBOTS || !/private/.test(h.cache ?? '') || h.disp !== 'inline') { c.fail('N', `${tag}: a clip answered ${h.status} with X-Robots-Tag "${h.robots}", Cache-Control "${h.cache}", Content-Disposition "${h.disp}"`); break }
+      if (!phone) c.note('N', `${tag}: ${audioHeaders.length} clip responses, each "${EGG_ROBOTS}", ${audioHeaders[0]?.cache}, inline`)
       if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
     } catch (e) {
       c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
@@ -586,32 +716,43 @@ async function ruleN(ctx, info, c) {
       await o.close()
     }
   }
-  // a returning finder on a desktop: hovering opens it at "press again", and the press plays
+  // a returning finder on a desktop: hovering opens it at "press again", the press plays 1, and a set Mute shows the muted line
   {
     const tag = `fixture ${home.path} @1440 returning`
     const o = await openPage(fx, home.path, { width: 1440, init: [instrument, [storage, { 'lab.nameEgg': '1' }]] })
     const p = o.page
     try {
-      await stubClips(o.context)
       await hover(p)
       let s = await p.evaluate(NAME_STATE)
       if (s.egg !== 'ready') c.fail('N', `${tag}: hovering shows ${s.egg} (want "press again")`)
+      await pressName(p, 1, { gap: 600 })
+      s = await p.evaluate(NAME_STATE)
+      if (s.egg !== 'playing' || s.count !== `1 / ${total}`) c.fail('N', `${tag}: the first press shows ${s.egg} "${s.count}" (want "1 / ${total}" playing)`)
+      await untilDone(p)
+      await p.locator('button[data-sound]').click()
+      await sleep(250)
+      await p.locator('[data-sound-mute]').click()
+      await p.keyboard.press('Escape')
+      await sleep(200)
+      const before = (await p.evaluate(NAME_STATE)).media
+      await hover(p)
       await pressName(p, 1, { gap: 300 })
       s = await p.evaluate(NAME_STATE)
-      if (s.egg !== 'playing' || s.count !== '1 / 5') c.fail('N', `${tag}: the first press shows ${s.egg} "${s.count}" (want "1 / 5" playing)`)
+      if (s.egg !== 'muted' || !/muted/i.test(s.eggText)) c.fail('N', `${tag}: a press while muted shows ${s.egg} "${s.eggText}" (want the muted line)`)
+      if (s.media !== before) c.fail('N', `${tag}: a press while muted played something`)
+      for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (muted): ${x}`)
     } catch (e) {
       c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
     } finally {
       await o.close()
     }
   }
-  // a pause starts the count again; reduced motion stands still; a returning finder plays at once
+  // a pause starts the count again; under reduced motion the meter stands still and the blow is a fade
   {
     const tag = `fixture ${home.path} @390 reduced motion`
     const o = await openPage(fx, home.path, { width: 390, reduced: true, init: [instrument] })
     const p = o.page
     try {
-      await stubClips(o.context)
       const st = () => p.evaluate(NAME_STATE)
       await pressName(p, 8, { tap: true })
       await sleep(4600)
@@ -624,19 +765,24 @@ async function ruleN(ctx, info, c) {
       s = await st()
       if (s.egg !== 'found') c.fail('N', `${tag}: 10 presses after the pause did not find it (${s.egg})`)
       if (s.moving) c.fail('N', `${tag}: the find moves under reduced motion`)
-      await pressName(p, 1, { tap: true, gap: 300 })
+      await pressName(p, 1, { tap: true, gap: 400 })
       s = await st()
       if (s.egg !== 'playing') c.fail('N', `${tag}: no playing state (${s.egg})`)
       if (s.moving) c.fail('N', `${tag}: the meter moves under reduced motion`)
       if (new Set(s.barHeights).size < 2) c.fail('N', `${tag}: no still meter under reduced motion (${s.barHeights.join('/')}px)`)
-      // a new page: the find is remembered, and a press plays straight away
+      // straight to the blow: a press per clip, each handing over to the next
+      for (let i = 1; i < blowAt; i++) await pressName(p, 1, { tap: true, gap: 250 })
       await untilDone(p)
-      await p.reload({ waitUntil: 'networkidle' })
-      // on touch the tap that opens it is itself a press, so it plays straight away
-      await pressName(p, 1, { tap: true, gap: 300 })
-      s = await st()
-      if (s.egg !== 'playing') c.fail('N', `${tag}: a returning finder's first tap did not play (${s.egg})`)
-      if (s.count !== '1 / 5') c.fail('N', `${tag}: a new page starts at "${s.count}" (want "1 / 5")`)
+      await pressName(p, 1, { tap: true, gap: 0 })
+      await p.waitForSelector('[data-egg-stage]', { timeout: 4000 })
+      await sleep(egg.clips[blowAt].blowFrom * 1000 + 700)
+      const mid = await p.evaluate(BLOW_STATE)
+      if (mid.flying || mid.travels) c.fail('N', `${tag}: under reduced motion something travels during the blow (${mid.travels} transform animations)`)
+      if (!mid.fading) c.fail('N', `${tag}: under reduced motion the page does not fade during the blow`)
+      await p.waitForSelector('[data-egg-play]', { timeout: 6000 })
+      await sleep(400)
+      const b = await p.evaluate(BLOW_STATE)
+      if (b.controls.length !== 1) c.fail('N', `${tag}: after the blow ${b.controls.length} controls are visible (${b.controls.join(', ')})`)
       if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
     } catch (e) {
       c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
@@ -1071,7 +1217,7 @@ const rule = (id, title, more = []) => ({
 
 const rules = [
   rule('20', 'No AudioContext and no media on load; the Lab\'s cues peak ≤ 0.08; no hover sound'),
-  rule('N', 'The name: आहिल · اءحل, no button; no recordings, no egg; with the fixture\'s, 10 presses find it (hint from the 3rd), then clips play in order and wrap through one <audio>; Mute says so; nothing fetched on load', ['fixture']),
+  rule('N', 'The name: आहिल · اءحل, no button; no key, no egg, routes 404; with the fixture\'s 13 sealed clips, 10 presses find it (hint from the 3rd) and only then fetch the manifest, 1–11 play in order through one <audio> with noindex headers, the blow leaves one control, Escape and Back restore, the finale ends on a whole /lab; Mute says so; reduced motion fades', ['fixture']),
   rule('S', 'The Sound menu is the canvas\'s 292 × 417 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged'),
   rule('23', 'A stored "on" never resumes, not even on the first gesture'),
   rule('24', 'The menu never covers the column beside the rail; closes outside, and on a phone on a pick, a scroll, Esc and a tap outside'),

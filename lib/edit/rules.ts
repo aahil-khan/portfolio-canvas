@@ -1,8 +1,8 @@
-import { LAB_FILES, NAME_CLIP_DIR, NAME_CLIP_TYPES, nameClipsField, type ContentSet } from '../../content/schema/index.ts'
+import { LAB_FILES, type ContentSet } from '../../content/schema/index.ts'
 import { validateLab, type LabIssue } from '../lab/rules.ts'
 import type { Entry, Lab } from '../lab/types.ts'
 import { isBodyPath, labBodyPath } from './paths.ts'
-import { check, type Issue } from './schema.ts'
+import type { Issue } from './schema.ts'
 import { validateSite } from './site-rules.ts'
 
 /**
@@ -36,9 +36,9 @@ const arr = <T = Obj>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 const fileOf = (id: (typeof LAB_FILES)[number]['id']) => LAB_FILES.find((f) => f.id === id)!.path
 
 /** `content/data/lab.json`'s own keys, around the content `validateLab` reads. */
-const LAB_KEYS: Record<string, 'bool' | 'obj' | 'list'> = { public: 'bool', demo: 'bool', copy: 'obj', sections: 'list', tags: 'list', entries: 'list', nameClips: 'list' }
-/** Keys `lab.json` may leave out. `nameClips` is held by `validateNameClips`. */
-const LAB_OPTIONAL = new Set(['nameClips'])
+const LAB_KEYS: Record<string, 'bool' | 'obj' | 'list'> = { public: 'bool', demo: 'bool', copy: 'obj', sections: 'list', tags: 'list', entries: 'list' }
+/** Keys `lab.json` may leave out. None, now the name egg's recordings are sealed (`lib/lab/egg`). */
+const LAB_OPTIONAL = new Set<string>()
 
 function labFileIssues(v: unknown): Issue[] {
   const file = fileOf('lab')
@@ -127,8 +127,6 @@ export function validateLabPart(set: Partial<ContentSet>, fileExists: (publicPat
     if (set[id] === null || typeof set[id] !== 'object' || Array.isArray(set[id]))
       issues.push({ path: id, message: 'must be a group keyed by id', file: fileOf(id) })
 
-  issues.push(...validateNameClips(obj(set.lab).nameClips, fileExists, 'lab.nameClips').map((i) => ({ ...i, file: fileOf('lab') })))
-
   const { lab, bodies, bodyFiles } = labOf(set)
   for (const i of validateLab(lab, bodies, fileExists, { missingUnfurl: 'warn' })) (i.warning ? warnings : issues).push(fromLab(i, bodyFiles))
 
@@ -143,29 +141,4 @@ export function validateLabPart(set: Partial<ContentSet>, fileExists: (publicPat
 /** Every refusal, site and Lab: what the build fails on and a save is refused for. */
 export function validateSet(set: ContentSet, fileExists: (publicPath: string) => boolean): Issue[] {
   return validateAll(set, fileExists).issues
-}
-
-/**
- * `nameClips` in `content/data/lab.json`: his recordings for the easter egg on his name. The
- * schema (`nameClipsField`: the shape, and captions of at most 60 characters), then what it cannot
- * say: each `src` is a file that exists under `public/audio/name/`, of a type every browser plays,
- * and appears once. Run by `validateLabPart` (so the build, `content:check` and every save).
- */
-export function validateNameClips(clips: unknown, fileExists: (publicPath: string) => boolean, at = 'nameClips'): Issue[] {
-  if (clips === undefined) return []
-  const out = check(nameClipsField, clips, at)
-  const seen = new Set<string>()
-  arr(clips).forEach((c, i) => {
-    const src = typeof c.src === 'string' ? c.src : ''
-    const p = `${at}[${i}].src`
-    if (!src) return
-    if (!src.startsWith(NAME_CLIP_DIR) || src.includes('..') || src.slice(NAME_CLIP_DIR.length).includes('/'))
-      out.push({ path: p, message: `"${src}" must be a file directly in public${NAME_CLIP_DIR}` })
-    else if (!NAME_CLIP_TYPES.some((t) => src.toLowerCase().endsWith(t)))
-      out.push({ path: p, message: `"${src}" must be ${NAME_CLIP_TYPES.join(', ')}` })
-    else if (!fileExists(src)) out.push({ path: p, message: `no file at public${src}` })
-    if (seen.has(src)) out.push({ path: p, message: `"${src}" is listed twice` })
-    seen.add(src)
-  })
-  return out
 }

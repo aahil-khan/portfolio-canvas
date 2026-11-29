@@ -88,7 +88,7 @@ How his real content slots in. Ids are lowercase with dashes and never `index`, 
 | a link card | `content/data/lab-unfurls.json`, by URL | written by the unfurl script, not by hand |
 | a study's board | `node --experimental-strip-types scripts/lab-import-study.ts --id=<study>` | reads the tracker by a column allowlist; never paste tracker columns by hand |
 | images | `public/lab/<entry-id>/*.webp` | sizes declared wherever they're used |
-| a recording of his voice | the file in `public/audio/name/` (`.opus`, `.ogg`, `.mp3` or `.m4a`), then a row in `lab.json` → `nameClips[]`: `{ "src": "/audio/name/<file>", "caption": "…" }` | the easter egg on his name: ten presses on "Aahil" find it, then each press plays the next row, in this order, round and round. Captions ≤ 60 characters. To remove one, delete its row and its file. **An empty list turns the egg off**; it ships empty, and only his own recordings go in it |
+| a recording of his voice | `npm run egg -- add <file> --caption "…"` (never a file under `public/`, never a row in `lab.json`) | the easter egg on his name. See "His recordings" below |
 
 The rules that refuse a save are in `lib/lab/rules.ts`: every link and reference resolves, a long
 entry has a `pull` that is a sentence of its body word for word, a build or experiment ends with
@@ -99,3 +99,37 @@ tracker's private phases) holds over every Lab file. Run `npm run content:check`
 
 - Don't add keys the schema doesn't know — `content:check` rejects them, and so does `/edit`.
 - Don't write copy into `components/` — it belongs in content (see CLAUDE.md).
+
+## His recordings (the name egg)
+
+Ten presses on "Aahil" in the Lab find the egg; each press after that plays the next recording,
+1 → n, with its caption. A clip marked `blow` blows the page away while it plays and leaves one
+play button, which plays the `finale` clip; when that ends the site loads `/lab` and the count
+starts again. **The repo is public**, so the recordings and the manifest (captions, order,
+effects) are committed only sealed (AES-256-GCM) in `content/lab/egg/`, and are served only by
+`/api/lab/egg`, after the tenth press. Never put a recording, a caption or a clip's hash anywhere
+else: not under `public/`, not in `lab.json`, not in a PR body, a commit message or a screenshot
+that goes to GitHub. `check:lab` rule EG fails if one reaches a built page or chunk.
+
+Everything goes through `npm run egg` (needs ffmpeg, and `LAB_EGG_KEY` in the environment or
+`.env.local`; without the key nothing can be read or changed, so ask for it rather than
+regenerating it, which would orphan every sealed file):
+
+```bash
+npm run egg -- list                                   # what is there, in play order, with captions
+npm run egg -- add <file.wav> --caption "…"           # encodes (Ogg Opus, −20 LUFS), trims dead air, seals
+npm run egg -- add <file.wav> --loud --kbps 48 --caption "…"   # a loud one: about −11 LUFS, distortion kept
+npm run egg -- add <file.wav> --caption "one | two" --at 4.66  # a caption in parts; --at in the source's seconds
+npm run egg -- add <file.wav> --caption "…" --effect blow [--blow-from 1.34]   # the blow; its start is found if left out
+npm run egg -- add <file.wav> --caption "…" --finale  # the clip the lone button plays, right after the blow
+npm run egg -- remove <n>                             # and its sealed file
+npm run egg -- move <n> <m>
+npm run egg -- caption <n> "…" [--at 2.1]             # times here are in the clip as stored (list prints them)
+npm run egg -- flags <n> [--loud|--no-loud] [--effect blow|none] [--blow-from s] [--finale|--no-finale]
+```
+
+Every write is checked by `validateEggManifest` (`lib/lab/egg/manifest.ts`), the rule the build
+and the route hold too: at most one `blow`, the `finale` right after it, captions ≤ 160 characters
+(or in parts of ≤ 120). With no key on a deploy (Vercel until Aahil adds `LAB_EGG_KEY`), the egg is
+simply off. `--fixture` works on the check's test set (`content/lab/fixture/egg/`) instead.
+

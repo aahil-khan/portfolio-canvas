@@ -26,7 +26,7 @@
  * Ends with `LAB OK` (exit 0) or `LAB FAIL n` (exit 1), n being the failed assertions.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -57,7 +57,7 @@ function loadPlaywright() {
 const ALL_IDS = [
   '1', '2', '4', 'T', 'Q', 'E', 'L', 'O', 'F', 'B', '5', '6', '7', '8', '9', '10', '11', '12', '13', 'C',
   '14', '15', '16', '17', '18', 'K', 'U', 'D', 'R', 'H1', 'H2', 'H3', 'G', 'V', 'X', 'Y', 'P', 'W', 'W2',
-  'Z', 'M', '19', '20', 'N', 'S', '23', '24', '25', '26', '21', 'J', 'A', '22', 'I', 'OG', 'EV',
+  'Z', 'M', '19', '20', 'N', 'EG', 'S', '23', '24', '25', '26', '21', 'J', 'A', '22', 'I', 'OG', 'EV',
   'GH', 'SB', 'AG', 'DR', 'LH', 'LB',
 ]
 
@@ -203,19 +203,27 @@ async function main() {
     let base = args.url
     let fixtureBase = null
     if (!base) {
-      if (!run('npm', ['run', 'build'])) {
+      /*
+       * The name egg: the default build is the one with no key (Vercel's, until Aahil adds it), so
+       * LAB_EGG_KEY is set empty, which Next's env loading never fills from `.env.local`. The
+       * fixture build and server run under the fixture's public test key, which opens only
+       * `content/lab/fixture/egg/`.
+       */
+      const NO_EGG = { LAB_EGG_KEY: '' }
+      const FIXTURE_EGG = { LAB_EGG_KEY: readFileSync(path.join(ROOT, 'content/lab/fixture/egg/fixture-key.txt'), 'utf8').trim() }
+      if (!run('npm', ['run', 'build'], NO_EGG)) {
         failures.push('build: `npm run build` failed')
         throw new Error('stop')
       }
-      const s = await serve(port)
+      const s = await serve(port, NO_EGG)
       servers.push(s)
       base = s.base
       if (!run('npm', ['run', 'check'], { CONTRAST_URL: base })) failures.push('check: `npm run check` failed (its output is above)')
       if (selected.some((r) => r.needs.includes('fixture'))) {
         const dist = '.next/fixture'
-        if (!run('npx', ['next', 'build'], { LAB_FIXTURE: 'kinds', NEXT_DIST_DIR: dist })) failures.push('build: the fixture build failed')
+        if (!run('npx', ['next', 'build'], { LAB_FIXTURE: 'kinds', NEXT_DIST_DIR: dist, ...FIXTURE_EGG })) failures.push('build: the fixture build failed')
         else {
-          const f = await serve(port + 2, { LAB_FIXTURE: 'kinds', NEXT_DIST_DIR: dist })
+          const f = await serve(port + 2, { LAB_FIXTURE: 'kinds', NEXT_DIST_DIR: dist, ...FIXTURE_EGG })
           servers.push(f)
           fixtureBase = f.base
         }

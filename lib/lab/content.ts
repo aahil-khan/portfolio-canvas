@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 
 import { plainText, plainInline, wordCount } from './text.ts'
 import { TOP_LEVEL_KINDS, WORDS_PER_MINUTE } from './types.ts'
-import type { Entry, Figure, Kind, Lab, LabContent, LabRoute, NameClip, Section, StudyData, Term, Unfurl } from './types.ts'
+import type { Entry, Figure, Kind, Lab, LabContent, LabRoute, Section, StudyData, Term, Unfurl } from './types.ts'
 import { DEMO_CONTENT, labDemo } from './visibility.ts'
 
 /** The repo root: from this file when Node runs it in place, from the cwd when it is bundled. */
@@ -308,18 +308,6 @@ export function createLab(lab: Lab, bodies: Readonly<Record<string, string>> = {
     },
   }
   return api
-}
-
-// ---------- his recordings ----------
-
-/**
- * The name's easter egg: `nameClips` from `content/data/lab.json`, always the real file (like
- * `copy`), whichever set is active. Under `LAB_FIXTURE=kinds`, `content/lab/fixture/name-clips.json`
- * stands in for it, so the check and the screenshots have clips to play while `main` ships none.
- */
-export function nameClips({ root = ROOT }: { root?: string } = {}): NameClip[] {
-  if (process.env.LAB_FIXTURE === 'kinds') return readJson<NameClip[]>(root, `${FIXTURE_DIR}/name-clips.json`, [])
-  return readJson<{ nameClips?: NameClip[] }>(root, REAL_PATHS.content, {}).nameClips ?? []
 }
 
 // ---------- the active set ----------

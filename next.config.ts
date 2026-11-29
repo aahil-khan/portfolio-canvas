@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
+import { EGG_X_ROBOTS } from "./lib/lab/egg/manifest";
 import { LAB_X_ROBOTS_HIDDEN, labPublic } from "./lib/lab/visibility";
 
 /** The easter-egg photo, wherever /edit currently points it. */
@@ -31,6 +32,18 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: process.env.LAB_FIXTURE === 'kinds' ? {} : { '/**': ['content/lab/fixture/**/*'] },
 
   /*
+   * The name egg's sealed files travel with its two routes, which read them by a computed path, so
+   * they are named here: on Vercel the routes read them from the function's own bundle. Other
+   * server functions carry them too, because the Lab's loaders read `content/` by computed paths and
+   * the tracer takes the folder; that is ciphertext already public in the repo, server-side only.
+   * Nothing of it is ever under public/, in .next/static or in a prerendered page (check-lab rule EG).
+   */
+  outputFileTracingIncludes: {
+    '/api/lab/egg': [process.env.LAB_FIXTURE === 'kinds' ? 'content/lab/fixture/egg/*.bin' : 'content/lab/egg/*.bin'],
+    '/api/lab/egg/[id]': [process.env.LAB_FIXTURE === 'kinds' ? 'content/lab/fixture/egg/*.bin' : 'content/lab/egg/*.bin'],
+  },
+
+  /*
    * `/resume` was the plain, printable surface back when `/` was the canvas. The front page is
    * that surface now, so the route is gone — but the URL has been shared, so it redirects rather
    * than 404s. Permanent, because it is never coming back.
@@ -50,13 +63,14 @@ const nextConfig: NextConfig = {
   /*
    * The portrait easter egg's photo is a secret, not a search result. It is never in the page's
    * HTML (it loads ten taps in), and if a crawler reaches the file anyway, this asks it not to
-   * index it. A header rather than robots.txt: a Disallow line would publish the path, and would
-   * stop crawlers seeing this header at all.
+   * index it, with the name egg's own header (noindex, nofollow, noarchive, nosnippet) plus
+   * noimageindex. A header rather than robots.txt: a Disallow line would publish the path, and
+   * would stop crawlers seeing this header at all. It is the one egg-only image under public/.
    */
   async headers() {
     return [
       ...(hiddenPortrait
-        ? [{ source: hiddenPortrait, headers: [{ key: 'X-Robots-Tag', value: 'noindex, noimageindex' }] }]
+        ? [{ source: hiddenPortrait, headers: [{ key: 'X-Robots-Tag', value: `${EGG_X_ROBOTS}, noimageindex` }] }]
         : []),
       /*
        * The Lab, while it is hidden (`lib/lab/visibility.ts`). The header reaches what a meta tag
