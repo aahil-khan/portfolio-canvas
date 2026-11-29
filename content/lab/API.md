@@ -276,6 +276,14 @@ can be absent.
 
 `npm run check:lab -- [--require=<ids>|all] [--only=<ids>] [--lighthouse] [--quick] [--url=<base>]`
 
+A targeted run is `npm run check:lab -- --only=<ids> --require=<ids>`.
+
+- `--only=<ids>` is what narrows a run: only those rules run. Without it, **every rule runs**
+  (about 1h). It does not skip the build or `npm run check` below.
+- `--require=<ids>` narrows nothing: it only turns "not built" into a failure. Alone, it runs the
+  whole suite. With `--only`, list its ids there too: one left out is neither run nor reported.
+- `--quick` narrows the matrix to 390 and 1440 in Lab Dark only, for iteration.
+
 Unless given `--url`, `scripts/check-lab.mjs` runs `npm run build`, serves it with `next start` on
 `$PORT`, runs `npm run check` against that server (`CONTRAST_URL`, so the contrast audit reads this
 build), then every rule. If a selected rule needs the fixture, it builds again with
