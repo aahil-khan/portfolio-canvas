@@ -38,13 +38,9 @@ test('sizes', () => {
   assert.equal(px('abc', 7), 7)
 })
 
-test('every viewer copy key is in lab.json, as one block', () => {
+test('every viewer copy key is in lab.json', () => {
   const copy = JSON.parse(fs.readFileSync(new URL('../../content/data/lab.json', import.meta.url), 'utf8')).copy as Record<string, string>
-  const keys = Object.keys(copy)
-  const want = Object.values(VIEWER_KEYS)
-  for (const k of want) assert.equal(typeof copy[k], 'string', `copy.${k}`)
-  const at = keys.indexOf(want[0])
-  assert.deepEqual(keys.slice(at, at + want.length), want, 'the viewer keys sit together, in order')
+  for (const k of Object.values(VIEWER_KEYS)) assert.equal(typeof copy[k], 'string', `copy.${k}`)
   const v = viewerCopy(copy)
   assert.match(v.open, /\{alt\}/)
   assert.match(v.count, /\{i\}.*\{n\}/)

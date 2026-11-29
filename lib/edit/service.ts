@@ -1,7 +1,7 @@
 import { FILES, LAB_STUDY_DIR, type ContentSet, type FileId } from '../../content/schema/index.ts'
 import { GitConflict, type Git, type LogEntry, type TreeEntry } from './github.ts'
 import { blockedByTree, checkPath, isBodyPath } from './paths.ts'
-import { validateSet } from './rules.ts'
+import { sortLabCopy, validateSet } from './rules.ts'
 import type { Issue } from './schema.ts'
 import { IMAGE_KINDS, sniff } from './sniff.ts'
 
@@ -106,6 +106,7 @@ export async function save(git: Git, id: FileId, data: unknown, baseSha: string,
 
   const all = await readAll(git, byPath)
   const files = all.files
+  if (id === 'lab') data = sortLabCopy(data)
   const set = { ...setOf(all), [id]: data }
   const known = new Set(publicFiles)
   const issues = validateSet(set, (p) => known.has(p))
@@ -196,6 +197,7 @@ export async function saveFiles(git: Git, changes: unknown, message: string): Pr
   for (const c of parsed) {
     if (c.kind === 'json') {
       const f = FILES.find((x) => x.path === c.path)!
+      if (f.id === 'lab') c.data = sortLabCopy(c.data)
       set[f.id] = c.data
       if (JSON.stringify(all.files[f.id].data) !== JSON.stringify(c.data)) writes.push({ path: c.path, content: serialise(c.data) })
     } else if (c.text === null) {

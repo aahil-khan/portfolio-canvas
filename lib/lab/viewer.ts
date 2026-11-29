@@ -42,7 +42,7 @@ export interface ViewerCopy {
   untitled: string
 }
 
-/** The viewer's copy keys, in the order they sit in `lab.json`. */
+/** The viewer's copy keys. */
 export const VIEWER_KEYS = {
   open: 'viewerOpen',
   hint: 'viewerHint',
