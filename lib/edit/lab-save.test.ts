@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { FILES, type ContentSet } from '../../content/schema/index.ts'
+import { DEMO_CONTENT } from '../lab/visibility.ts'
 import { fakeGit, type FakeGit } from './fake-github.ts'
 import { putFiles } from './handlers.ts'
 import { editRoute } from './route.ts'
@@ -112,7 +113,7 @@ test('renaming an entry moves its body in the same commit', async () => {
 for (const [why, path] of [
   ['code', 'app/page.tsx'],
   ['the contract', 'content/lab/API.md'],
-  ['the demo set', 'content/lab/demo/builds/holt.md'],
+  ['the demo set', `${DEMO_CONTENT}/bench/first.md`],
   ['the fixture', 'content/lab/fixture/x/y.md'],
   ['the read-only unfurls', 'content/data/lab-unfurls.json'],
   ['a file that is not markdown', 'content/lab/bench/first.txt'],

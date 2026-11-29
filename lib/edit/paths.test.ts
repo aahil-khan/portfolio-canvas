@@ -17,7 +17,7 @@ test('the allowlist: the listed JSON and the real set\'s bodies; the egg only fo
   assert.ok(ok('content/data/lab.json'))
   assert.ok(ok('content/data/profile.json'))
   assert.ok(ok('content/lab/bench/first.md'))
-  assert.ok(ok('content/lab/research/shop/ch-01.md'))
+  assert.ok(ok('content/lab/bench/shop/ch-01.md'))
   assert.ok(!ok('content/lab/a/b/c/d.md'))
   assert.ok(!ok('content/lab/first.md'))
   assert.ok(!ok('content/data/lab-unfurls.json'))

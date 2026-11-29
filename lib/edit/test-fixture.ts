@@ -73,7 +73,7 @@ export function fixture(): ContentSet {
 export function withLab(set = fixture()): ContentSet {
   const lab = set.lab as { sections: object[]; tags: object[]; entries: object[] }
   lab.sections.push({ id: 'bench', title: 'Bench', thesis: 'Small tools.' })
-  lab.tags.push({ id: 'evals', title: 'Evals' })
+  lab.tags.push({ id: 'checks', title: 'Checks' })
   lab.entries.push({
     id: 'first',
     slug: 'first',
@@ -81,7 +81,7 @@ export function withLab(set = fixture()): ContentSet {
     kind: 'note',
     title: 'First note',
     published: '2026-11-01',
-    tags: ['evals'],
+    tags: ['checks'],
     keyLine: 'A short line.',
   })
   ;(set.labTerms as object[]).push({ id: 'k', name: 'pass@k', def: 'At least one of k tries passes.', source: 'test' })
