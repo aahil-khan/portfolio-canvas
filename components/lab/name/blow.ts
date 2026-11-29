@@ -57,7 +57,7 @@ const MAX_PIECES = 90
 const FPS = 24
 const SIM_DT = 1 / 120
 /** px/s² at full level for a block of unit mass at the name. */
-const PUSH = 9000
+const PUSH = 6000
 
 /** A loud clip's caption shakes a little with the level: at most 1.5px, never under reduced motion. */
 export function shake(el: HTMLElement, level: number): void {
@@ -163,7 +163,8 @@ function flight(p: Piece, i: number, o: { clip: EggClientClip; sx: number; sy: n
   const uy = dx * Math.sin(jitter) + dy * Math.cos(jitter)
   const mass = Math.min(2.2, Math.max(0.6, Math.sqrt(p.rect.width * p.rect.height) / 180))
   const spin = (rand() < 0.5 ? -1 : 1) * (0.5 + rand()) / Math.sqrt(mass)
-  const threshold = total * (0.02 + 0.5 * (1 - near)) * (0.85 + 0.3 * rand())
+  // the far side of the page holds on for most of the breath, so his last gust still has work to do
+  const threshold = total * (0.02 + 0.78 * (1 - near) ** 1.3) * (0.85 + 0.25 * rand())
   const seed = rand() * 6.28
   const frames: Keyframe[] = []
   let x = 0

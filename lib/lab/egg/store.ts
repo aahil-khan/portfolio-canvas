@@ -20,7 +20,9 @@ export const EGG_DIR = 'content/lab/egg'
 export const EGG_FIXTURE_DIR = 'content/lab/fixture/egg'
 export const MANIFEST_FILE = 'manifest.bin'
 
-export const eggDir = (root = process.cwd()): string => path.join(root, process.env.LAB_FIXTURE === 'kinds' ? EGG_FIXTURE_DIR : EGG_DIR)
+// not traced from here (it would take the whole project): `outputFileTracingIncludes` in
+// next.config.ts names the sealed files for the two routes that read them
+export const eggDir = (root = process.cwd()): string => path.join(/*turbopackIgnore: true*/ root, process.env.LAB_FIXTURE === 'kinds' ? EGG_FIXTURE_DIR : EGG_DIR)
 
 let cached: { key: string; manifest: EggManifest | null } | null = null
 
@@ -31,7 +33,7 @@ export function eggManifest(): EggManifest | null {
   const key = parseKey(raw)
   if (raw.trim() && !key) throw new Error('LAB_EGG_KEY is set, and is not 32 bytes of base64')
   let manifest: EggManifest | null = null
-  const file = path.join(eggDir(), MANIFEST_FILE)
+  const file = path.join(/*turbopackIgnore: true*/ eggDir(), MANIFEST_FILE)
   if (key && fs.existsSync(file)) {
     let m: unknown
     try {
@@ -60,7 +62,7 @@ export function clipAudio(id: string): Buffer | null {
   const m = eggManifest()
   const key = parseKey(process.env.LAB_EGG_KEY)
   if (!m || !key || !ID_RE.test(id) || !m.clips.some((c) => c.id === id)) return null
-  const file = path.join(eggDir(), `${id}.bin`)
+  const file = path.join(/*turbopackIgnore: true*/ eggDir(), `${id}.bin`)
   if (!fs.existsSync(file)) return null
   return open(fs.readFileSync(file), key)
 }
