@@ -275,6 +275,20 @@ function installHelpers() {
 }
 
 /**
+ * Waits, at most 3s, for every animation and transition that ends to end: the leads drawing in
+ * (450ms of opacity), the On this page bar, a theme's crossfade. Contrast is read with the
+ * ancestors' opacity folded in, so a reading taken while a lead is still fading in is a lower ratio
+ * than the reader ever settles on: under a full run's parallel load, chapter 05's haggle log was
+ * once caught at 5.34:1 in Frappé, where it rests at 5.82. Endless ones (the dot's blink) are left.
+ */
+export async function settle(page) {
+  await page.evaluate(() => {
+    const ending = document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime) && a.playState !== 'finished')
+    return Promise.race([Promise.all(ending.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 3000))]).then(() => true)
+  })
+}
+
+/**
  * Opens `routePath` (with `?query`) at `width`, helpers installed, fonts loaded:
  * `{ page, context, errors, thirdParty, status, close }`. Phones (< 600px) get touch, so no Lenis.
  * `init` is a list of functions or `[fn, arg]` pairs, added as init scripts before navigation.
@@ -788,6 +802,7 @@ async function runPass(ctx) {
         c.fail('21', `${tag}: answered ${o.status}`)
         return
       }
+      await settle(o.page)
       const m = await o.page.evaluate(MEASURE, { phone: w.width < 600, wide: w.width >= 1200, strip: w.width >= 1440, contrastOnly: false })
       const limits = entry ? { d: 15, p: 11, chrome: 0.5 } : { d: 21, p: 13, chrome: 1.0 }
 
@@ -1095,6 +1110,7 @@ async function sweepThemes(ctx, info, c) {
       recordHealth(ctx, tag, o)
       const applied = await o.page.evaluate(() => document.documentElement.dataset.theme)
       if (applied !== theme) c.fail('16', `${tag}: ?theme=${theme} did not apply (html[data-theme] is "${applied}")`)
+      await settle(o.page)
       const m = await o.page.evaluate(MEASURE, { contrastOnly: true })
       for (const x of m.contrast.slice(0, 4)) c.fail('16', `${tag}: ${x}`)
       if (m.contrast.length > 4) c.fail('16', `${tag}: and ${m.contrast.length - 4} more text nodes under contrast`)
@@ -1149,6 +1165,7 @@ async function runSitePages(ctx) {
       recordHealth(ctx, tag, o)
       const applied = await o.page.evaluate(() => document.documentElement.dataset.theme)
       if (applied !== theme) c.fail('16', `${tag}: the theme did not apply (html[data-theme] is "${applied}")`)
+      await settle(o.page)
       const m = await o.page.evaluate(MEASURE, { phone: w.width < 600, wide: false, strip: false, contrastOnly: !layout, site: true })
       if (contrast) {
         for (const x of m.contrast.slice(0, 4)) c.fail('16', `${tag}: ${x}`)

@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next'
 import { projects } from '@/content'
 import { getLab, routes as labRoutes } from '@/lib/lab/content'
 import type { Entry, LabRoute } from '@/lib/lab/types'
-import { labPublic } from '@/lib/lab/visibility'
+import { labListed } from '@/lib/lab/visibility'
 import { SITE_URL } from '@/lib/site'
 
 /*
@@ -32,8 +32,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // the page for AI agents and the colophon: public whatever the Lab's switch says
     { url: `${SITE_URL}/agents`, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${SITE_URL}/colophon`, changeFrequency: 'yearly', priority: 0.3 },
-    // the Lab, only once it is public (lib/lab/visibility.ts): while hidden, no URL of it is listed
-    ...(labPublic ? lab() : []),
+    // the Lab, only once it is public with its real set (`labListed`, lib/lab/visibility.ts):
+    // while hidden, or while it shows the demo set, no URL of it is listed
+    ...(labListed ? lab() : []),
   ]
 }
 

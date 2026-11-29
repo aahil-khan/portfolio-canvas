@@ -311,14 +311,20 @@ and that rule calls them: rule 22 (`lists.mjs`) runs `instruments.mjs`'s `leadCh
 |---|---|
 | `root`, `base`, `fixtureBase` | the repo, the server under test, the fixture server (or `null`) |
 | `lab` | `{ built, routes }` from `scripts/lab-routes.ts`, which reads `routes()`; `built` is false until PR 2 |
-| `visibility` | `{ labPublic, labDemo, DEMO_CONTENT, DEMO_PUBLIC }` |
+| `visibility` | `{ labPublic, labDemo, labListed, DEMO_CONTENT, DEMO_PUBLIC }` |
 | `widths`, `looks` | the matrix: 390×844, 768×1024, 1024×768, 1440×900, 1920×1080; Lab Dark (first: the default), Lab Light, cream, tokyo-night (each a `theme=<id>` query string, §8). `--quick` narrows to 390 and 1440 in Lab Dark, for iteration only |
 | `get(path, { fixture })` | `{ status, headers, text }`, redirects not followed |
 | `page(path, contextOptions)` | `{ page, context, errors, close }` in the one shared Chromium (cached, never installed), console and page errors collected |
 | `quick`, `lighthouse` | the flags |
+| `builtSha` | the commit the check built, written to `.build-sha` before its build (rule F); `null` against a `--url` |
 
 Rules in PR 1: **4** and **B** (`static.mjs`), **I** (`visibility.mjs`). Rule 4's reduced-motion
 allowlist holds the canvas's seven older calls by path and count; anything new fails.
+
+Rules **F** and **LH** are `release.mjs`: every Lab footer's build hash is the commit `/api/version`
+reports; with `--lighthouse`, mobile performance and accessibility ≥ 95 on chapter 05 and an essay
+(the median of three runs, the CPU slowdown calibrated to the host's benchmarkIndex). Without the
+flag LH reports that it was skipped.
 
 ## Visibility
 
@@ -326,6 +332,9 @@ allowlist holds the canvas's seven older calls by path and count; anything new f
 - **The owner:** `lib/lab/visibility.ts` exports `labPublic`, and is its only reader. Metadata,
   `next.config.ts`, the sitemap, `/feed.xml`, `llms.txt`, the doors on `/` and the canvas Lab window
   all ask it.
+- **Listed:** `labListed` (`labPublic && !labDemo`, also in `visibility.ts`) is what the sitemap,
+  `/feed.xml`, `llms.txt` and `llms-full.txt` ask. Public with the demo set, the pages answer and
+  their `.md` twins exist, but nothing lists them. The demo clean-up drops `&& !labDemo`.
 - **While hidden:** every `/lab/**` response carries `X-Robots-Tag: noindex` (`next.config.ts`,
   which covers 404s, OG images and `.md` twins), and every Lab page carries
   `<meta name="robots" content="noindex, nofollow">` (`labMetadata()`, PR 6). The sitemap, the

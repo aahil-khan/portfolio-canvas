@@ -112,7 +112,22 @@ test('side notes, figures and images', () => {
   const h = html(':::side[Where this ran.]\nOn Medium[^a].\n:::\n\n::figure{of="fig-one"}\n\n![A dashboard](/lab/pic/a.webp "w=800 h=455 | My [[tool|server]] dashboard")')
   assert.match(h, /<aside class="side" data-side=""><p><strong>Where this ran\.<\/strong> On Medium<sup>/)
   assert.match(h, /<div data-fig="fig-one"><\/div>/)
-  assert.match(h, /<figure><img src="\/lab\/pic\/a.webp" width="800" height="455" alt="A dashboard" loading="lazy" decoding="async" data-zoom=""\/><figcaption>My <a [^>]*data-preview="entry:tool">server<\/a> dashboard<\/figcaption><\/figure>/)
+  assert.match(h, /<figure><img src="\/lab\/pic\/a.webp" width="800" height="455" alt="A dashboard" fetchPriority="high" decoding="async" data-zoom=""\/><figcaption>My <a [^>]*data-preview="entry:tool">server<\/a> dashboard<\/figcaption><\/figure>/)
+})
+
+test('a body’s first image loads at once, since it can be the first screen’s largest paint; the rest are lazy', () => {
+  const h = html('![One](/lab/pic/a.webp "w=8 h=5")\n\n![Two](/lab/pic/b.webp "w=8 h=5")\n\n![Three](/lab/pic/c.webp "w=8 h=5")')
+  const imgs = [...h.matchAll(/<img [^>]*>/g)].map((m) => m[0])
+  assert.equal(imgs.length, 3)
+  assert.doesNotMatch(imgs[0], /loading=/)
+  for (const img of imgs.slice(1)) assert.match(img, /loading="lazy"/)
+  assert.match(imgs[0], /fetchpriority="high"/i, 'it opens the body, so it is fetched first')
+  const second = [...html('A lede.\n\nWords first.\n\n![One](/lab/pic/a.webp "w=8 h=5")').matchAll(/<img [^>]*>/g)].map((m) => m[0])
+  assert.match(second[0], /fetchpriority="high"/i, 'after a lede and a line, it still opens the page')
+  for (const md of ['## A heading\n\n![One](/lab/pic/a.webp "w=8 h=5")', 'One.\n\nTwo.\n\nThree.\n\n![One](/lab/pic/a.webp "w=8 h=5")']) {
+    const lower = [...html(md).matchAll(/<img [^>]*>/g)].map((m) => m[0])
+    assert.doesNotMatch(lower[0], /loading=|fetchpriority=/i, 'lower down, it is eager at the normal priority')
+  }
 })
 
 test('an image without its size, or beside text, is refused; so is an unknown directive', () => {
