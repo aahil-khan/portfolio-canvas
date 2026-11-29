@@ -14,8 +14,8 @@
  * the pages answer indexable but nothing lists a Lab URL, so no demo entry is ever cached by a feed
  * reader or an index. (Doors are rule DR.)
  *
- * The name egg's routes (`/api/lab/egg/**`), in either state, once they exist: robots.txt disallows
- * them, they answer `X-Robots-Tag: noindex`, and no sitemap, feed, `llms*.txt` or `.md` twin names
+ * The name egg's routes (`/api/lab/egg/**`), in either state: robots.txt disallows them, they
+ * answer `X-Robots-Tag: noindex` (even their bare 404s), and no sitemap, feed, `llms*.txt` or `.md` twin names
  * them or the egg's words.
  *
  * Demo: the marker (`[data-demo-marker]`, text from `copy.demoMarker`) shows on every Lab page that
@@ -110,9 +110,11 @@ const visibility = {
     if (/^\s*disallow:\s*\/lab/im.test(robots.text)) fail.push('robots.txt disallows /lab, which publishes the path and hides the noindex from crawlers')
 
     // the name egg: never crawled, never indexed, never listed or twinned
-    const egg = await ctx.get(EGG)
-    if (egg.status === 404) notes.push(`${EGG} does not answer yet: robots and its header are checked once it does`)
+    // its route answers a GET with a bare 404 by design, so it is found by its file, and its
+    // header is read off whatever it answers
+    if (!fs.existsSync(path.join(ctx.root, 'app/api/lab/egg/route.ts'))) notes.push(`no ${EGG} route: robots and its header wait for it`)
     else {
+      const egg = await ctx.get(EGG)
       if (!/^\s*disallow:\s*\/api\/lab\/egg\s*$/im.test(robots.text)) fail.push(`robots.txt does not disallow ${EGG}`)
       if (!(egg.headers.get('x-robots-tag') ?? '').split(',').map((s) => s.trim()).includes('noindex')) fail.push(`${EGG} (${egg.status}) has no X-Robots-Tag: noindex`)
     }
