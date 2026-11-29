@@ -35,6 +35,14 @@ const nextConfig: NextConfig = {
    * that surface now, so the route is gone — but the URL has been shared, so it redirects rather
    * than 404s. Permanent, because it is never coming back.
    */
+  /*
+   * Every page's Markdown twin, at its own address plus `.md` (`/index.md` for `/`), served by
+   * `app/md/[...path]/route.ts` from the data the page renders. Plan PR 15; `/agents` says so.
+   */
+  async rewrites() {
+    return [{ source: '/:path+.md', destination: '/md/:path+' }]
+  },
+
   async redirects() {
     return [{ source: '/resume', destination: '/', permanent: true }]
   },

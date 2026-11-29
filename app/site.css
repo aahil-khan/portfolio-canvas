@@ -1574,6 +1574,15 @@
    */
   .site .bar__back { margin-left: 0; padding-inline: 0.4rem; font-size: 0.875rem; }
   .site .doc { padding-top: calc(var(--bar-h) + 2rem); }
+  /*
+   * A sub-page's bar keeps phone-sized targets (44 × 44, check-lab rule 14 on /agents and
+   * /colophon). The front page's bar sets its own, smaller, beside the burger; this one has room:
+   * mark + "← All work" + theme + résumé is ~330px inside a 390px bar.
+   */
+  .site [data-doc-bar] .mark { width: 44px; height: 44px; }
+  .site [data-doc-bar] .bar__back { min-height: 44px; }
+  .site [data-doc-bar] .themepick { width: 44px; height: 44px; }
+  .site [data-doc-bar] .bar__cta { height: 44px; }
 }
 
 /* ---------- portrait + its egg ----------

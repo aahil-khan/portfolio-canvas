@@ -1,0 +1,76 @@
+{
+  "fonts": [
+    {
+      "family": "Space Grotesk",
+      "by": "The Space Grotesk Project Authors",
+      "url": "https://github.com/floriankarsten/space-grotesk",
+      "role": "Every heading and paragraph, on every page.",
+      "licence": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "Space Mono",
+      "by": "Google",
+      "url": "https://fonts.google.com/specimen/Space+Mono",
+      "role": "Code in the Lab, and nothing else.",
+      "licence": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "Caveat",
+      "by": "The Caveat Project Authors",
+      "url": "https://github.com/googlefonts/caveat",
+      "role": "Dates in the Lab, by hand.",
+      "licence": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "Literata",
+      "by": "The Literata Project Authors",
+      "url": "https://github.com/googlefonts/literata",
+      "role": "The Lab's reading text, for a reader who picks Serif.",
+      "licence": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "Tiro Devanagari Hindi",
+      "by": "The Indigo Project Authors",
+      "url": "https://github.com/TiroTypeworks/Indigo",
+      "role": "The name in Hindi, cut down to its four letters.",
+      "licence": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "Noto Naskh Arabic",
+      "by": "The Noto Project Authors",
+      "url": "https://github.com/notofonts/arabic",
+      "role": "The name in Arabic script, cut down to its four letters.",
+      "licence": "SIL Open Font License 1.1"
+    }
+  ],
+  "libraries": [
+    { "name": "Next.js", "packages": ["next"], "role": "The framework: routing, rendering and the build." },
+    { "name": "React", "packages": ["react", "react-dom"], "role": "Everything on screen." },
+    { "name": "GSAP", "packages": ["gsap", "@gsap/react"], "role": "The scroll-linked motion on the front page." },
+    { "name": "Lenis", "packages": ["lenis"], "role": "Smooth scrolling on the front page and in the Lab, on desktop." },
+    { "name": "Motion", "packages": ["motion"], "role": "Every enter, exit and page change in the Lab." },
+    { "name": "Floating UI", "packages": ["@floating-ui/react"], "role": "Where a preview opens beside its link." },
+    {
+      "name": "unified, remark and micromark",
+      "packages": [
+        "unified",
+        "remark-parse",
+        "remark-directive",
+        "remark-rehype",
+        "hast-util-to-jsx-runtime",
+        "mdast-util-gfm-table",
+        "mdast-util-gfm-strikethrough",
+        "mdast-util-gfm-autolink-literal",
+        "micromark-extension-gfm-table",
+        "micromark-extension-gfm-strikethrough",
+        "micromark-extension-gfm-autolink-literal"
+      ],
+      "role": "Pages written in Markdown, turned into HTML when the site is built."
+    },
+    { "name": "Shiki", "packages": ["shiki"], "role": "Code highlighting, at build time." },
+    { "name": "feed", "packages": ["feed"], "role": "The RSS and Atom feeds." },
+    { "name": "Tailwind CSS", "packages": ["tailwindcss"], "role": "The base layer under the site's own CSS." },
+    { "name": "sharp", "packages": ["sharp"], "role": "Link-preview images, resized when they are fetched." },
+    { "name": "Open Graph Scraper", "packages": ["open-graph-scraper"], "role": "Reading a linked page's title and image, once, for its preview." }
+  ]
+}

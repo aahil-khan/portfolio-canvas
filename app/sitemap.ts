@@ -29,6 +29,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'yearly' as const,
       priority: 0.7,
     })),
+    // the page for AI agents and the colophon: public whatever the Lab's switch says
+    { url: `${SITE_URL}/agents`, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${SITE_URL}/colophon`, changeFrequency: 'yearly', priority: 0.3 },
     // the Lab, only once it is public (lib/lab/visibility.ts): while hidden, no URL of it is listed
     ...(labPublic ? lab() : []),
   ]

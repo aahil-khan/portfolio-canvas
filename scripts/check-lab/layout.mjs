@@ -51,6 +51,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { SITE_PAGES } from './agents.mjs'
+
 // ---------------------------------------------------------------------------------------------
 // Shared helpers (named exports; the harness only reads the default export)
 // ---------------------------------------------------------------------------------------------
@@ -380,7 +382,8 @@ function MEASURE(opts) {
   const ARROWS = /[→←↗]/g
   const tokenNames = ['--ink', '--ink-muted', '--ink-subtle', '--accent', '--accent-ink', '--border', '--surface', '--raised', '--canvas-base', '--shadow-ink', '--hair', '--mark', '--trail', '--border-strong', '--focus', '--highlight']
   const tokens = tokenNames.map((k) => L.resolve(`var(${k})`))
-  const darkGround = document.documentElement.dataset.dark !== '0'
+  // a site page (`opts.site`: /agents, /colophon) is outside the Lab: plain WCAG, no lifted inks
+  const darkGround = !opts.site && document.documentElement.dataset.dark !== '0'
   const labRoot = document.querySelector('[data-lab]') || document.body
   const bodyFs = parseFloat(getComputedStyle(labRoot).fontSize)
   const subtle = L.resolve('var(--ink-subtle)')
@@ -486,7 +489,8 @@ function MEASURE(opts) {
     const cr = L.ratio(L.over(L.parse(parts[0]), track), track)
     return cr < 3 ? `the scrollbar on ${L.describe(el)} is ${cr.toFixed(2)}:1, thumb against track, need 3` : null
   }
-  const page = bar(document.documentElement, L.resolve('var(--canvas-base)'))
+  // the thin scrollbars are the Lab's own (DIRECTION: "on /lab only")
+  const page = opts.site ? null : bar(document.documentElement, L.resolve('var(--canvas-base)'))
   if (page) out.rules.push(page)
   const list = document.querySelector('[data-rail-list]')
   if (list) {
@@ -1063,6 +1067,79 @@ async function sweepThemes(ctx, info, c) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// 14 and 16 on the site pages PR 15 added (/agents, /colophon): themed by the site's theme
+// (`canvas.theme`), so the looks are site themes, set before load. 14 at every width in cream and
+// tokyo-night; 16 in all 18 site themes at 390 and 1440, at plain WCAG (no Lab ink lift).
+// ---------------------------------------------------------------------------------------------
+
+const siteCache = new WeakMap()
+function sitePages(ctx) {
+  if (!siteCache.has(ctx)) siteCache.set(ctx, runSitePages(ctx))
+  return siteCache.get(ctx)
+}
+const setSiteTheme = (t) => {
+  try {
+    localStorage.setItem('canvas.theme', t)
+  } catch {
+    /* no storage: the default theme */
+  }
+}
+async function runSitePages(ctx) {
+  const c = collector(['14', '16'])
+  const themes = ctx.quick ? paperThemes(ctx.root).slice(0, 3) : paperThemes(ctx.root)
+  const pages = []
+  for (const p of SITE_PAGES) if ((await ctx.get(p)).status === 200) pages.push(p)
+  if (!pages.length) return { c, pages }
+  const jobs = []
+  for (const p of pages)
+    for (const w of ctx.widths)
+      for (const theme of ['cream', 'tokyo-night']) jobs.push({ p, w, theme, layout: true, contrast: w.width === 390 || w.width === 1440 })
+  for (const p of pages)
+    for (const width of [390, 1440]) for (const theme of themes) if (theme !== 'cream' && theme !== 'tokyo-night') jobs.push({ p, w: { width }, theme, layout: false, contrast: true })
+  await pool(jobs, JOBS, async ({ p, w, theme, layout, contrast }) => {
+    const tag = `${p} @${w.width} ${theme}`
+    let o
+    try {
+      o = await openPage(ctx, p, { width: w.width, height: w.height, init: [[setSiteTheme, theme]] })
+    } catch (e) {
+      c.fail(layout ? '14' : '16', `${tag}: did not load (${e.message.split('\n')[0]})`)
+      return
+    }
+    try {
+      recordHealth(ctx, tag, o)
+      const applied = await o.page.evaluate(() => document.documentElement.dataset.theme)
+      if (applied !== theme) c.fail('16', `${tag}: the theme did not apply (html[data-theme] is "${applied}")`)
+      const m = await o.page.evaluate(MEASURE, { phone: w.width < 600, wide: false, strip: false, contrastOnly: !layout, site: true })
+      if (contrast) {
+        for (const x of m.contrast.slice(0, 4)) c.fail('16', `${tag}: ${x}`)
+        if (m.contrast.length > 4) c.fail('16', `${tag}: and ${m.contrast.length - 4} more text nodes under contrast`)
+        for (const x of m.rules) c.fail('16', `${tag}: ${x}`)
+      }
+      if (layout) {
+        if (m.overflow > 0) c.fail('14', `${tag}: horizontal overflow ${m.overflow}px`)
+        for (const x of m.small) c.fail('14', `${tag}: target under 44×44: ${x}`)
+        for (const x of await o.page.evaluate(COVERED)) c.fail('14', `${tag}: ${x}`)
+      }
+    } catch (e) {
+      c.fail(layout ? '14' : '16', `${tag}: the measurement threw: ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  })
+  c.note('14', `site pages ${pages.join(', ')}: ${ctx.widths.length} widths in cream and tokyo-night`)
+  c.note('16', `site pages ${pages.join(', ')}: cream, tokyo-night and ${themes.filter((t) => t !== 'cream' && t !== 'tokyo-night').length} more site themes at 390 and 1440`)
+  return { c, pages }
+}
+/** Adds the site pages' findings for rule `id` to the pass's collector. */
+async function siteExtra(ctx, id, c) {
+  const { c: s, pages } = await sitePages(ctx)
+  if (!pages.length) return c.note(id, `no site page answers yet (${SITE_PAGES.join(', ')})`)
+  const r = s.map.get(id)
+  for (const x of r.fail) c.fail(id, x)
+  for (const x of r.notes) c.note(id, x)
+}
+
+// ---------------------------------------------------------------------------------------------
 // 18: the theme picker (every route, 390 and 1440)
 // ---------------------------------------------------------------------------------------------
 
@@ -1411,9 +1488,16 @@ export default [
   fromPass('12', 'No colour coding outside leads, figures and code'),
   fromPass('13', 'Measure re-based on Aa: Wide 85–100ch at 1440 (78–100 at 1280), Comfortable 62–76, Narrow 52–66, in each font; phone ≥ 32; line height per step (≥ 1.7 by default); no strip > 240px', { extra: measureLines }),
   fromPass('C', 'The column and the rail centre together (|Δ| ≤ 24px at 1440 and 1920)', { entryOnly: true }),
-  fromPass('14', 'No horizontal overflow; nothing fixed covers the last paragraph or the footer; phone targets ≥ 44×44; the chapter number never overlaps the title'),
+  fromPass('14', 'No horizontal overflow; nothing fixed covers the last paragraph or the footer; phone targets ≥ 44×44; the chapter number never overlaps the title; /agents and /colophon too', {
+    extra: (ctx, info, c) => siteExtra(ctx, '14', c),
+  }),
   fromPass('15', 'No h2/h3 on 3 or more pages; no slot-name headings'),
-  fromPass('16', 'Site themes, all 18: text ≥ 4.5:1 (3:1 at 24px+), on dark grounds body ≥ 10, secondary ≥ 7, labels ≥ 5.5; meaningful rules and scrollbars ≥ 3; the trail ≥ 3:1', { extra: sweepThemes }),
+  fromPass('16', 'Site themes, all 18: text ≥ 4.5:1 (3:1 at 24px+), on dark grounds body ≥ 10, secondary ≥ 7, labels ≥ 5.5; meaningful rules and scrollbars ≥ 3; the trail ≥ 3:1', {
+    extra: async (ctx, info, c) => {
+      await sweepThemes(ctx, info, c)
+      await siteExtra(ctx, '16', c)
+    },
+  }),
   fromPass('17', 'Lab Light and Lab Dark at every width: the same contrast (Lab Dark body ≥ 10, secondary ≥ 7, labels ≥ 5.5); rules and scrollbars ≥ 3; the trail ≥ 3:1', {
     extra: async (ctx, info, c) => {
       if (!ctx.looks.some(isLabLook)) c.note('17', 'this run has no Lab palette in its looks, so nothing was measured')

@@ -1,0 +1,112 @@
+/*
+ * `/agents` and `/colophon` (components/site/prose-page.tsx): prose on the sub-pages' surface.
+ *
+ * Every value is the site's: the `.site` scale and gutter from app/site.css, and its cards' frame
+ * (2px `--border`, the hard offset, `--radius-card`), with a title bar mixed from the accent the way
+ * the front page mixes its tinted panels (there is no `--surface-alt`; see app/site.css). Body
+ * measure caps at 64ch. No backdrop-filter, no motion beyond the 180ms hover.
+ */
+
+.site .prose {
+  max-width: 64ch;
+  margin-top: clamp(2.5rem, 7vh, 4rem);
+}
+.site .prose > * + * { margin-top: 1.1rem; }
+
+.site .prose h2 {
+  font-size: var(--fs-heading);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin-top: clamp(2.5rem, 6vh, 3.5rem);
+  scroll-margin-top: calc(var(--bar-h) + 1rem);
+}
+.site .prose h2 + * { margin-top: 0.9rem; }
+
+.site .prose p { max-width: 64ch; }
+.site .prose a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--ink-muted);
+  transition: text-decoration-color 180ms var(--ease-out);
+}
+.site .prose a:hover { text-decoration-color: var(--ink); }
+
+.site .prose code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.site .prose :not(pre) > code {
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+/* ---------- a small window: the endpoints, the curl line, the citation ---------- */
+
+.site .prose__windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  max-width: none;
+}
+.site .prose__win {
+  border: var(--bw) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-hard);
+  overflow: hidden;
+}
+.site .prose__bar {
+  padding: 0.5rem 0.9rem;
+  border-bottom: var(--bw) solid var(--border);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  /* --ink, not --ink-muted: on the accent's tint the muted tier drops to 4.07:1 in Everforest */
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.site .prose .prose__bar,
+.site .prose .prose__in { max-width: none; margin-top: 0; }
+.site .prose .prose__bar code { padding: 0; background: none; font-size: 0.875rem; color: var(--ink); }
+.site .prose .prose__bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -0.5rem;
+}
+.site .prose__in {
+  padding: 0.85rem 0.9rem 1rem;
+  color: var(--ink-muted);
+}
+.site pre.prose__in {
+  margin: 0;
+  color: var(--ink);
+  /* one command, wrapped rather than scrolled: a phone sees all of it */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.site .prose__cite { color: var(--ink); }
+
+/* ---------- credits: one row each, name, what it does, who and under what licence ---------- */
+
+.site .prose__credits { display: grid; gap: 0; max-width: none; }
+.site .prose__credits li {
+  display: grid;
+  gap: 0.2rem;
+  padding-block: 0.9rem;
+  border-top: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.site .prose__credits li:last-child { border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.site .prose__credits b { font-weight: 700; }
+.site .prose__credits li > span:not(.prose__meta) { color: var(--ink-muted); }
+.site .prose__meta {
+  color: var(--ink-subtle);
+  font-size: 0.875rem;
+}
+.site .prose__meta a { color: var(--ink-muted); }
+/* the pins read as part of the line, not as chips: a chip's tint under --ink-subtle falls short of 4.5:1 */
+.site .prose .prose__meta code { padding: 0; background: none; color: var(--ink-muted); }

@@ -24,8 +24,8 @@
   ],
   "tags": [
     {
-      "id": "agents",
-      "title": "agents"
+      "id": "agent-systems",
+      "title": "agent systems"
     },
     {
       "id": "evals",
@@ -68,7 +68,7 @@
       "updated": "2026-11-20",
       "tags": [
         "evals",
-        "agents"
+        "agent-systems"
       ],
       "mentions": [
         "shopkeeper-05"
@@ -121,7 +121,7 @@
       "published": "2026-11-20",
       "updated": "2026-11-27",
       "tags": [
-        "agents",
+        "agent-systems",
         "evals"
       ],
       "mentions": [
@@ -234,7 +234,7 @@
       "published": "2026-11-26",
       "updated": "2026-11-26",
       "tags": [
-        "agents",
+        "agent-systems",
         "evals",
         "security"
       ],

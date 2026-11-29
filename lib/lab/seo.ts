@@ -9,7 +9,7 @@ import type { Entry } from '@/lib/lab/types'
 import { t } from '@/lib/lab/view'
 import { LAB_ROBOTS_HIDDEN, labPublic } from '@/lib/lab/visibility'
 import { articleLd } from '@/lib/seo/json-ld'
-import { feedAlternate } from '@/lib/seo/meta'
+import { feedAlternate, pageAlternates } from '@/lib/seo/meta'
 
 /**
  * Every Lab page's metadata goes through here, so the hidden-until-done switch is applied in one
@@ -87,7 +87,8 @@ export function labMetadata({ title, description, path, type = 'website', publis
   return {
     title: tab,
     ...(words ? { description: words } : {}),
-    alternates: { canonical: url, types: feedAlternate },
+    // the `.md` twin only once the Lab is public: while hidden it has none (lib/lab/markdown-twin.ts)
+    alternates: { canonical: url, types: labPublic ? pageAlternates(path) : feedAlternate },
     openGraph: {
       type,
       url,
