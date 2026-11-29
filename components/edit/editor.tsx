@@ -1,14 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { editCopy } from '@/content/edit'
-import { FILES, SCHEMAS, type ContentSet, type FileId } from '@/content/schema'
-import { validateSet } from '@/lib/edit/rules'
+import { FILES, LAB_FILES, SCHEMAS, SITE_FILES, type ContentSet, type FileId, type SiteFileId } from '@/content/schema'
+import type { LabMeta } from '@/lib/edit/lab-meta'
+import { labBodyPath } from '@/lib/edit/paths'
 import type { Issue } from '@/lib/edit/schema'
+import { validateSite } from '@/lib/edit/site-rules'
 
 import { Help, ObjFields, type Ctx } from './field'
 import { History } from './history'
+import { bodiesByPath, LabEditor, type LabState } from './lab'
 import { ItemList } from './list'
 import { Skill } from './skill'
 
@@ -28,7 +31,28 @@ type Status =
   | { kind: 'failed' }
   | { kind: 'dev' }
 
-type View = FileId | 'history' | 'skill'
+type View = SiteFileId | 'lab' | 'history' | 'skill'
+
+/** The Lab's bodies: what is on GitHub, by path, and the draft, by entry id. */
+interface Bodies {
+  saved: Record<string, { sha: string; text: string }>
+  draft: Record<string, string>
+}
+
+type Obj = Record<string, unknown>
+const entriesOf = (lab: unknown) => ((lab as { entries?: Obj[] } | undefined)?.entries ?? []) as { id: string; slug: string; section: string; parent?: string }[]
+
+/** The draft bodies by entry id, from the saved ones by path. */
+function draftFrom(lab: unknown, saved: Bodies['saved']): Bodies['draft'] {
+  const entries = entriesOf(lab)
+  const byId = new Map(entries.map((e) => [e.id, e]))
+  const out: Bodies['draft'] = {}
+  for (const e of entries) {
+    const b = saved[labBodyPath(e, byId)]
+    if (b) out[e.id] = b.text
+  }
+  return out
+}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -42,15 +66,30 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<{ text: string; reload?: boolean } | null>(null)
   const [serverIssues, setServerIssues] = useState<Issue[]>([])
+  const [bodies, setBodies] = useState<Bodies>({ saved: {}, draft: {} })
+  const [studies, setStudies] = useState<Obj>({})
+  const [labMeta, setLabMeta] = useState<LabMeta | null>(null)
+  const [labChecked, setLabChecked] = useState<{ issues: Issue[]; warnings: Issue[] }>({ issues: [], warnings: [] })
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
+
+  /** Whether the Lab has unsaved changes, for `load`, which must not depend on render state. */
+  const labDirtyRef = useRef(false)
 
   const load = useCallback(async (keepDirty = false) => {
     setLoadError(null)
     const res = await fetch('/api/edit/content', { cache: 'no-store' })
     if (res.status === 401) return location.reload()
     if (!res.ok) return setLoadError((await res.json().catch(() => ({}))).message ?? E.loadFailed)
-    const body = (await res.json()) as { files: Record<FileId, { sha: string; data: unknown }>; publicFiles: string[] }
+    const body = (await res.json()) as {
+      files: Record<FileId, { sha: string; data: unknown }>
+      publicFiles: string[]
+      bodies: Bodies['saved']
+      studies: Obj
+      labMeta: LabMeta
+    }
     setPublicFiles(body.publicFiles)
+    setStudies(body.studies)
+    setLabMeta(body.labMeta)
     setLive((l) => (l.size ? l : new Set(body.publicFiles)))
     setSections((prev) => {
       const next = {} as Record<FileId, Section>
@@ -65,6 +104,9 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
       }
       return next
     })
+    // the Lab's bodies travel with its JSON: an unsaved Lab keeps its drafts, anything else reloads
+    const keepLab = keepDirty && labDirtyRef.current
+    setBodies((b) => ({ saved: body.bodies, draft: keepLab ? b.draft : draftFrom(body.files.lab.data, body.bodies) }))
   }, [])
 
   useEffect(() => {
@@ -72,10 +114,28 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
     load()
   }, [load])
 
-  const dirty = useMemo(
-    () => new Set(FILES.filter((f) => sections && !same(sections[f.id].data, sections[f.id].saved)).map((f) => f.id)),
-    [sections],
-  )
+  /** What a Lab save would write: changed JSON, new or changed bodies, and bodies no entry owns any more. */
+  const labChanges = useMemo(() => {
+    if (!sections) return []
+    const out: { path: string; content: string | null; sha: string | null }[] = []
+    for (const f of LAB_FILES)
+      if (!f.readOnly && !same(sections[f.id].data, sections[f.id].saved))
+        out.push({ path: f.path, content: JSON.stringify(sections[f.id].data, null, 2) + '\n', sha: sections[f.id].sha })
+    const want = bodiesByPath(sections.lab.data as Obj, bodies.draft)
+    for (const [p, text] of Object.entries(want)) if (bodies.saved[p]?.text !== text) out.push({ path: p, content: text, sha: bodies.saved[p]?.sha ?? null })
+    for (const [p, b] of Object.entries(bodies.saved)) if (!(p in want)) out.push({ path: p, content: null, sha: b.sha })
+    return out
+  }, [sections, bodies])
+
+  useEffect(() => {
+    labDirtyRef.current = labChanges.length > 0
+  }, [labChanges])
+
+  const dirty = useMemo(() => {
+    const d = new Set<View>(SITE_FILES.filter((f) => sections && !same(sections[f.id].data, sections[f.id].saved)).map((f) => f.id))
+    if (labChanges.length) d.add('lab')
+    return d
+  }, [sections, labChanges])
 
   useEffect(() => {
     if (!dirty.size) return
@@ -89,10 +149,11 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
     if (!sections) return [] as Issue[]
     const set = Object.fromEntries(FILES.map((f) => [f.id, sections[f.id].data])) as ContentSet
     const known = new Set(publicFiles)
-    return validateSet(set, (p) => known.has(p))
+    return validateSite(set, (p) => known.has(p))
   }, [sections, publicFiles])
 
-  const all = useMemo(() => [...issues, ...serverIssues], [issues, serverIssues])
+  // the Lab's issues come from the preview route, which runs the Lab's rules on the server
+  const all = useMemo(() => [...issues, ...labChecked.issues, ...serverIssues], [issues, labChecked, serverIssues])
 
   const ctx: Ctx = useMemo(() => {
     const byPath = new Map<string, string[]>()
@@ -156,16 +217,38 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
     )
   if (!sections) return <p className="ed-center">{E.loading}</p>
 
-  const file = view === 'history' || view === 'skill' ? null : FILES.find((f) => f.id === view)!
+  const file = view === 'history' || view === 'skill' || view === 'lab' ? null : SITE_FILES.find((f) => f.id === view)!
   const schema = file ? SCHEMAS[file.id] : null
-  const sectionIssues = file ? all.filter((i) => i.path === file.id || i.path.startsWith(`${file.id}.`) || i.path.startsWith(`${file.id}[`)) : []
+  const under = (id: string) => all.filter((i) => i.path === id || i.path.startsWith(`${id}.`) || i.path.startsWith(`${id}[`))
+  const sectionIssues = file ? under(file.id) : view === 'lab' ? [...under('lab'), ...under('labTerms'), ...under('labFigures')] : []
+  const target = file ? { id: file.id as View, label: file.label } : view === 'lab' ? { id: 'lab' as View, label: E.lab.nav } : null
+  const labState: LabState | null = labMeta
+    ? {
+        lab: sections.lab.data as Obj,
+        terms: sections.labTerms.data as Obj[],
+        figures: sections.labFigures.data as Obj,
+        unfurls: sections.labUnfurls.data as Obj,
+        studies,
+        bodies: bodies.draft,
+      }
+    : null
+  const setLabState = (s: LabState) => {
+    setServerIssues([])
+    setSections((x) =>
+      x
+        ? { ...x, lab: { ...x.lab, data: s.lab }, labTerms: { ...x.labTerms, data: s.terms }, labFigures: { ...x.labFigures, data: s.figures } }
+        : x,
+    )
+    setBodies((b) => ({ ...b, draft: s.bodies }))
+  }
   const setData = (id: FileId, data: unknown) => {
     setServerIssues([])
     setSections((s) => (s ? { ...s, [id]: { ...s[id], data } } : s))
   }
 
   async function save() {
-    if (!file || !sections) return
+    if (!sections || !target) return
+    if (!file) return saveLab()
     setSaving(true)
     setNotice(null)
     const s = sections[file.id]
@@ -186,6 +269,36 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
     // pick up the new blob sha for this file; other unsaved sections are left as they are
     setSections((prev) => (prev ? { ...prev, [file.id]: { ...prev[file.id], saved: prev[file.id].data } } : prev))
     await load(true)
+  }
+
+  /** The Lab's JSON and every changed body, in one commit (`PUT /api/edit/content`). */
+  async function saveLab() {
+    setSaving(true)
+    setNotice(null)
+    const res = await fetch('/api/edit/content', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: labChanges, message }),
+    })
+    const r = await res.json().catch(() => ({ ok: false, message: E.loadFailed }))
+    setSaving(false)
+    if (res.status === 401) return location.reload()
+    if (!r.ok) {
+      setServerIssues(r.issues ?? [])
+      return setNotice({ text: r.message, reload: res.status === 409 })
+    }
+    setMessage('')
+    if (r.commit) track(r.commit)
+    setSections((prev) => {
+      if (!prev) return prev
+      const next = { ...prev }
+      for (const f of LAB_FILES) next[f.id] = { ...prev[f.id], saved: prev[f.id].data }
+      return next
+    })
+    // what was just committed is what is saved now; the reload below brings the new shas
+    const lab = sections?.lab.data as Obj
+    setBodies((b) => ({ draft: b.draft, saved: Object.fromEntries(Object.entries(bodiesByPath(lab, b.draft)).map(([p, text]) => [p, { sha: b.saved[p]?.sha ?? '', text }])) }))
+    await load(false)
   }
 
   const statusLine =
@@ -223,12 +336,17 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
 
       <div className="ed-shell">
         <nav className="ed-nav" aria-label={E.sectionsLabel}>
-          {FILES.map((f) => (
+          {SITE_FILES.map((f) => (
             <button key={f.id} type="button" aria-current={view === f.id ? 'page' : undefined} onClick={() => setView(f.id)}>
               {f.label}
               {dirty.has(f.id) && <span className="ed-dot" title={E.unsaved} />}
             </button>
           ))}
+          <hr />
+          <button type="button" aria-current={view === 'lab' ? 'page' : undefined} onClick={() => setView('lab')} data-nav-lab>
+            {E.lab.nav}
+            {dirty.has('lab') && <span className="ed-dot" title={E.unsaved} />}
+          </button>
           <hr />
           <button type="button" aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}>
             {E.history}
@@ -240,18 +358,25 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
 
         <main>
           <select className="ed-input ed-nav-select" aria-label={E.sectionsLabel} value={view} onChange={(e) => setView(e.target.value as View)}>
-            {FILES.map((f) => (
+            {SITE_FILES.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
                 {dirty.has(f.id) ? ' •' : ''}
               </option>
             ))}
+            <option value="lab">
+              {E.lab.nav}
+              {dirty.has('lab') ? ' •' : ''}
+            </option>
             <option value="history">{E.history}</option>
             <option value="skill">{E.skillPage.nav}</option>
           </select>
 
           {view === 'skill' ? (
             <Skill text={skill} />
+          ) : view === 'lab' ? (
+            labState &&
+            labMeta && <LabEditor state={labState} setState={setLabState} meta={labMeta} publicFiles={publicFiles} ctx={ctx} onChecked={setLabChecked} />
           ) : view === 'history' ? (
             <History
               onReverted={(commit) => {
@@ -281,20 +406,25 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
       </div>
 
       <footer className="ed-save">
-        {file && (
+        {target && (
           <div className="ed-save__in">
             {sectionIssues.length > 0 ? (
               <span className="ed-issues">{E.save.issues(sectionIssues.length)}</span>
-            ) : !dirty.has(file.id) ? (
+            ) : !dirty.has(target.id) ? (
               <span className="ed-muted">{E.save.nothing}</span>
             ) : null}
-            {dirty.has(file.id) ? (
+            {view === 'lab' && labChecked.warnings.length > 0 && (
+              <span className="ed-muted" title={labChecked.warnings.map((w) => w.message).join('\n')}>
+                {E.lab.warnings(labChecked.warnings.length)}
+              </span>
+            )}
+            {dirty.has(target.id) ? (
             <input className="ed-input ed-save__msg" placeholder={E.save.message} aria-label={E.save.message} value={message} maxLength={200} onChange={(e) => setMessage(e.target.value)} />
             ) : (
               <span className="ed-spacer" />
             )}
-            <button className="ed-btn ed-btn--primary" disabled={saving || !dirty.has(file.id) || sectionIssues.length > 0} onClick={save}>
-              {saving ? E.save.saving : `${E.save.action} ${file.label}`}
+            <button className="ed-btn ed-btn--primary" disabled={saving || !dirty.has(target.id) || sectionIssues.length > 0} onClick={save} data-save>
+              {saving ? E.save.saving : `${E.save.action} ${target.label}`}
             </button>
           </div>
         )}

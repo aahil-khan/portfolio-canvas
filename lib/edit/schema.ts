@@ -33,9 +33,11 @@ export type Field =
   | (Base & { kind: 'obj'; fields: Record<string, Field> })
 
 export interface Issue {
-  /** Where, as `projects[2].stack[0]`. Empty for the root. */
+  /** Where, as `projects[2].stack[0]`, or `lab.entries.holt.pull` for the Lab. Empty for the root. */
   path: string
   message: string
+  /** The repo file to fix, when the path alone does not say: a Lab body, the glossary. */
+  file?: string
 }
 
 const join = (path: string, key: string) => (path ? `${path}.${key}` : key)

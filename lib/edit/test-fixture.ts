@@ -1,5 +1,6 @@
 import type { ContentSet } from '../../content/schema/index.ts'
 import { site } from '../../content/site.ts'
+import labFile from '../../content/data/lab.json' with { type: 'json' }
 
 /** The smallest content set that is valid. Each test breaks exactly one thing in a copy of it. */
 export function fixture(): ContentSet {
@@ -56,7 +57,36 @@ export function fixture(): ContentSet {
     writing: [{ slug: 'w1', title: 't', blurb: 'b', year: 2025, readingTime: '1 min', href: 'https://x.dev' }],
     stack: [{ label: 'Languages', tools: [{ name: 'Python', logo: '/logos/py.svg' }] }],
     site: structuredClone(site),
+    lab: { public: false, demo: true, copy: structuredClone(labFile.copy), sections: [], tags: [], entries: [] },
+    labTerms: [],
+    labFigures: {},
+    labUnfurls: {},
+    bodies: {},
+    studies: {},
   }
+}
+
+/**
+ * A small, valid real Lab set added to the fixture: a section, a tag, a term, and one note whose
+ * body uses the term. Tests add to it, or break one thing in it.
+ */
+export function withLab(set = fixture()): ContentSet {
+  const lab = set.lab as { sections: object[]; tags: object[]; entries: object[] }
+  lab.sections.push({ id: 'bench', title: 'Bench', thesis: 'Small tools.' })
+  lab.tags.push({ id: 'evals', title: 'Evals' })
+  lab.entries.push({
+    id: 'first',
+    slug: 'first',
+    section: 'bench',
+    kind: 'note',
+    title: 'First note',
+    published: '2026-11-01',
+    tags: ['evals'],
+    keyLine: 'A short line.',
+  })
+  ;(set.labTerms as object[]).push({ id: 'k', name: 'pass@k', def: 'At least one of k tries passes.', source: 'test' })
+  set.bodies = { 'content/lab/bench/first.md': 'A body with [[t:k|a term]].\n' }
+  return set
 }
 
 

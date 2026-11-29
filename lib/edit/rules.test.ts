@@ -145,3 +145,25 @@ test('nameClips: a file under public/audio/name/, of a playable type, once each'
   for (const want of ['[0].src: no file', '[1].src: "/audio/name/hello.wav" must be', '[2].src: "/work/hello.opus" must be a file directly', '[3].src:', '[4].caption', '[5].src: "/audio/name/hello.opus" is listed twice', '[6].src'])
     assert.ok(bad.some((b) => b.includes(want)), `expected an issue at ${want}; got ${bad.join(' | ')}`)
 })
+
+test('validateSet holds the Lab too: the fixture with a Lab set is valid, and a Lab break is named by path and file', async () => {
+  const { withLab } = await import('./test-fixture.ts')
+  assert.deepEqual(run(withLab()), [])
+  const s = withLab()
+  ;(s.lab as { entries: { tags: string[] }[] }).entries[0].tags = ['nope']
+  const i = run(s).find((x) => x.path === 'lab.entries.first.tags')
+  assert.ok(i)
+  assert.equal(i.file, 'content/data/lab.json')
+  const t = withLab()
+  t.lab = { ...(t.lab as object), extra: 1 }
+  assert.ok(run(t).some((x) => x.path === 'lab.extra'))
+})
+
+test('the content on disk passes the same rules a save runs (the real Lab set included)', async () => {
+  const { readContentSet } = await import('./disk.ts')
+  const { existsSync } = await import('node:fs')
+  const path = await import('node:path')
+  const root = path.resolve(import.meta.dirname, '../..')
+  const { validateAll } = await import('./rules.ts')
+  assert.deepEqual(validateAll(readContentSet(root), (p) => existsSync(path.join(root, 'public', p.slice(1)))).issues, [])
+})

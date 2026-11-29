@@ -41,7 +41,9 @@ export function validateLabSets({ root = process.cwd(), sets = ['real', 'demo'] 
   } catch {
     clips = undefined // a missing or broken file is loadSet's to report
   }
-  const clipIssues: LabSetIssue[] = validateNameClips(clips, exists).map((i) => ({ ...i, rule: 'L', set: 'real', file }))
+  // only with the real set: the build and content:check run the real set through validateSet,
+  // which holds nameClips itself, and ask this for the demo set alone
+  const clipIssues: LabSetIssue[] = sets.includes('real') ? validateNameClips(clips, exists).map((i) => ({ ...i, rule: 'L', set: 'real', file })) : []
   return clipIssues.concat(sets.flatMap((name) => {
     const set = loadSet(name, { root })
     // `copy` is shared, so its issues are reported once, with the real set. A real link with no

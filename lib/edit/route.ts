@@ -12,12 +12,14 @@ import { COOKIE, type Session } from './session.ts'
 export function editRoute<C = unknown>(
   mutate: boolean,
   handler: (git: Git, req: Request, session: Session, ctx: C) => Promise<Response>,
+  /** Tests only: the repo to hand the handler, after the same guard. */
+  gitFor?: (session: Session) => Git,
 ) {
   return async (req: Request, ctx: C) => {
     const g = await guard(req, { mutate })
     if (!g.ok) return g.res
     try {
-      const git = devFake() ? devGit() : githubGit(g.session.token)
+      const git = gitFor ? gitFor(g.session) : devFake() ? devGit() : githubGit(g.session.token)
       return await handler(git, req, g.session, ctx)
     } catch (e) {
       if (e instanceof GitHubError && e.status === 401) {

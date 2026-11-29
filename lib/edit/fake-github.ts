@@ -34,7 +34,11 @@ export interface FakeGit extends Git {
   failNextCommit(): void
 }
 
-export function fakeGit(initial: Record<string, Uint8Array>): FakeGit {
+/**
+ * `modes` plants entries the fake would otherwise never hold: a symlink (`120000`) or a
+ * submodule (`160000`) at a path, so the editor's refusal to write through one can be tested.
+ */
+export function fakeGit(initial: Record<string, Uint8Array>, { modes = {} }: { modes?: Record<string, string> } = {}): FakeGit {
   const blobs = new Map<string, Uint8Array>()
   const all = new Map<string, Commit>()
   let n = 0
@@ -69,7 +73,21 @@ export function fakeGit(initial: Record<string, Uint8Array>): FakeGit {
       return { commit: head, tree: `tree:${head}` }
     },
     async tree(treeSha) {
-      return [...at(treeSha).files].map(([path, b]) => ({ path, sha: hash(b), type: 'blob' as const }))
+      const files = at(treeSha).files
+      const dirs = new Set<string>()
+      for (const p of files.keys()) {
+        const segs = p.split('/')
+        for (let i = 1; i < segs.length; i++) dirs.add(segs.slice(0, i).join('/'))
+      }
+      return [
+        ...[...dirs].map((path) => ({ path, sha: `tree:${path}`, type: 'tree' as const, mode: '040000' })),
+        ...[...files].map(([path, b]) => ({
+          path,
+          sha: hash(b),
+          type: modes[path] === '160000' ? ('commit' as const) : ('blob' as const),
+          mode: modes[path] ?? '100644',
+        })),
+      ]
     },
     async blob(sha) {
       const b = blobs.get(sha)
