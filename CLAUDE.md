@@ -19,7 +19,7 @@ npm run check:contrast                             # WCAG check, all 20 themes â
 npm test                                           # editor + content rules (node --test)
 npm run content:check                              # validate content/data/*.json in a second
 npm run check:bundles                              # the import table below, after a build
-npm run check:lab -- --require=<ids>               # the Lab's check: builds, serves on $PORT, runs the rules
+npm run check:lab -- --only=<ids> --require=<ids>  # the Lab's check, targeted (--only narrows; see "The Lab")
 ```
 
 Check command: npm run check
@@ -154,9 +154,13 @@ Aahil writes the real Lab (`"demo": true`), with a "Demo content" marker in its 
 - **`lib/motion/reduced.ts` owns reduced motion** for the whole site; `lib/motion/tokens.ts` holds
   every duration. Nothing else reads the media query in TypeScript, apart from the canvas's seven
   older effect-time calls, which `check:lab` rule 4 allowlists by path and count.
-- **The check:** `npm run check:lab -- --require=<ids>`. Each lane's rules are one file under
-  `scripts/check-lab/`. A rule whose feature isn't built yet reports "not built", and `--require`
-  turns that into a failure.
+- **The check:** `npm run check:lab -- --only=<ids> --require=<ids>` for a targeted run. Each
+  lane's rules are one file under `scripts/check-lab/`.
+  - `--only=<ids>` is what narrows a run: only those rules run. Without it, **every rule runs**
+    (about 1h). It still builds and runs `npm run check` first, unless given `--url`.
+  - `--require=<ids>` narrows nothing: it only turns "not built" (a rule whose feature isn't built
+    yet) into a failure. Alone, it runs the whole suite. With `--only`, list its ids there too.
+  - `--quick` narrows the matrix to 390 and 1440 in Lab Dark only, for iteration.
 
 ## The editor and deploys
 
