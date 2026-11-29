@@ -2,7 +2,7 @@ import { LAB_FILES, type ContentSet } from '../../content/schema/index.ts'
 import { validateLab, type LabIssue } from '../lab/rules.ts'
 import type { Entry, Lab } from '../lab/types.ts'
 import { isBodyPath, labBodyPath } from './paths.ts'
-import { check, type Issue } from './schema.ts'
+import type { Issue } from './schema.ts'
 import { validateSite } from './site-rules.ts'
 
 /**
