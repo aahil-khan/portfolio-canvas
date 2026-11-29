@@ -12,11 +12,11 @@ Open-source libraries, each under the licence it names. The desk at [/canvas](/c
 
 ## Sound
 
-Every interface cue is synthesised in the browser with Web Audio, as it plays. There are no audio files except Aahil's own voice notes, which are an easter egg. The radio streams internet stations from their own servers, each named in the Sound menu.
+Every interface cue is synthesised in the browser with Web Audio, as it plays. There are no audio files. The radio streams internet stations from their own servers, each named in the Sound menu.
 
 ## Counting
 
-Pages are counted by the site's own counter: no cookies, no identifiers, and nothing sent to anyone else.
+Pages are counted by the site's own counter: no cookies, no stored addresses, and no third-party analytics.
 
 ## Inspired by
 
