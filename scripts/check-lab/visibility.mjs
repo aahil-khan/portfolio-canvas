@@ -9,7 +9,14 @@
  *   - sitemap.xml, feed.xml and llms.txt name no /lab URL;
  *   - neither `/` nor `/canvas` links to /lab;
  *   - robots.txt has no /lab Disallow (it would publish the path and hide the noindex).
- * Public: the reverse of the first three, and the sitemap lists every Lab route. (Doors are rule DR.)
+ * Public: the reverse of the first two. The sitemap lists every Lab route, and the feed and llms.txt
+ * list the Lab, once it is listed (`labListed`: public with the real set). Public with the demo set,
+ * the pages answer indexable but nothing lists a Lab URL, so no demo entry is ever cached by a feed
+ * reader or an index. (Doors are rule DR.)
+ *
+ * The name egg's routes (`/api/lab/egg/**`), in either state, once they exist: robots.txt disallows
+ * them, they answer `X-Robots-Tag: noindex`, and no sitemap, feed, `llms*.txt` or `.md` twin names
+ * them or the egg's words.
  *
  * Demo: the marker (`[data-demo-marker]`, text from `copy.demoMarker`) shows on every Lab page that
  * answers 200 exactly when `demo` is true, and on no page at all when it is false.
@@ -23,6 +30,10 @@ import { LAB_ROBOTS_HIDDEN, LAB_X_ROBOTS_HIDDEN } from '../../lib/lab/visibility
 const PROBE = '/lab/__nothing-here__'
 const LAB_HREF = /href="(?:https?:\/\/[^"/]+)?\/lab(?:[/"?#])/
 const LAB_URL = /(?:https?:\/\/[^\s<"]+)?\/lab(?:[/<\s"?#]|$)/m
+/** The name egg's API (another lane's): never crawled, never listed. */
+const EGG = '/api/lab/egg'
+/** Whether the active set has a top-level entry, so a listed Lab has something for the feed to list. */
+const topLevel = (ctx) => ctx.lab.routes.some((r) => r.kind === 'entry')
 
 const robotsMeta = (html) =>
   [...html.matchAll(/<meta[^>]+name="robots"[^>]*>/g)].map((m) => m[0].match(/content="([^"]*)"/)?.[1] ?? '')
@@ -35,7 +46,8 @@ const visibility = {
   async run(ctx) {
     const fail = []
     const notes = []
-    const { labPublic, labDemo } = ctx.visibility
+    const { labPublic, labDemo, labListed } = ctx.visibility
+    const unlisted = labPublic ? 'showing the demo set' : 'hidden'
     const copy = JSON.parse(fs.readFileSync(path.join(ctx.root, 'content/data/lab.json'), 'utf8')).copy ?? {}
 
     const paths = [...new Set(['/lab', ...ctx.lab.routes.map((r) => r.path), PROBE])]
@@ -68,19 +80,22 @@ const visibility = {
     // where a Lab URL may be listed
     const sitemap = await ctx.get('/sitemap.xml')
     if (sitemap.status !== 200) fail.push(`/sitemap.xml answered ${sitemap.status}`)
-    else if (!labPublic && LAB_URL.test(sitemap.text)) fail.push('the sitemap lists a /lab URL while the Lab is hidden')
-    else if (labPublic)
+    else if (!labListed && LAB_URL.test(sitemap.text)) fail.push(`the sitemap lists a /lab URL while the Lab is ${unlisted}`)
+    else if (labListed)
       for (const r of ctx.lab.routes) if (!sitemap.text.includes(`${r.path}</loc>`)) fail.push(`the sitemap leaves out ${r.path}`)
-    for (const p of ['/feed.xml', '/llms.txt']) {
+    const listings = { '/sitemap.xml': sitemap }
+    for (const p of ['/feed.xml', '/llms.txt', '/llms-full.txt']) {
       const res = await ctx.get(p)
       if (res.status === 404) {
         notes.push(`${p} does not exist yet, so it lists nothing`)
         continue
       }
+      listings[p] = res
       if (res.status !== 200) fail.push(`${p} answered ${res.status}`)
-      else if (!labPublic && LAB_URL.test(res.text)) fail.push(`${p} names a /lab URL while the Lab is hidden`)
-      else if (labPublic && !LAB_URL.test(res.text)) fail.push(`${p} lists no Lab URL, but the Lab is public`)
+      else if (!labListed && LAB_URL.test(res.text)) fail.push(`${p} names a /lab URL while the Lab is ${unlisted}`)
+      else if (labListed && (p === '/llms.txt' || (p === '/feed.xml' && topLevel(ctx))) && !LAB_URL.test(res.text)) fail.push(`${p} lists no Lab URL, but the Lab is public`)
     }
+    if (labPublic && labDemo) notes.push('public with the demo set: the pages answer, and the sitemap, the feed and llms*.txt list none of them')
 
     // no door while hidden (public doors are rule DR)
     if (!labPublic)
@@ -93,6 +108,21 @@ const visibility = {
     // no robots.txt Disallow, in either state
     const robots = await ctx.get('/robots.txt')
     if (/^\s*disallow:\s*\/lab/im.test(robots.text)) fail.push('robots.txt disallows /lab, which publishes the path and hides the noindex from crawlers')
+
+    // the name egg: never crawled, never indexed, never listed or twinned
+    const egg = await ctx.get(EGG)
+    if (egg.status === 404) notes.push(`${EGG} does not answer yet: robots and its header are checked once it does`)
+    else {
+      if (!/^\s*disallow:\s*\/api\/lab\/egg\s*$/im.test(robots.text)) fail.push(`robots.txt does not disallow ${EGG}`)
+      if (!(egg.headers.get('x-robots-tag') ?? '').split(',').map((s) => s.trim()).includes('noindex')) fail.push(`${EGG} (${egg.status}) has no X-Robots-Tag: noindex`)
+    }
+    const eggWords = [EGG, ...Object.entries(copy).filter(([k]) => /^nameEgg/.test(k)).map(([, v]) => v.replace(/\{[^}]*\}/g, '').trim()).filter((v) => v.length >= 8)]
+    const twins = labPublic ? ctx.lab.routes.map((r) => (r.path === '/' ? '/index.md' : `${r.path}.md`)) : []
+    for (const p of twins) listings[p] = await ctx.get(p)
+    for (const [p, res] of Object.entries(listings)) {
+      if (res.status !== 200) continue
+      for (const w of eggWords) if (res.text.includes(w)) fail.push(`${p} names the egg ("${w.slice(0, 40)}")`)
+    }
 
     return { fail, notes }
   },
