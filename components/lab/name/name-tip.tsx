@@ -1,13 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 
-import { clipAllowed, playClip } from '@/lib/audio'
+import { clipAllowed, clipTime, playClip } from '@/lib/audio'
 import { findEgg } from '@/lib/eggs'
 import { track } from '@/lib/events'
+import { captionAt, levelAt, playableIndex, type EggClientManifest } from '@/lib/lab/egg/manifest'
 import {
   PRESSES,
   RESET_MS,
+  forgetFound,
   getNameEggServerSnapshot,
   getNameEggSnapshot,
   nextClipIndex,
@@ -18,8 +20,11 @@ import {
   subscribeNameEgg,
   type EggState,
 } from '@/lib/lab/name-egg'
+import { prefersReducedMotion } from '@/lib/motion/reduced'
 import { INTENT } from '@/lib/motion/tokens'
-import type { NameClip } from '@/lib/lab/types'
+
+/** The egg's on-demand half (`./egg`) and the manifest it fetched. */
+type Egg = { mod: typeof import('./egg'); m: EggClientManifest }
 
 /*
  * The two scripts' fonts, subset to the name's own glyphs (3.8 and 2.5 KB, OFL, licences beside
@@ -73,6 +78,7 @@ export interface NameLabels {
   ready: string
   count: string
   muted: string
+  play: string
 }
 
 /** What the egg's row in the tooltip shows. */
@@ -81,7 +87,7 @@ type Row =
   | { kind: 'hint'; count: number; left: number }
   | { kind: 'found' }
   | { kind: 'ready' }
-  | { kind: 'playing'; index: number }
+  | { kind: 'playing'; index: number; total: number; text: string; loud: boolean }
   | { kind: 'muted' }
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))
@@ -90,11 +96,14 @@ const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{
  * The name and its tooltip (Aahil's decisions, 22–28 Nov). Hovering or focusing the
  * double-underlined name opens one line, आहिल · اءحل, with no button in it.
  *
- * The easter egg (28 Nov, evening): with his recordings in `nameClips`, ten presses on the name
- * (a click, a tap, Enter) find it, the tooltip hinting from the third and marking the find with a
- * lock opening. From then on each press plays the next recording, in order, round and round, and
- * the tooltip shows "2 / 5", its caption and a moving meter. A Mute the reader set silences it, and
- * the tooltip says so. With no recordings none of that exists. The rule is `lib/lab/name-egg.ts`.
+ * The easter egg (28 Nov): when it is on (`egg`: a key and a sealed manifest on the server), ten
+ * presses on the name (a click, a tap, Enter) find it, the tooltip hinting from the third and
+ * marking the find with a lock opening. Only then is the manifest fetched (`./egg`). From then on
+ * each press plays the next recording, in order, and the tooltip shows "11 / 13", its caption
+ * following along (shouting, and shaking a little, on the loud ones) and a moving meter. The blow
+ * clip blows the page away (`./blow`), leaving one play button for the finale, which ends on a
+ * fresh /lab with the count started again. A Mute the reader set silences it, and the tooltip says
+ * so. With the egg off none of that exists. The count is `lib/lab/name-egg.ts`.
  *
  * The tooltip sits above the name, or below it where the bar leaves no room, and slides sideways to
  * stay on screen; it never covers the name. It closes on Escape, on a press outside, on focus
@@ -102,11 +111,10 @@ const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{
  *
  * Without JavaScript, and until hydration, it is the plain double-underlined word.
  */
-export function NameTip({ word, labels, clips }: { word: string; labels: NameLabels; clips: readonly NameClip[] }) {
+export function NameTip({ word, labels, egg }: { word: string; labels: NameLabels; egg: boolean }) {
   const hydrated = useHydrated()
   const id = useId()
   const tipId = `${id}-tip`
-  const egg = clips.length > 0
   const found = useSyncExternalStore(subscribeNameEgg, getNameEggSnapshot, getNameEggServerSnapshot)
   const [open, setOpen] = useState(false)
   const [row, setRow] = useState<Row>({ kind: 'none' })
@@ -121,6 +129,12 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
   /** Set while Escape hands focus back to the name, so that focus does not reopen it. */
   const returning = useRef(false)
   const state = useRef<EggState | null>(null)
+  const rt = useRef<Egg | null>(null)
+  const loading = useRef<Promise<Egg | null> | null>(null)
+  const follow = useRef(0)
+  const captionEl = useRef<HTMLSpanElement>(null)
+  /** While the page is being blown away, the tooltip holds open whatever the pointer does. */
+  const holding = useRef(false)
 
   const show = useCallback(() => {
     clearTimeout(closing.current)
@@ -129,7 +143,7 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
   }, [])
   const hide = useCallback(() => {
     clearTimeout(closing.current)
-    setOpen(false)
+    if (!holding.current) setOpen(false)
   }, [])
 
   // place it: above the name unless the bar is in the way, slid sideways to stay on screen
@@ -181,6 +195,7 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
     () => () => {
       clearTimeout(closing.current)
       clearTimeout(settle.current)
+      cancelAnimationFrame(follow.current)
     },
     [],
   )
@@ -191,14 +206,100 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
   const resting: Row = egg && found ? { kind: 'ready' } : { kind: 'none' }
   const shown: Row = row.kind === 'none' ? resting : row
 
-  const play = (index: number) => {
-    const clip = clips[index]
+  /** The manifest, fetched once, after the find. */
+  const loadEgg = () =>
+    (loading.current ??= import('./egg').then(async (mod) => {
+      const m = await mod.loadManifest()
+      rt.current = m ? { mod, m } : null
+      if (!m) loading.current = null
+      return rt.current
+    }))
+
+  /** The caption follows the clip's clock; a loud one shakes a little, unless motion is reduced. */
+  const followCaption = (r: Egg, index: number) => {
+    cancelAnimationFrame(follow.current)
+    const clip = r.m.clips[index]
+    const still = prefersReducedMotion()
+    const tick = () => {
+      const t = clipTime()
+      if (t === null) return
+      const text = captionAt(clip, t)
+      setRow((x) => (x.kind === 'playing' && x.index === index && x.text !== text ? { ...x, text } : x))
+      if (clip.loud && !still && captionEl.current) r.mod.shake(captionEl.current, levelAt(clip, t))
+      follow.current = requestAnimationFrame(tick)
+    }
+    tick()
+  }
+
+  const playing = (r: Egg, index: number): Row => {
+    const clip = r.m.clips[index]
+    return { kind: 'playing', index, total: r.m.clips.length, text: captionAt(clip, 0), loud: !!clip.loud }
+  }
+
+  /** The blow: the page goes, one button stays for the finale, and the finale ends on /lab. */
+  const blow = (r: Egg, index: number) => {
+    const clip = r.m.clips[index]
+    const finale = r.m.clips[index + 1]
+    const n = name.current
+    if (!finale || !n) return false
+    holding.current = true
+    const run = r.mod.prepareBlow({
+      clip,
+      finale,
+      finaleIndex: index + 1,
+      total: r.m.clips.length,
+      origin: n.getBoundingClientRect(),
+      reduced: prefersReducedMotion(),
+      labels: { play: labels.play, count: labels.count, muted: labels.muted },
+      onRestore: () => {
+        holding.current = false
+        setNextClipIndex(index)
+        setRow({ kind: 'ready' })
+      },
+      onFinale: () => {
+        holding.current = false
+        forgetFound()
+        state.current = null
+      },
+    })
     const ok = playClip(clip.src, {
-      onPlaying: () => setRow({ kind: 'playing', index }),
-      onDone: () => setRow((r) => (r.kind === 'playing' && r.index === index ? { kind: 'ready' } : r)),
+      gain: clip.gain,
+      onPlaying: () => {
+        setRow(playing(r, index))
+        followCaption(r, index)
+        run.start()
+      },
+      onDone: () => {
+        cancelAnimationFrame(follow.current)
+        run.ended()
+      },
+    })
+    if (!ok) run.restore()
+    else track('name_say', {})
+    return ok
+  }
+
+  /** The next recording: the manifest's order, never the finale (the lone button's). */
+  const playNext = (r: Egg) => {
+    const index = playableIndex(nextClipIndex(), r.m.clips)
+    setNextClipIndex((index + 1) % r.m.clips.length)
+    const clip = r.m.clips[index]
+    if (clip.effect === 'blow') {
+      if (!blow(r, index)) setRow({ kind: 'muted' })
+      return
+    }
+    const ok = playClip(clip.src, {
+      gain: clip.gain,
+      onPlaying: () => {
+        setRow(playing(r, index))
+        followCaption(r, index)
+      },
+      onDone: () => {
+        setRow((x) => (x.kind === 'playing' && x.index === index ? { kind: 'ready' } : x))
+      },
     })
     if (ok) track('name_say', {})
-    return ok
+    else setRow({ kind: 'muted' })
   }
 
   /** A press on the name: the egg's count, its find, or the next recording. */
@@ -211,7 +312,7 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
       setRow({ kind: 'muted' })
       return
     }
-    const { state: next, event } = press(s, Date.now(), clips.length)
+    const { state: next, event } = press(s, Date.now(), 1)
     state.current = next
     if (event.kind === 'hint') {
       setRow({ kind: 'hint', count: event.count, left: event.left })
@@ -222,9 +323,12 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
       findEgg('own-voice')
       setRow({ kind: 'found' })
       settle.current = setTimeout(() => setRow((r) => (r.kind === 'found' ? { kind: 'ready' } : r)), FOUND_MS)
+      // the manifest is fetched now, after the tenth press, and never before
+      void loadEgg()
     } else if (event.kind === 'play') {
-      setNextClipIndex(next.next)
-      if (!play(event.index)) setRow({ kind: 'muted' })
+      if (holding.current) return
+      if (rt.current) playNext(rt.current)
+      else void loadEgg().then((r) => (r ? playNext(r) : setRow({ kind: 'none' })))
     } else setRow({ kind: 'none' })
   }
 
@@ -293,7 +397,7 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
         </span>
         {egg ? (
           <span className="lab-name-egg-live" aria-live="polite">
-            {shown.kind === 'none' ? null : <EggRow key={shown.kind} row={shown} labels={labels} clips={clips} />}
+            {shown.kind === 'none' ? null : <EggRow key={shown.kind} row={shown} labels={labels} captionRef={captionEl} />}
           </span>
         ) : null}
       </span>
@@ -301,7 +405,7 @@ export function NameTip({ word, labels, clips }: { word: string; labels: NameLab
   )
 }
 
-function EggRow({ row, labels, clips }: { row: Exclude<Row, { kind: 'none' }>; labels: NameLabels; clips: readonly NameClip[] }) {
+function EggRow({ row, labels, captionRef }: { row: Exclude<Row, { kind: 'none' }>; labels: NameLabels; captionRef: RefObject<HTMLSpanElement | null> }) {
   if (row.kind === 'hint')
     return (
       <span className="lab-name-egg" data-name-egg="hint">
@@ -332,9 +436,11 @@ function EggRow({ row, labels, clips }: { row: Exclude<Row, { kind: 'none' }>; l
           <i />
         </span>
         <span className="lab-name-count" data-name-count>
-          {fill(labels.count, { n: row.index + 1, total: clips.length })}
+          {fill(labels.count, { n: row.index + 1, total: row.total })}
         </span>
-        <span className="lab-name-caption">{clips[row.index].caption}</span>
+        <span ref={captionRef} className="lab-name-caption" data-name-caption data-loud={row.loud || undefined}>
+          {row.text}
+        </span>
       </span>
     )
   if (row.kind === 'muted')

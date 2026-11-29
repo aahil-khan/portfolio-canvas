@@ -18,7 +18,8 @@
     "test": "node --experimental-strip-types --no-warnings --test 'lib/**/*.test.ts' 'content/**/*.test.ts'",
     "content:check": "node --experimental-strip-types --no-warnings scripts/check-content.ts",
     "check:bundles": "node scripts/check-bundles.mjs",
-    "check:lab": "node --experimental-strip-types --no-warnings scripts/check-lab.mjs"
+    "check:lab": "node --experimental-strip-types --no-warnings scripts/check-lab.mjs",
+    "egg": "node --experimental-strip-types --no-warnings scripts/egg.ts"
   },
   "dependencies": {
     "@floating-ui/react": "0.27.20",

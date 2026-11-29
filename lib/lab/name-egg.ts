@@ -1,7 +1,9 @@
 /**
  * The easter egg on his name (Aahil, 28 Nov): ten presses on the name find it, and after that each
- * press plays the next of his recordings (`nameClips` in `content/data/lab.json`), wrapping round.
- * With no recordings there is no egg: presses count for nothing and nothing hints at it.
+ * press plays the next of his recordings, in order (the sealed manifest, `lib/lab/egg/manifest.ts`,
+ * fetched only after the tenth press). With the egg off (no key, no recordings) presses count for
+ * nothing and nothing hints at it. Which clip a press plays, the blow and the finale are the
+ * manifest's (`playableIndex`); this file only counts.
  *
  * `press()` is the whole rule, pure, so it is tested without a browser. The rest is the small store
  * the tooltip reads: whether this visitor has found it (`lab.nameEgg`, local storage, wrapped in a
@@ -80,6 +82,21 @@ export function rememberFound(): void {
     localStorage.setItem(KEY, '1')
   } catch {
     /* private mode: found for this visit */
+  }
+  for (const fn of listeners) fn()
+}
+
+/**
+ * After the finale: the progress starts again, so a second time round is ten presses again. The
+ * canvas's `own-voice` trophy stays found; only `lab.nameEgg` and the next clip go.
+ */
+export function forgetFound(): void {
+  found = false
+  nextClip = 0
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    /* private mode */
   }
   for (const fn of listeners) fn()
 }

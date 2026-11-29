@@ -469,8 +469,8 @@ export function clipAllowed(): boolean {
 }
 
 /*
- * Clips: his own recordings, the easter egg on his name in the Lab (`nameClips` in
- * `content/data/lab.json`), and the site's one exception to "zero audio files".
+ * Clips: his own recordings, the easter egg on his name in the Lab (sealed in `content/lab/egg/`,
+ * served by `/api/lab/egg/<hash>`), and the site's one exception to "zero audio files".
  *
  * One `<audio>` element plays every clip, made on the first play and never before, with
  * `preload="none"`, so nothing is fetched until the press that plays it. A press while one clip
@@ -484,7 +484,8 @@ export function clipAllowed(): boolean {
  * being startling. Tune here, not per clip.
  */
 const CLIP_LEVEL = 0.6
-type ClipRun = { on: { onPlaying?: () => void; onDone?: () => void }; started: boolean }
+type ClipOn = { onPlaying?: () => void; onDone?: () => void; gain?: number }
+type ClipRun = { on: ClipOn; started: boolean }
 let clipEl: HTMLAudioElement | null = null
 let run: ClipRun | null = null
 
@@ -515,6 +516,11 @@ function clipElement(): HTMLAudioElement {
   return el
 }
 
+/** How far into the clip that is playing, in seconds, or null when none is. Captions follow it. */
+export function clipTime(): number | null {
+  return run?.started && clipEl && !clipEl.paused ? clipEl.currentTime : null
+}
+
 /** Stops whatever clip is playing. */
 export function stopClip(): void {
   clipEl?.pause()
@@ -524,8 +530,10 @@ export function stopClip(): void {
  * Plays a clip from its start, unless the reader muted. `onPlaying` fires when sound actually
  * starts; `onDone` when it ends, is stopped (Mute, or another clip taking over) or fails, so a
  * caller ties its "playing" look to exactly that span. Returns false when nothing will play.
+ * `gain` (dB, ≥ 0) is a clip's make-up gain from its manifest, applied to the element's volume,
+ * which never passes 1, so the output never peaks over the file's own true peak.
  */
-export function playClip(src: string, on: { onPlaying?: () => void; onDone?: () => void } = {}): boolean {
+export function playClip(src: string, on: ClipOn = {}): boolean {
   if (!clipAllowed()) return false
   loadVolumes()
   const a = clipElement()
@@ -533,7 +541,7 @@ export function playClip(src: string, on: { onPlaying?: () => void; onDone?: () 
   const me: ClipRun = { on, started: false }
   run = me
   prev?.on.onDone?.()
-  a.volume = masterVolume * CLIP_LEVEL
+  a.volume = Math.min(1, masterVolume * CLIP_LEVEL * 10 ** (Math.max(0, on.gain ?? 0) / 20))
   const url = new URL(src, location.href).href
   if (a.src === url && !a.paused) {
     // the same clip again, mid-play: back to the top without a pause between

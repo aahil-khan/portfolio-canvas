@@ -46,7 +46,7 @@ button.lab-name:focus-visible,
 .lab-name-sep { color: var(--ink-muted); font-size: 1rem; }
 
 /* ---------- the easter egg's row (lib/lab/name-egg.ts) ----------
-   Only with his recordings in `nameClips`. Under the scripts, in the tooltip's own frame: the hint
+   Only while the egg is on (a key and a sealed manifest on the server). Under the scripts, in the tooltip's own frame: the hint
    (ten pips, "7 more…"), the find (a lock opening, on --mark under --accent-ink, the one fill), then
    what plays ("2 / 5", its caption, a moving meter) or the muted line. */
 /* sized by its own content, not by the one-word wrapper it hangs from, up to 360px */
@@ -93,7 +93,13 @@ button.lab-name:focus-visible,
 
 /* playing: which one of how many, its caption, and the meter while it sounds */
 .lab-name-count { flex: none; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.lab-name-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a subtitle: it wraps, up to three lines in the 360px tooltip; a long clip's follows along in parts */
+.lab-name-egg[data-name-egg='playing'] { align-items: flex-start; }
+.lab-name-egg[data-name-egg='playing'] > .lab-name-eq,
+.lab-name-egg[data-name-egg='playing'] > .lab-name-count { margin-top: 2px; }
+.lab-name-caption { min-width: 0; color: var(--ink); text-wrap: pretty; }
+/* from 10 on he shouts: the caption is set heavier, and shakes a little with the level (script, ≤ 1.5px) */
+.lab-name-caption[data-loud], .lab-egg-caption[data-loud] .lab-egg-caption-text { font-weight: 700; letter-spacing: 0.01em; }
 .lab-name-eq { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; color: var(--ink); }
 .lab-name-eq i { width: 3px; border-radius: 1px; background: currentColor; transform-origin: bottom; animation: lab-name-eq 900ms ease-in-out infinite; }
 .lab-name-eq i:nth-child(1) { height: 60%; animation-delay: -300ms; }
@@ -111,4 +117,44 @@ button.lab-name:focus-visible,
   .lab-name-shackle { transform: translateY(-1px) rotate(14deg); }
 }
 
-@media print { .lab-name-tip { display: none !important; } }
+/* ---------- the blow and the finale (components/lab/name/blow.ts) ----------
+   A fixed stage over the page while it is blown away: clear while the blocks fly (they move on
+   their own transforms, underneath), then the ground fades in and one button is left where the
+   name was, in the Lab's frame: --raised, the 2px edge, 12px radius, the box's hard offset. No
+   backdrop-filter. The finale's caption hangs under it in the tooltip's frame. */
+.lab-egg-stage { position: fixed; inset: 0; z-index: 90; touch-action: none; overscroll-behavior: contain; }
+.lab-egg-ground { position: absolute; inset: 0; background: var(--canvas-base); opacity: 0; transition: opacity 240ms var(--lab-ease); }
+.lab-egg-stage[data-lone] .lab-egg-ground { opacity: 1; }
+.lab-egg-play {
+  position: absolute; width: 44px; height: 44px; margin: 0; padding: 0;
+  display: grid; place-items: center;
+  color: var(--ink); background: var(--raised);
+  border: var(--lab-edge) solid var(--box-edge); border-radius: var(--radius-window);
+  box-shadow: var(--box-shadow);
+  cursor: pointer;
+  animation: lab-egg-play 320ms var(--lab-ease) both;
+  transition: transform 120ms var(--lab-ease), box-shadow 120ms var(--lab-ease);
+}
+.lab-egg-play svg { margin-left: 2px; }
+.lab-egg-play:hover { transform: translate(-1px, -1px); }
+.lab-egg-play:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--shadow-ink); transition-duration: 80ms; }
+.lab-egg-play:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 3px; }
+.lab-egg-play[data-playing] { background: var(--mark); color: var(--accent-ink); }
+@keyframes lab-egg-play {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+.lab-egg-caption {
+  position: absolute; display: flex; align-items: flex-start; gap: 9px;
+  width: max-content; max-width: min(360px, calc(100vw - 16px)); padding: 10px 14px;
+  font: 400 var(--lab-fs-meta) / 1.3 var(--lab-sans); color: var(--ink);
+  background: var(--raised);
+  border: var(--lab-edge) solid var(--box-edge); border-radius: var(--radius-window);
+  box-shadow: var(--box-shadow);
+}
+.lab-egg-caption .lab-name-count:empty { display: none; }
+.lab-egg-caption-text { min-width: 0; text-wrap: pretty; }
+@media (prefers-reduced-motion: reduce) {
+  .lab-egg-play { animation: none; }
+}
+@media print { .lab-name-tip, .lab-egg-stage { display: none !important; } }
