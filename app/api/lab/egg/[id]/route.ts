@@ -1,6 +1,6 @@
 import { audioAllowed, parseRange } from '@/lib/lab/egg/gate'
 import { EGG_X_ROBOTS } from '@/lib/lab/egg/manifest'
-import { clipAudio } from '@/lib/lab/egg/store'
+import { audioType, clipAudio } from '@/lib/lab/egg/store'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!audio) return notFound()
   const size = audio.length
   const range = parseRange(req.headers.get('range'), size)
-  const base = { ...HEADERS, 'Content-Type': 'audio/ogg', 'Accept-Ranges': 'bytes' }
+  const base = { ...HEADERS, 'Content-Type': audioType(audio), 'Accept-Ranges': 'bytes' }
   if (range === 'bad') return new Response(null, { status: 416, headers: { ...base, 'Content-Range': `bytes */${size}` } })
   if (!range) return new Response(new Uint8Array(audio), { headers: { ...base, 'Content-Length': String(size) } })
   const body = new Uint8Array(audio.subarray(range.start, range.end + 1))

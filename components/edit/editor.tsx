@@ -10,6 +10,7 @@ import type { Issue } from '@/lib/edit/schema'
 import { validateSite } from '@/lib/edit/site-rules'
 
 import { Help, ObjFields, type Ctx } from './field'
+import { EggEditor } from './egg'
 import { History } from './history'
 import { bodiesByPath, LabEditor, type LabState } from './lab'
 import { ItemList } from './list'
@@ -74,6 +75,13 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
 
   /** Whether the Lab has unsaved changes, for `load`, which must not depend on render state. */
   const labDirtyRef = useRef(false)
+  /** Whether the name egg's draft has unsaved changes. Its panel keeps its own state, under the Easter eggs tab. */
+  const [eggDirty, setEggDirty] = useState(false)
+  /** Where the egg panel puts its Save, in this footer like every other section's. */
+  const [eggSlot, setEggSlot] = useState<HTMLDivElement | null>(null)
+  const [eggOpened, setEggOpened] = useState(false)
+  // set while rendering, React's way to derive state from state: the panel mounts on first visit
+  if (view === 'eggs' && !eggOpened) setEggOpened(true)
 
   const load = useCallback(async (keepDirty = false) => {
     setLoadError(null)
@@ -339,7 +347,7 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
           {SITE_FILES.map((f) => (
             <button key={f.id} type="button" aria-current={view === f.id ? 'page' : undefined} onClick={() => setView(f.id)}>
               {f.label}
-              {dirty.has(f.id) && <span className="ed-dot" title={E.unsaved} />}
+              {(dirty.has(f.id) || (f.id === 'eggs' && eggDirty)) && <span className="ed-dot" title={E.unsaved} />}
             </button>
           ))}
           <hr />
@@ -361,7 +369,7 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
             {SITE_FILES.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
-                {dirty.has(f.id) ? ' •' : ''}
+                {dirty.has(f.id) || (f.id === 'eggs' && eggDirty) ? ' •' : ''}
               </option>
             ))}
             <option value="lab">
@@ -402,6 +410,13 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
               </>
             )
           )}
+          {/* the name egg's recordings, a section of the Easter eggs tab under the portrait egg's
+              fields; once opened it stays mounted, so its draft survives a look at another tab */}
+          {eggOpened && (
+            <div hidden={view !== 'eggs'}>
+              <EggEditor onSaved={track} onDirty={setEggDirty} slot={view === 'eggs' ? eggSlot : null} />
+            </div>
+          )}
         </main>
       </div>
 
@@ -428,6 +443,7 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
             </button>
           </div>
         )}
+        {view === 'eggs' && <div className="ed-save__in" ref={setEggSlot} />}
         {(notice || statusLine) && (
           <div className="ed-save__in ed-save__status" aria-live="polite">
             {notice && (

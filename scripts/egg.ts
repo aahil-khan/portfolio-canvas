@@ -28,17 +28,27 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { ENVELOPE_HZ, detectBlowFrom, validateEggManifest, type CaptionPart, type EggClip, type EggManifest } from '../lib/lab/egg/manifest.ts'
+import { validateEggManifest, type EggClip, type EggManifest } from '../lib/lab/egg/manifest.ts'
+import {
+  LIMIT_DB,
+  LIMIT_FLOOR_DB,
+  OPUS_KBPS,
+  RATE,
+  TRUE_PEAK,
+  applyFlags as applyFlagEdit,
+  envelopeOf,
+  makeupGain,
+  moveClip,
+  orphans,
+  round,
+  splitCaption,
+  targetLufs,
+  trimPoints,
+  type FlagEdit,
+} from '../lib/lab/egg/ops.ts'
 import { open, parseKey, seal, sealedId } from '../lib/lab/egg/seal.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const RATE = 48000
-const QUIET_LUFS = -20
-const LOUD_LUFS = -11
-/** The limiter's first ceiling, dBFS, before the encode. Opus adds to it, so the result is measured. */
-const LIMIT_DB = -1.5
-/** No clip leaves here peaking over this, dBTP. */
-const TRUE_PEAK = -1
 
 type Flags = Record<string, string | true>
 function parse(argv: string[]): { pos: string[]; flags: Flags } {
@@ -89,8 +99,7 @@ function save(dir: string, key: Buffer, m: EggManifest, { pendingFinale = false 
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'manifest.bin'), seal(Buffer.from(JSON.stringify(m)), key))
   // a clip no row names any more goes with it
-  const keep = new Set(m.clips.map((c) => `${c.id}.bin`))
-  for (const f of fs.readdirSync(dir)) if (/^[0-9a-f]{32}\.bin$/.test(f) && !keep.has(f)) fs.unlinkSync(path.join(dir, f))
+  for (const f of orphans(fs.readdirSync(dir), m)) fs.unlinkSync(path.join(dir, f))
 }
 
 const ffmpeg = (args: string[], input?: Buffer): Buffer => execFileSync('ffmpeg', ['-v', 'error', ...args], { input, maxBuffer: 1 << 28 })
@@ -112,81 +121,32 @@ function loudness(file: string | Buffer): { lufs: number; tp: number } {
   return { lufs: Number(/I:\s+(-?[\d.]+) LUFS/.exec(summary)?.[1]), tp: Number(/Peak:\s+(-?[\d.]+) dBFS/.exec(summary)?.[1]) }
 }
 
-/** RMS per frame of `hz` frames a second. */
-function frames(x: Float32Array, hz: number): number[] {
-  const hop = Math.round(RATE / hz)
-  const out: number[] = []
-  for (let s = 0; s < x.length; s += hop) {
-    let sum = 0
-    const e = Math.min(x.length, s + hop)
-    for (let i = s; i < e; i++) sum += x[i] * x[i]
-    out.push(Math.sqrt(sum / Math.max(1, e - s)))
-  }
-  return out
-}
-
-/**
- * Dead air at the ends: frames within 8 dB of the recording's own noise floor (its quietest
- * tenth), or 45 dB under its loudest; nothing when the loudest is not 16 dB over that floor. Pads keep breaths and tails whole: his inhale on 12 sits
- * 20 dB over the floor, so it stays.
- */
-function trimPoints(x: Float32Array): { start: number; end: number } {
-  const f = frames(x, 100)
-  const sorted = [...f].sort((a, b) => a - b)
-  const noise = sorted[Math.floor(sorted.length / 10)]
-  const peak = Math.max(...f)
-  // a recording with no quiet stretch (a tone, a clip already trimmed) has no dead air to cut
-  if (peak < noise * 10 ** (16 / 20)) return { start: 0, end: x.length / RATE }
-  const floor = Math.max(peak * 10 ** (-45 / 20), noise * 10 ** (8 / 20))
-  const first = Math.max(0, f.findIndex((v) => v > floor))
-  let last = f.length - 1
-  while (last > 0 && f[last] <= floor) last--
-  const dur = x.length / RATE
-  return { start: Math.max(0, first / 100 - 0.08), end: Math.min(dur, (last + 1) / 100 + 0.15) }
-}
-
-const round = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d
-
-function partsOf(caption: string, at: string | true | undefined, shift: number): { caption: string; parts?: CaptionPart[] } {
-  const texts = caption.split(/\s+\|\s+/).map((s) => s.trim()).filter(Boolean)
-  if (texts.length < 2) {
-    if (typeof at === 'string') die('--at needs a caption in parts, " | " between them')
-    return { caption: texts.join(' ') }
-  }
-  if (typeof at !== 'string') die(`a caption in ${texts.length} parts needs --at with ${texts.length - 1} times`)
-  const times = (at as string).split(',').map((t) => round(Number(t) - shift))
-  if (times.length !== texts.length - 1 || times.some((t) => !Number.isFinite(t))) die(`--at gives ${times.length} times for ${texts.length - 1} later parts`)
-  return { caption: texts.join(' '), parts: texts.map((text, i) => ({ at: i ? times[i - 1] : 0, text })) }
+function partsOf(caption: string, at: string | true | undefined, shift: number) {
+  const r = splitCaption(caption, typeof at === 'string' ? at.split(',').map(Number) : undefined, shift)
+  return 'error' in r ? die(r.error) : r
 }
 
 function applyFlags(c: EggClip, flags: Flags, shift = 0): void {
-  if (flags.loud) c.loud = true
-  if (flags['no-loud']) delete c.loud
-  if (flags.finale) c.finale = true
-  if (flags['no-finale']) delete c.finale
-  if (flags.effect === 'none') {
-    delete c.effect
-    delete c.blowFrom
-  } else if (flags.effect) {
-    if (flags.effect !== 'blow') die(`--effect ${flags.effect}: the one effect is "blow"`)
-    c.effect = 'blow'
-  }
-  if (typeof flags['blow-from'] === 'string') c.blowFrom = round(Number(flags['blow-from']) - shift)
-  if (c.effect === 'blow' && c.blowFrom === undefined) {
-    const found = detectBlowFrom(c.envelope)
-    if (found === null) die(`no blow found in the envelope (${c.envelope.join(' ')}): pass --blow-from <seconds>`)
-    c.blowFrom = found as number
-    process.stdout.write(`  the blow starts at ${c.blowFrom}s (found in the envelope)\n`)
-  }
+  const edit: FlagEdit = {}
+  if (flags.loud) edit.loud = true
+  if (flags['no-loud']) edit.loud = false
+  if (flags.finale) edit.finale = true
+  if (flags['no-finale']) edit.finale = false
+  if (flags.effect === 'none' || flags.effect === 'blow') edit.effect = flags.effect
+  else if (flags.effect) die(`--effect ${flags.effect}: the one effect is "blow"`)
+  if (typeof flags['blow-from'] === 'string') edit.blowFrom = Number(flags['blow-from'])
+  const r = applyFlagEdit(c, edit, shift)
+  if ('error' in r) die(`${r.error} (pass --blow-from <seconds>)`)
+  else if (r.found !== undefined) process.stdout.write(`  the blow starts at ${r.found}s (found in the envelope)\n`)
 }
 
 function add(dir: string, key: Buffer, m: EggManifest, file: string, flags: Flags): void {
   if (!fs.existsSync(file)) die(`no file ${file}`)
   if (typeof flags.caption !== 'string') die('add needs --caption "…"')
   const loud = flags.loud === true
-  const kbps = typeof flags.kbps === 'string' ? Number(flags.kbps) : 32
+  const kbps = typeof flags.kbps === 'string' ? Number(flags.kbps) : OPUS_KBPS
   const src = loudness(file)
-  const gain = (loud ? LOUD_LUFS : QUIET_LUFS) - src.lufs
+  const gain = targetLufs(loud) - src.lufs
   const { start, end } = trimPoints(decode(file))
   // Opus overshoots a limiter on clipped audio, so the ceiling comes down until the encoded clip's
   // own true peak is at or under −1 dBTP
@@ -200,23 +160,21 @@ function add(dir: string, key: Buffer, m: EggManifest, file: string, flags: Flag
       '-ac', '1', '-c:a', 'libopus', '-b:a', `${kbps}k`, '-vbr', 'on', '-application', 'audio', '-map_metadata', '-1', '-f', 'ogg', '-',
     ])
     out = loudness(opus)
-    if (out.tp <= TRUE_PEAK || limit < -12) break
+    if (out.tp <= TRUE_PEAK || limit < LIMIT_FLOOR_DB) break
     limit -= 0.5
   }
   if (out.tp > TRUE_PEAK) die(`the encoded clip peaks at ${out.tp} dBTP, over ${TRUE_PEAK}`)
   const pcm = decode(opus)
-  const env = frames(pcm, ENVELOPE_HZ)
-  const peak = Math.max(...env) || 1
   const sealed = seal(opus, key)
   const id = sealedId(sealed)
   const clip: EggClip = {
     id,
     ...partsOf(flags.caption as string, flags.at, start),
     duration: round(pcm.length / RATE),
-    envelope: env.map((v) => round(v / peak)),
+    envelope: envelopeOf(pcm),
   }
-  const short = (loud ? LOUD_LUFS : QUIET_LUFS) - out.lufs
-  if (short > 1) clip.gain = round(Math.min(6, short), 1)
+  const gain2 = makeupGain(targetLufs(loud), out.lufs)
+  if (gain2 !== undefined) clip.gain = gain2
   applyFlags(clip, flags, start)
   m.clips.push(clip)
   const pending = clip.effect === 'blow' && !m.clips.some((c) => c.finale)
@@ -263,10 +221,7 @@ function main(): void {
       return void process.stdout.write(`removed #${a} (${gone.caption.slice(0, 40)})\n`)
     }
     case 'move': {
-      const from = index(m, a)
-      const to = index(m, b)
-      const [c] = m.clips.splice(from, 1)
-      m.clips.splice(to, 0, c)
+      moveClip(m, index(m, a), index(m, b))
       save(dir, key, m)
       return list(m)
     }
