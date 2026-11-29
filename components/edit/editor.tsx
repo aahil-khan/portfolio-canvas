@@ -79,6 +79,9 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
   const [eggDirty, setEggDirty] = useState(false)
   /** Where the egg panel puts its Save, in this footer like every other section's. */
   const [eggSlot, setEggSlot] = useState<HTMLDivElement | null>(null)
+  const [eggOpened, setEggOpened] = useState(false)
+  // set while rendering, React's way to derive state from state: the panel mounts on first visit
+  if (view === 'egg' && !eggOpened) setEggOpened(true)
 
   const load = useCallback(async (keepDirty = false) => {
     setLoadError(null)
@@ -385,14 +388,18 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
             <option value="skill">{E.skillPage.nav}</option>
           </select>
 
+          {/* once opened, the egg panel stays mounted, so its draft survives a look at another section */}
+          {eggOpened && (
+            <div hidden={view !== 'egg'}>
+              <EggEditor onSaved={track} onDirty={setEggDirty} slot={view === 'egg' ? eggSlot : null} />
+            </div>
+          )}
           {view === 'skill' ? (
             <Skill text={skill} />
           ) : view === 'lab' ? (
             labState &&
             labMeta && <LabEditor state={labState} setState={setLabState} meta={labMeta} publicFiles={publicFiles} ctx={ctx} onChecked={setLabChecked} />
-          ) : view === 'egg' ? (
-            <EggEditor onSaved={track} onDirty={setEggDirty} slot={eggSlot} />
-          ) : view === 'history' ? (
+          ) : view === 'egg' ? null : view === 'history' ? (
             <History
               onReverted={(commit) => {
                 track(commit)
