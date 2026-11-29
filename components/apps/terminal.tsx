@@ -8,7 +8,7 @@ import { terminal as T } from '@/content/eggs'
 import { apps } from '@/content/apps'
 import { themes } from '@/content/themes'
 import {
-  EGGS,
+  listedEggs,
   findEgg,
   getEggsServerSnapshot,
   getEggsSnapshot,
@@ -108,13 +108,14 @@ export function Terminal() {
           break
         }
         case 'eggs': {
-          const got = EGGS.filter((e) => eggs.includes(e.id))
+          const listed = listedEggs(eggs)
+          const got = listed.filter((e) => eggs.includes(e.id))
           if (!got.length) {
             out.push(line('dim', T.eggsNone))
             break
           }
           out.push(
-            ...EGGS.map((e) =>
+            ...listed.map((e) =>
               eggs.includes(e.id)
                 ? line('out', `[x] ${e.label}`)
                 : line('dim', `[ ] ${e.hint}`),

@@ -302,12 +302,33 @@ export async function openPage(ctx, routePath, { width = 1440, height, query = '
       thirdParty.push(u)
     }
   })
+  // The host's network changing under Chrome (another task's containers coming and going) fails
+  // whatever was in flight with net::ERR_NETWORK_CHANGED: the machine's doing, not the page's. Such a
+  // load is loaded again, at most twice, with its errors cleared; any other failure is left as it is.
+  let changed = false
+  page.on('requestfailed', (req) => {
+    if (req.failure()?.errorText === 'net::ERR_NETWORK_CHANGED') changed = true
+  })
   let status = null
   try {
-    const res = await page.goto(ctx.base + routePath + (query ? `?${query}` : ''), { waitUntil: 'networkidle' })
-    status = res?.status() ?? null
-    await page.evaluate(() => document.fonts.ready.then(() => true))
-    await page.waitForTimeout(150)
+    for (let tries = 0; ; tries++) {
+      changed = false
+      let res
+      try {
+        res = await page.goto(ctx.base + routePath + (query ? `?${query}` : ''), { waitUntil: 'networkidle' })
+      } catch (e) {
+        if (tries === 2 || !/ERR_NETWORK_CHANGED/.test(e.message)) throw e
+        o.errors.length = 0
+        thirdParty.length = 0
+        continue
+      }
+      status = res?.status() ?? null
+      await page.evaluate(() => document.fonts.ready.then(() => true))
+      await page.waitForTimeout(150)
+      if (!changed || tries === 2) break
+      o.errors.length = 0
+      thirdParty.length = 0
+    }
   } catch (e) {
     await o.close()
     throw e
@@ -358,6 +379,24 @@ function MEASURE(opts) {
     texts.push({ el, text: n.data, first: top < vh && bottom > 0 })
   }
 
+  // The part of a control a reader can see: its box cut by the screen and by every ancestor that
+  // clips its overflow. A carousel's later slides sit in the track off to the side, so they are on
+  // no screen until it scrolls to them.
+  const onScreen = (el, r) => {
+    let [l, t, rt, b] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, vw), Math.min(r.bottom, vh)]
+    for (let a = el.parentElement; a && a !== document.body && rt - l > 1 && b - t > 1; a = a.parentElement) {
+      const s = getComputedStyle(a)
+      if (s.position === 'fixed') break
+      const clipX = s.overflowX !== 'visible'
+      const clipY = s.overflowY !== 'visible'
+      if (!clipX && !clipY) continue
+      const ar = a.getBoundingClientRect()
+      if (clipX) [l, rt] = [Math.max(l, ar.left), Math.min(rt, ar.right)]
+      if (clipY) [t, b] = [Math.max(t, ar.top), Math.min(b, ar.bottom)]
+    }
+    return rt - l > 1 && b - t > 1
+  }
+
   const runningLink = (el) => {
     const a = el.closest('a,button')
     return !!a && !!a.closest('main') && !!a.closest('p,li') && !a.closest('[data-rail],[data-toc],nav,[data-picker],[data-share],header,footer') && getComputedStyle(a).display === 'inline'
@@ -371,6 +410,7 @@ function MEASURE(opts) {
       if (inRail(c)) continue
       const r = c.getBoundingClientRect()
       if (r.width === 0 || r.bottom <= 0 || r.top >= vh) continue
+      if (!onScreen(c, r)) continue // scrolled out of a carousel's track, or off the side of the screen
       out.controls += 1
       const inline = getComputedStyle(c).display === 'inline' || (!!c.closest('p') && getComputedStyle(c).display.startsWith('inline'))
       if (opts.phone && !inline && (r.width < 43.5 || r.height < 43.5))

@@ -28,6 +28,15 @@ type Cue =
   | 'score'
   | 'fail'
   | 'unlock'
+  // the Lab (plan PR 12): previews, page turns, instruments. None of them is a hover sound.
+  | 'peek'
+  | 'turn'
+  | 'counter'
+  | 'deal'
+
+/** The cues the Lab may play, by the names its cross-lane events carry (API.md §7). */
+export const LAB_CUES = ['peek', 'turn', 'counter', 'deal'] as const
+export type LabCue = (typeof LAB_CUES)[number]
 
 const KEY = 'canvas.sound'
 const KEY_UI_VOL = 'canvas.uiVolume'
@@ -62,10 +71,21 @@ let volumes = { ui: uiVolume, master: masterVolume }
 /** Shared LFO output, patched into every oscillator's detune for tape warble. */
 let wobble: GainNode | null = null
 
+/**
+ * The one AudioContext for the whole site, created on the first sound someone asks for and never
+ * before (check:lab rule 20). The interface cues below and the Lab's noise (`lib/ambience.ts`) share
+ * it, each on its own bus, so a page never holds two.
+ */
+export function audioContext(): AudioContext {
+  if (!ctx) ctx = new AudioContext()
+  if (ctx.state === 'suspended') void ctx.resume()
+  return ctx
+}
+
 /** Build the shared chain once. */
 function audio(): { ctx: AudioContext; bus: GainNode } {
   if (ctx && bus) return { ctx, bus }
-  ctx = new AudioContext()
+  ctx = audioContext()
 
   const master = ctx.createGain()
   master.gain.value = uiVolume * masterVolume * UI_MAKEUP
@@ -254,6 +274,28 @@ const CUES: Record<Cue, () => void> = {
       voice({ f, dur: 0.9, gain: 0.026, type: 'sine', at: i * 0.09, detune: i * 3 }),
     )
   },
+  /*
+   * The Lab's cues. A reading surface is quieter than the desk, so these sit under the window cues:
+   * none peaks above 0.04 before the make-up gain, well inside the 0.08 ceiling (DIRECTION, "Sound").
+   * Same pentatonic table, same chain, so a page turn under a station never clashes with it.
+   */
+  // a preview opening on a tap, a click or focus: the softest touch, one high note
+  peek: () => voice({ f: vary(P.g4 * 2, 30), dur: 0.12, gain: 0.016, type: 'sine' }),
+  // a page turning: a short brushed sweep and a low note under it
+  turn: () => {
+    noise(0.16, 0.018, 700, 1700)
+    voice({ f: vary(P.c4), dur: 0.22, gain: 0.018, type: 'sine', at: 0.04 })
+  },
+  // a counter ticking over in an instrument: two notes a fifth apart, the second quieter
+  counter: () => {
+    voice({ f: vary(P.e4, 12), dur: 0.14, gain: 0.022, type: 'triangle' })
+    voice({ f: vary(P.e4 * 1.5, 12), dur: 0.1, gain: 0.01, type: 'sine', at: 0.035 })
+  },
+  // a card dealt onto a board: a flick of paper, then the card settling
+  deal: () => {
+    noise(0.07, 0.022, 2200, 900)
+    voice({ f: vary(P.a3, 20), dur: 0.18, gain: 0.02, type: 'triangle', at: 0.02 })
+  },
 }
 
 /** Interface-cue level, 0–1. Multiplied by master before it reaches the bus. */
@@ -331,7 +373,7 @@ export function setMasterVolume(v: number): void {
 }
 
 export function play(cue: Cue): void {
-  if (!enabled) return
+  if (!enabled || muted) return
   loadVolumes()
   const { ctx: c } = audio()
   if (c.state === 'suspended') void c.resume()
@@ -378,4 +420,134 @@ export function setSoundOn(on: boolean): void {
     /* private mode — the preference just won't persist */
   }
   for (const l of listeners) l()
+}
+
+/*
+ * Mute, and the one sound that ignores "muted on arrival".
+ *
+ * Two states that are easy to blur, so they are kept apart here and nowhere else:
+ *
+ *   - **Interface sounds off** is how every visitor arrives (`enabled` above). It is a default, not
+ *     a choice anyone made, and it silences only the interface cues.
+ *   - **Muted** is a choice: the Mute button in the Lab's Sound menu. It silences everything that
+ *     comes out of this site — the cues, the radio, the noise and the name.
+ *
+ * His recordings (the easter egg on his name) are the exception to the first and never to the
+ * second (Aahil's decision, 28 Nov): a reader pressing the name asked to hear it, so the arrival
+ * default does not block it, while a reader who pressed Mute is never spoken to. Components ask `clipAllowed()`; none of them
+ * reads either flag itself.
+ *
+ * Mute lives in memory for the visit. The Lab's pages are soft navigations, so it holds across
+ * them; a full reload starts unmuted, as every visit does (no storage key holds it: API.md §10).
+ */
+let muted = false
+/* One object per state, so useSyncExternalStore sees a stable snapshot. */
+let mixState = { enabled: false, muted: false }
+
+export function isMuted(): boolean {
+  return muted
+}
+
+export function setMuted(m: boolean): void {
+  muted = m
+  if (muted) stopClip()
+  for (const l of listeners) l()
+}
+
+/** Interface sounds and Mute as one snapshot, for the Lab's Sound menu. */
+export function getMixSnapshot(): { enabled: boolean; muted: boolean } {
+  const on = getSoundSnapshot()
+  if (mixState.enabled !== on || mixState.muted !== muted) mixState = { enabled: on, muted }
+  return mixState
+}
+const SERVER_MIX = { enabled: false, muted: false }
+export const getMixServerSnapshot = () => SERVER_MIX
+
+/** May a clip the reader asked for play now? Only Mute says no. */
+export function clipAllowed(): boolean {
+  return !muted
+}
+
+/*
+ * Clips: his own recordings, the easter egg on his name in the Lab (`nameClips` in
+ * `content/data/lab.json`), and the site's one exception to "zero audio files".
+ *
+ * One `<audio>` element plays every clip, made on the first play and never before, with
+ * `preload="none"`, so nothing is fetched until the press that plays it. A press while one clip
+ * plays hands over: the old caller hears `onDone`, the element switches source, the new one plays.
+ * An element rather than a decoded buffer: it needs no AudioContext, so hearing his voice never
+ * starts the Web Audio graph.
+ */
+/*
+ * A voice recorded on a phone lands near full scale; at the Master level alone it would sit over
+ * the cues and the radio (≈ 0.4). Most of Master keeps it the loudest thing for a second without
+ * being startling. Tune here, not per clip.
+ */
+const CLIP_LEVEL = 0.6
+type ClipRun = { on: { onPlaying?: () => void; onDone?: () => void }; started: boolean }
+let clipEl: HTMLAudioElement | null = null
+let run: ClipRun | null = null
+
+function clipElement(): HTMLAudioElement {
+  if (clipEl) return clipEl
+  const el = new Audio()
+  el.preload = 'none'
+  el.hidden = true
+  el.setAttribute('aria-hidden', 'true')
+  el.dataset.clip = ''
+  const finish = (e: Event) => {
+    const r = run
+    // a pause or end left over from the clip before this one arrives before this one's `playing`
+    if (!r || (!r.started && e.type !== 'error')) return
+    run = null
+    r.on.onDone?.()
+  }
+  el.addEventListener('playing', () => {
+    if (!run) return
+    run.started = true
+    run.on.onPlaying?.()
+  })
+  el.addEventListener('ended', finish)
+  el.addEventListener('pause', finish)
+  el.addEventListener('error', finish)
+  document.body.appendChild(el)
+  clipEl = el
+  return el
+}
+
+/** Stops whatever clip is playing. */
+export function stopClip(): void {
+  clipEl?.pause()
+}
+
+/**
+ * Plays a clip from its start, unless the reader muted. `onPlaying` fires when sound actually
+ * starts; `onDone` when it ends, is stopped (Mute, or another clip taking over) or fails, so a
+ * caller ties its "playing" look to exactly that span. Returns false when nothing will play.
+ */
+export function playClip(src: string, on: { onPlaying?: () => void; onDone?: () => void } = {}): boolean {
+  if (!clipAllowed()) return false
+  loadVolumes()
+  const a = clipElement()
+  const prev = run
+  const me: ClipRun = { on, started: false }
+  run = me
+  prev?.on.onDone?.()
+  a.volume = masterVolume * CLIP_LEVEL
+  const url = new URL(src, location.href).href
+  if (a.src === url && !a.paused) {
+    // the same clip again, mid-play: back to the top without a pause between
+    a.currentTime = 0
+    me.started = true
+    on.onPlaying?.()
+    return true
+  }
+  if (a.src !== url) a.src = url
+  else a.currentTime = 0
+  a.play().catch(() => {
+    if (run !== me) return
+    run = null
+    on.onDone?.()
+  })
+  return true
 }

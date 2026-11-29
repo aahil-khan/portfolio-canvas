@@ -168,8 +168,41 @@ Native `:focus-visible` rings are untouched — the dot is decoration, not a rep
 
 ## Sound
 
-Synthesised via Web Audio. **Zero audio files.** Muted on arrival. One `AudioContext`, unlocked
-on first gesture. This must never be startling.
+Synthesised via Web Audio. **Zero audio files, with one exception: his own recordings** (below). Muted on
+arrival. One `AudioContext`, unlocked on first gesture. This must never be startling.
+
+**The one exception: his own recordings.** The Lab's easter egg on his name plays recordings of
+his voice (`nameClips` in `content/data/lab.json`, files in `public/audio/name/`; see "The name"
+below). It ships with none. They play through one `<audio>` element (`playClip()` in
+`lib/audio.ts`), fetched only by the press that plays each, at 0.6 of Master: a voice recorded on
+a phone lands near full scale, and at Master alone it would sit over the cues and the radio. The
+synthesised take of the name (Kokoro, #53) is gone (Aahil, 28 Nov, evening: "ditch the name voice
+completely").
+
+**Mute and "muted on arrival" are two different things**, and `lib/audio.ts` is the one owner of
+both. Arrival leaves the interface cues off (`canvas.sound`), a default nobody chose. **Mute** (the
+Lab's Sound menu, beside Master) is a choice, and silences everything: cues, the radio, the noise
+and his recordings. A press on his name that plays a recording is the one sound the arrival
+default does not block (Aahil, 28 Nov); Mute always does, and the tooltip then says it is muted.
+Mute holds for the visit across the Lab's soft navigations and is not stored.
+
+**The Lab's cues** (`peek`, `turn`, `counter`, `deal`) sit under the desk's: none peaks above 0.04,
+inside the 0.08 ceiling, through the same chain and make-up gain. `peek` plays for a preview opened
+by a tap, a click or focus, `turn` for a page turned from the chapter picker, `counter` and `deal`
+for the instruments (API.md §7). **No hover sounds in the Lab.**
+
+**Noise** (the Lab's Sound menu → Noise): five textures synthesised in the browser (`lib/noise.ts`:
+Brown, Pink, Rain, Room fan, Waves), on an ambience bus of its own, never the cue bus: texture →
+0.8s fade → the Noise level → a limiter (−12 dB, 8:1) → Master and Mute. Each peaks at or under
+0.22 at full level, under the 0.25 ceiling. A station and a noise may play together.
+
+**The Lab's Sound menu** is the canvas's, row for row and at its size (292 × 417): Interface sounds,
+Ambience, Radio · Noise behind a segmented row (Tracks joins once Aahil approves a list), the mixer
+(Master with Mute, then Music, Noise and Interface folded away), a credit. It is a drop-down under
+its pill at every width, never a sheet, in the Lab's frame (`--raised`, 2px `--box-edge`, the float
+offset) instead of the canvas's glass, its smallest text the meta size. The station sounding is
+filled `--mark` under `--accent-ink`; the one chosen but silent has a 3px accent edge. A stored "on"
+never resumes in the Lab: nothing plays until the reader presses something.
 
 Cue gains stay low — the loudest, `theme`, peaks near 0.08 where its five voices overlap — and
 those numbers encode the balance *between* cues. The interface bus then applies a make-up gain of
@@ -296,6 +329,7 @@ meta size, never as big sans.
 | Caveat | 500 | `time, [data-annot], [data-dot]`, never more than 8 words |
 | Literata (Aa: Serif) | 200–900, roman and italic | the reading text, once a reader picks it. Declared, never preloaded, so it is fetched only then |
 | the system's sans (Aa: System) | — | the reading text, once a reader picks it |
+| Tiro Devanagari Hindi, Noto Naskh Arabic | 400, 500 | his name's tooltip only (आहिल, اءحل), each subset to the name's glyphs (3.8 and 2.5 KB, OFL, licences in `public/fonts/lab-name/`). Registered through the FontFace API the first time the tooltip opens, so no stylesheet declares them and they count toward no page's three |
 
 **The reading text** is an entry's title, sub-line, lead intro and column. The chrome around it (the
 bar, the rail, chips, end headings) stays Space Grotesk in every setting.
@@ -429,6 +463,48 @@ floating under the bar's words (27 Nov). The dot (22px) is ink-outlined; in Lab 
 filled `--raised`. The footer hop happens only once `p = 1`. Chapter ticks are 14×6px,
 `--ink` at 18% on light grounds and **34% on dark ones** (decision 13), the current one filled
 `--accent`.
+
+### The name (Aahil, 22–28 Nov)
+
+Wherever a Lab page says his name (`Name`, API.md §6), the first word, **Aahil**, is
+double-underlined (1px, `--ink-muted`, 4px offset; `currentColor` and 3px on hover, focus and open).
+With JavaScript off it is only that word; once the script runs it is a button. Nothing on a Lab page
+pronounces it.
+
+- **The tooltip**: one line, **आहिल · اءحل**, and no button in it. No second "Aahil": the reader is
+  pointing at it. Devanagari in Tiro Devanagari Hindi at 1.3125rem, Arabic script (Naskh, not
+  Nastaliq) at 1.25rem, `lang="hi"` and `lang="ar" dir="rtl"`, a `--ink-muted` middle dot between.
+  The spellings are final and are copy (`copy.nameDevanagari`, `copy.nameArabic`). `--raised`, the
+  2px `--box-edge` frame, 12px radius, the box's hard offset; 48px tall.
+- **Opening**: on hover (a mouse or pen), keyboard focus or a tap, 140ms opacity and 180ms transform,
+  rising 4px. Above the name, or below it where the bar leaves no room; slid sideways to stay 8px
+  inside the screen at 390px; never over the name. Closing: Escape, a press outside, focus leaving,
+  or the pointer leaving, after a 220ms grace (`INTENT.close`) and across a bridge over the 10px gap.
+- **Loading**: nothing on load. The first open fetches the two fonts.
+
+**The easter egg** (Aahil, 28 Nov, evening: "on clicking the name like 10 times, unlock … then
+subsequently clicking would play each of these new recordings in order … make it configurable …
+and obvious that its an easter egg"). Only while `nameClips` holds a recording; with none there is
+no egg at all, and nothing hints at one. The rule is `lib/lab/name-egg.ts`.
+
+- **Counting**: every press on the name (a click, a tap, Enter) counts, and keeps the tooltip open.
+  From the **3rd** a row under the scripts hints: ten 7px pips filling with ink and "7 more…"
+  (`copy.nameEggHint`). Four seconds without a press start the count again, and the hint goes.
+- **The find, on the 10th**: the row lifts into a chip, `--mark` under `--accent-ink`, framed, a 2px
+  offset, a padlock whose shackle swings open once (520ms), and **Easter egg found**: "Aahil, in
+  his own voice" (`copy.nameEggFound*`; "unlock" is a banned word, rule 2). It enters over 420ms,
+  rising 4px with a slight overshoot; under reduced motion, opacity alone and the shackle at rest
+  open. After 2.6s it settles to "Press the name again for the next one". The find is remembered
+  (`lab.nameEgg`, local storage) and recorded with the canvas's trophies (`own-voice` in
+  `canvas.eggs`), so the terminal's `eggs` lists it.
+- **Then**: each press plays the next recording in the list's order, wrapping round from the last to
+  the first; a press while one plays stops it and plays the next. The row shows **2 / 5**, the
+  caption (ellipsised) and the canvas's three-bar meter, moving while it sounds and still under
+  reduced motion. A Mute the reader set turns a press into "Muted. Unmute in the Sound menu to hear
+  it", and the next recording waits.
+- **Adding and removing**: a file in `public/audio/name/` and a row in `nameClips`
+  (`{ src, caption }`, caption ≤ 60 characters), held by `validateNameClips` in `lib/edit/rules.ts`.
+  `.claude/skills/update-content/SKILL.md` says how.
 
 ### Demo content
 

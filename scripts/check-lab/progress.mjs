@@ -49,9 +49,13 @@ async function TRACK({ steps }) {
     const p = L.scaleX(trail)
     reads.push({ y: Math.round(scrollY), p, hop: hop(), off: Math.round(end.getBoundingClientRect().top - innerHeight) })
     if (vis == null && p > 0.05) {
-      // the trail fades in over 180ms once p > 0 (DIRECTION "Hover"); read it once that has run,
-      // or a loaded machine samples the transition's first, unpainted frame
-      await new Promise((r) => setTimeout(r, 260))
+      // the trail fades in over 180ms once p > 0 (DIRECTION "Hover"); read it once that has run. A
+      // fixed wait wasn't enough: a starved renderer can let 260ms pass before the transition's first
+      // tick, so wait for the trail's own transitions to finish (at most 1.5s). A trail that never
+      // turns on has none to wait for, and still reads 0.
+      await L.frames()
+      await Promise.race([Promise.all(trail.getAnimations().map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 1500))])
+      await L.frames()
       const s = getComputedStyle(trail)
       const bg = L.parse(s.backgroundColor)
       vis = { opacity: L.opacity(trail), painted: bg[3] > 0 || s.backgroundImage !== 'none', shown: L.visible(trail), bg: s.backgroundColor }

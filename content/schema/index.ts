@@ -316,6 +316,35 @@ const stackShelf: Field = {
   },
 }
 
+/*
+ * His own recordings, for the easter egg on his name in the Lab: `nameClips` in
+ * `content/data/lab.json`. Ten presses on the name unlock it; after that each press plays the next
+ * clip in this list's order, wrapping round. An empty list turns the egg off entirely.
+ *
+ * To add one: drop the file in `public/audio/name/` and add a row. To remove one: delete the row
+ * (and the file). `validateNameClips` in `lib/edit/rules.ts` holds the rules below at build, in
+ * `content:check`, and on `/edit` saves once the Lab joins the editor (plan PR 14).
+ */
+export const NAME_CLIP_DIR = '/audio/name/'
+export const NAME_CLIP_TYPES = ['.opus', '.ogg', '.mp3', '.m4a'] as const
+export const NAME_CLIP_CAPTION_MAX = 60
+export const nameClipsField: Field = {
+  kind: 'list',
+  label: 'Name recordings',
+  optional: true,
+  help: 'His own voice, unlocked by pressing his name ten times in the Lab. Played in this order, round and round. Empty turns the easter egg off.',
+  itemLabel: 'Recording',
+  titleKey: 'caption',
+  of: {
+    kind: 'obj',
+    label: 'Recording',
+    fields: {
+      src: { kind: 'str', label: 'File', help: `A file in public${NAME_CLIP_DIR}: ${NAME_CLIP_TYPES.join(', ')}.` },
+      caption: { kind: 'str', label: 'Caption', max: NAME_CLIP_CAPTION_MAX, help: 'Shown while it plays, beside "2 / 5".' },
+    },
+  },
+}
+
 export const SCHEMAS: Record<FileId, Field> = {
   profile,
   projects,

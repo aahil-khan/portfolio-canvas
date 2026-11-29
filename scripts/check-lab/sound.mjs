@@ -1,0 +1,1081 @@
+/**
+ * Rules N, S, 20, 23, 24, 25 and 26: the name, the Sound menu, the cues and the ambience. Lane
+ * module for scripts/check-lab.mjs (API.md §11), plan PR 12. Rule N is the one Aahil settled on
+ * 28 Nov, which replaces the plan's "said once per hover":
+ *
+ *   N   the name (Aahil, 28 Nov, evening): the tooltip shows आहिल · اءحل and no button, and
+ *       nothing on load fetches its fonts or any clip. With no recordings (the default build)
+ *       presses count for nothing and nothing shows. With the fixture's five (`LAB_FIXTURE=kinds`,
+ *       `content/lab/fixture/name-clips.json`, answered here with generated tones), 9 presses don't
+ *       find the egg and the 10th does, the hint shows from the 3rd, the find is remembered and
+ *       recorded as a trophy; then presses play clip 1, 2, … in order and wrap, through one
+ *       `<audio>`, nothing fetched before the first play; a press mid-clip plays the next; a set
+ *       Mute shows the muted line; a pause starts the count again; reduced motion stands still.
+ *       Plus: never over the name, on screen at 390, Escape, pointer leave, keyboard and touch.
+ *   S   the Lab's menu measures the canvas's 292 × 417 (±10%) at 1440 and 390, opening it reflows
+ *       nothing, it holds the canvas's six stations, keeps the frame, and its text holds 4.5:1; the
+ *       canvas's own menu still measures 292 × 417.
+ *   20  no AudioContext and no media on load, on every Lab route; the Lab's cue peaks ≤ 0.08; a
+ *       hover-opened preview, and hovering anything, plays nothing.
+ *   23  a stored "on" (interface, ambience, station) never resumes, not even on the first gesture.
+ *   24  the open menu never covers the reading column where the rail stands beside it (1440, 1920),
+ *       and a press outside closes it at every width; on a phone a pick, a scroll, Esc and a tap
+ *       outside each close it; on a desktop a pick does not.
+ *   25  a station plus a noise survive three soft navigations: the same `<audio>`, still playing,
+ *       the same AudioContext, one of it, the noise still sounding.
+ *   26  each noise peaks ≤ 0.25 at full level, through a limiter (−12 dB, 8:1), fades in and out
+ *       over ≥ 0.5s, and nothing of it is routed through the interface cue bus.
+ *
+ * Stations are stubbed: every request off the server's origin is answered with a few seconds of
+ * silent WAV, so nothing here reaches the internet.
+ */
+import { builtRoutes, collector, fifthChapter, openPage, pool, sleep } from './layout.mjs'
+
+const IDS = ['N', 'S', '20', '23', '24', '25', '26']
+const CLIPS = '/audio/name/'
+const FONTS = '/fonts/lab-name/'
+/** The canvas's menu, measured at 1440 × 900 in cream (27 Nov): `.sound__menu[data-open]`. */
+const CANVAS_MENU = { w: 292, h: 417 }
+const DEV = 'आहिल'
+const AR = 'اءحل'
+
+/** Web Audio and media, counted before the page's own scripts run. */
+function instrument() {
+  const A = (window.__audio = { contexts: 0, ctxs: [], media: 0, mediaSrc: [], gains: [], connects: [], ramps: [], comps: [], taps: new Map() })
+  const tagged = new WeakSet()
+  const Ctx = window.AudioContext
+  window.AudioContext = class extends Ctx {
+    constructor(...a) {
+      super(...a)
+      A.contexts += 1
+      A.ctxs.push(this)
+    }
+  }
+  const createGain = BaseAudioContext.prototype.createGain
+  BaseAudioContext.prototype.createGain = function () {
+    const g = createGain.call(this)
+    tagged.add(g.gain)
+    A.gains.push({ node: g, max: 0, at: performance.now() })
+    return g
+  }
+  const record = (param, v) => {
+    if (!tagged.has(param)) return
+    const g = A.gains.find((x) => x.node.gain === param)
+    if (g) g.max = Math.max(g.max, v)
+  }
+  for (const m of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime']) {
+    const orig = AudioParam.prototype[m]
+    AudioParam.prototype[m] = function (v, t) {
+      record(this, v)
+      if (m === 'linearRampToValueAtTime' && tagged.has(this)) {
+        const c = A.ctxs[A.ctxs.length - 1]
+        A.ramps.push({ v, dt: t - (c ? c.currentTime : 0) })
+      }
+      return orig.apply(this, arguments)
+    }
+  }
+  const createComp = BaseAudioContext.prototype.createDynamicsCompressor
+  BaseAudioContext.prototype.createDynamicsCompressor = function () {
+    const n = createComp.call(this)
+    A.comps.push(n)
+    return n
+  }
+  // every connection, and a tap on whatever reaches the speakers, for peaks
+  let tapping = false
+  const connect = AudioNode.prototype.connect
+  AudioNode.prototype.connect = function (target) {
+    if (!tapping) A.connects.push({ from: this, to: target })
+    const out = connect.apply(this, arguments)
+    if (!tapping && target instanceof AudioDestinationNode) {
+      tapping = true
+      try {
+        let tap = A.taps.get(this.context)
+        if (!tap) {
+          const an = this.context.createAnalyser()
+          an.fftSize = 2048
+          const sink = this.context.createGain()
+          sink.gain.value = 0
+          connect.call(an, sink)
+          connect.call(sink, this.context.destination)
+          tap = an
+          A.taps.set(this.context, tap)
+        }
+        connect.call(this, tap)
+      } finally {
+        tapping = false
+      }
+    }
+    return out
+  }
+  const play = HTMLMediaElement.prototype.play
+  HTMLMediaElement.prototype.play = function () {
+    A.media += 1
+    A.mediaSrc.push(this.currentSrc || this.src)
+    return play.apply(this, arguments)
+  }
+  /** The loudest sample reaching the speakers over `ms`. */
+  window.__peak = async (ms = 1500) => {
+    const tap = [...A.taps.values()][0]
+    if (!tap) return { peak: 0, state: 'none' }
+    const buf = new Float32Array(tap.fftSize)
+    let peak = 0
+    const end = performance.now() + ms
+    while (performance.now() < end) {
+      tap.getFloatTimeDomainData(buf)
+      for (const v of buf) peak = Math.max(peak, Math.abs(v))
+      await new Promise((r) => setTimeout(r, 40))
+    }
+    return { peak, state: A.ctxs[0]?.state ?? 'none' }
+  }
+}
+
+function storage(items) {
+  try {
+    for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v)
+  } catch {
+    /* fine */
+  }
+}
+
+/** A few seconds of silence, for the stations. */
+function silentWav(seconds = 6, rate = 8000) {
+  const n = seconds * rate
+  const b = Buffer.alloc(44 + n * 2)
+  b.write('RIFF', 0)
+  b.writeUInt32LE(36 + n * 2, 4)
+  b.write('WAVEfmt ', 8)
+  b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20)
+  b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(rate, 24)
+  b.writeUInt32LE(rate * 2, 28)
+  b.writeUInt16LE(2, 32)
+  b.writeUInt16LE(16, 34)
+  b.write('data', 36)
+  b.writeUInt32LE(n * 2, 40)
+  return b
+}
+const SILENCE = silentWav()
+
+/** A short sine tone, standing in for one of his recordings in the fixture build. */
+function toneWav(freq, seconds = 1.2, rate = 22050) {
+  const n = Math.floor(seconds * rate)
+  const b = Buffer.alloc(44 + n * 2)
+  b.write('RIFF', 0)
+  b.writeUInt32LE(36 + n * 2, 4)
+  b.write('WAVEfmt ', 8)
+  b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20)
+  b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(rate, 24)
+  b.writeUInt32LE(rate * 2, 28)
+  b.writeUInt16LE(2, 32)
+  b.writeUInt16LE(16, 34)
+  b.write('data', 36)
+  b.writeUInt32LE(n * 2, 40)
+  for (let i = 0; i < n; i++) {
+    const env = Math.min(1, i / 400, (n - i) / 400)
+    b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * freq * i) / rate) * 0.3 * env * 32767), 44 + i * 2)
+  }
+  return b
+}
+
+/** Answers the fixture's clip paths (`/audio/name/fx-clip-<n>.ogg`, not on disk) with tones. */
+async function stubClips(context) {
+  await context.route('**/audio/name/fx-clip-*', (route) => {
+    const n = Number(new URL(route.request().url()).pathname.match(/fx-clip-(\d+)/)?.[1] ?? 1)
+    return route.fulfill({ status: 200, contentType: 'audio/wav', body: toneWav(330 + n * 55) })
+  })
+}
+
+async function stubStations(ctx, context) {
+  const origin = new URL(ctx.base).origin
+  await context.route(
+    (url) => url.origin !== origin,
+    (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: SILENCE }),
+  )
+}
+
+/** Every same-origin request a page makes, for "nothing fetched on load". */
+function requests(page) {
+  const list = []
+  page.on('request', (r) => list.push(new URL(r.url()).pathname))
+  return list
+}
+
+/** Names the URL behind a bare "Failed to load resource" console error. */
+function missing(page) {
+  const list = []
+  page.on('response', (r) => r.status() >= 400 && list.push(`${r.status()} ${new URL(r.url()).pathname}`))
+  return list
+}
+
+/** The page's state of the name, in one read. */
+function NAME_STATE() {
+  const tip = document.querySelector('[data-name-tip]')
+  const name = document.querySelector('button[data-name]')
+  const shown = !!tip && !tip.hidden && tip.getBoundingClientRect().width > 0
+  const r = (el) => {
+    const b = el.getBoundingClientRect()
+    return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }
+  }
+  const hi = tip?.querySelector('[lang="hi"]')
+  const ar = tip?.querySelector('[lang="ar"]')
+  const sep = hi?.nextElementSibling
+  const egg = tip?.querySelector('[data-name-egg]')
+  const moving = (root) =>
+    !!root &&
+    [root, ...root.querySelectorAll('*')].some((el) =>
+      el.getAnimations().some((a) => {
+        if (a.playState !== 'running') return false
+        const kf = a.effect?.getKeyframes?.() ?? []
+        return kf.some((k) => Object.keys(k).some((p) => !['offset', 'easing', 'composite', 'computedOffset', 'opacity'].includes(p)))
+      }),
+    )
+  const clip = document.querySelector('audio[data-clip]')
+  const bars = egg ? [...egg.querySelectorAll('[aria-hidden="true"] i')] : []
+  return {
+    shown,
+    hasName: !!name,
+    line: hi && sep && ar ? `${hi.textContent} ${sep.textContent.trim()} ${ar.textContent}` : '',
+    buttons: tip ? tip.querySelectorAll('button, a, [role="button"]').length : -1,
+    egg: egg?.dataset.nameEgg ?? null,
+    eggText: egg?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    pips: egg ? egg.querySelectorAll('i[data-on]').length : 0,
+    count: tip?.querySelector('[data-name-count]')?.textContent.trim() ?? '',
+    moving: moving(egg),
+    barHeights: bars.map((i) => Math.round(i.getBoundingClientRect().height)),
+    clips: document.querySelectorAll('audio[data-clip]').length,
+    clipSrc: clip ? new URL(clip.currentSrc || clip.src, location.href).pathname : null,
+    clipDone: clip ? clip.ended || clip.paused : null,
+    media: window.__audio.media,
+    contexts: window.__audio.contexts,
+    tip: tip && shown ? r(tip) : null,
+    name: name ? r(name) : null,
+    vw: document.documentElement.clientWidth,
+    expanded: name?.getAttribute('aria-expanded') ?? null,
+    active: document.activeElement?.matches?.('[data-name]') ? 'name' : document.activeElement?.tagName,
+    devFont: hi ? getComputedStyle(hi).fontFamily : '',
+    devLoaded: [...document.fonts].some((f) => /Lab Name Devanagari/.test(f.family) && f.status === 'loaded'),
+    arLoaded: [...document.fonts].some((f) => /Lab Name Arabic/.test(f.family) && f.status === 'loaded'),
+    arDir: ar?.getAttribute('dir') ?? null,
+    stored: (() => {
+      try {
+        return { egg: localStorage.getItem('lab.nameEgg'), trophies: localStorage.getItem('canvas.eggs') }
+      } catch {
+        return {}
+      }
+    })(),
+  }
+}
+
+const overlaps = (a, b) => a && b && a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5
+
+/** Contrast of every text in `sel` against its own ground, through layout.mjs's helpers. */
+function CONTRAST(sel) {
+  const L = window.__lc
+  const root = document.querySelector(sel)
+  if (!root) return []
+  const out = []
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let n; (n = tw.nextNode()); ) {
+    if (!n.data.trim()) continue
+    const el = n.parentElement
+    if (!el || !L.visible(el) || el.closest('[aria-hidden="true"]')) continue
+    const cs = getComputedStyle(el)
+    const fg = L.parse(cs.color)
+    const bg = L.bgOf(el)
+    const big = parseFloat(cs.fontSize) >= 24
+    const ratio = L.ratio(L.over(fg, bg), bg)
+    if (ratio < (big ? 3 : 4.5)) out.push(`"${n.data.trim().slice(0, 24)}" ${ratio.toFixed(2)}:1`)
+  }
+  return out
+}
+
+/** The bounding box of an entry's paragraphs: the reading column. */
+function COLUMN() {
+  // the body's own paragraphs: before [data-body-end], outside the rail and the lead (which may
+  // run the width of the column and the rail together)
+  const end = document.querySelector('[data-body-end]')
+  const ps = [...document.querySelectorAll('article[data-entry] p')].filter(
+    (p) =>
+      p.getBoundingClientRect().width > 0 &&
+      !p.closest('[data-rail], [data-lead]') &&
+      (!end || p.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING),
+  )
+  if (!ps.length) return null
+  // the column is where most of them sit: a figure or an instrument may run wider, by design
+  const rs = ps.map((p) => p.getBoundingClientRect())
+  const count = new Map()
+  for (const r of rs) {
+    const k = `${Math.round(r.left)}:${Math.round(r.right)}`
+    count.set(k, (count.get(k) ?? 0) + 1)
+  }
+  const [l, r] = [...count].sort((a, b) => b[1] - a[1])[0][0].split(':').map(Number)
+  return { l, r, t: 0, b: innerHeight }
+}
+
+function MENU() {
+  const m = document.querySelector('[data-sound-menu]')
+  if (!m) return { open: false }
+  const r = m.getBoundingClientRect()
+  const cs = getComputedStyle(m)
+  const split = (v) => v.split(/,(?![^(]*\))/).map((x) => x.trim())
+  const shadows = cs.boxShadow === 'none' ? [] : split(cs.boxShadow).filter((x) => !/inset/.test(x)).map((x) => x.replace(/rgba?\([^)]*\)|color\([^)]*\)/g, '').trim().split(/\s+/).map(parseFloat))
+  return {
+    open: r.width > 0,
+    rect: { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height },
+    stations: m.querySelectorAll('[data-station]').length,
+    noises: m.querySelectorAll('[data-noise]').length,
+    tabs: [...m.querySelectorAll('[role="tab"]')].map((t) => t.textContent.trim()),
+    edge: parseFloat(cs.borderTopWidth),
+    hard: shadows.some((n) => (n[0] > 0 || n[1] > 0) && !(n[2] > 0)),
+    soft: shadows.some((n) => n[2] > 0),
+    backdrop: cs.backdropFilter && cs.backdropFilter !== 'none',
+  }
+}
+const mainBox = () => {
+  const m = document.querySelector('main')
+  const r = m.getBoundingClientRect()
+  const p = document.querySelector('main p, main h1')
+  const q = p ? p.getBoundingClientRect() : r
+  return [Math.round(r.left), Math.round(r.width), Math.round(q.left), Math.round(q.top + scrollY)]
+}
+
+async function openMenu(p) {
+  await p.click('button[data-sound]')
+  await sleep(300)
+}
+
+// ---------------------------------------------------------------------------------------------
+
+/** Presses on the name: a click with a mouse, a tap on a phone. */
+async function pressName(p, n, { tap = false, gap = 120 } = {}) {
+  for (let i = 0; i < n; i++) {
+    if (tap) await p.locator('button[data-name]').tap()
+    else await p.locator('button[data-name]').click()
+    await sleep(gap)
+  }
+}
+
+/** Waits for the clip playing now to end (or `ms`), reading the state as it goes. */
+async function untilDone(p, ms = 4000) {
+  const end = Date.now() + ms
+  let s = await p.evaluate(NAME_STATE)
+  while (Date.now() < end && !(s.clipDone && s.egg !== 'playing')) {
+    await sleep(100)
+    s = await p.evaluate(NAME_STATE)
+  }
+  return s
+}
+
+async function ruleN(ctx, info, c) {
+  // where the name renders
+  const pages = []
+  for (const r of info.routes) {
+    const res = await ctx.get(r.path)
+    if (/class="lab-name"/.test(res.text)) pages.push(r)
+  }
+  if (!pages.length) {
+    c.fail('N', 'no Lab page renders his name (`Name`, API.md §6)')
+    return
+  }
+  const home = pages.find((r) => r.kind === 'home') ?? pages[0]
+  c.note('N', `the name renders on ${pages.map((r) => r.path).join(', ')}`)
+  const hover = async (p) => {
+    await p.locator('button[data-name]').scrollIntoViewIfNeeded()
+    const box = await p.locator('button[data-name]').boundingBox()
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 })
+    await sleep(450)
+    return box
+  }
+
+  // ---- the default build: no recordings, so the tooltip and nothing else, in every look ----
+  for (const look of ctx.looks) {
+    const tag = `${home.path} @1440 ${look.name}`
+    const o = await openPage(ctx, home.path, { width: 1440, query: look.query, init: [instrument] })
+    const p = o.page
+    const reqs = requests(p)
+    try {
+      const st = () => p.evaluate(NAME_STATE)
+      let s = await st()
+      if (!s.hasName) {
+        c.fail('N', `${tag}: the name is not a button once the page has hydrated`)
+        continue
+      }
+      if (s.shown) c.fail('N', `${tag}: the tooltip is open on arrival`)
+      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(CLIPS))
+      if (early.length) c.fail('N', `${tag}: fetched on load: ${early.join(', ')}`)
+      const box = await hover(p)
+      s = await st()
+      if (!s.shown) c.fail('N', `${tag}: hovering the name did not open the tooltip`)
+      if (s.line !== `${DEV} · ${AR}`) c.fail('N', `${tag}: the tooltip reads "${s.line}", want "${DEV} · ${AR}"`)
+      if (s.buttons !== 0) c.fail('N', `${tag}: the tooltip holds ${s.buttons} buttons or links (want none)`)
+      if (s.arDir !== 'rtl') c.fail('N', `${tag}: the Arabic script is not dir="rtl"`)
+      if (overlaps(s.tip, s.name)) c.fail('N', `${tag}: the tooltip covers the name`)
+      if (s.tip && (s.tip.l < 0 || s.tip.r > s.vw)) c.fail('N', `${tag}: the tooltip leaves the screen`)
+      await p.evaluate(() => document.fonts.ready)
+      await sleep(200)
+      s = await st()
+      if (!s.devLoaded || !s.arLoaded) c.fail('N', `${tag}: the name's fonts did not load on the first open`)
+      if (!/Lab Name Devanagari/.test(s.devFont)) c.fail('N', `${tag}: the Devanagari is set in ${s.devFont}`)
+      for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag}: the tooltip's text ${x}`)
+      // no recordings: twelve presses count for nothing and show nothing
+      await pressName(p, 12)
+      s = await st()
+      if (s.egg) c.fail('N', `${tag}: with no recordings, presses showed "${s.egg}" (${s.eggText})`)
+      if (s.media || s.clips || reqs.some((u) => u.startsWith(CLIPS))) c.fail('N', `${tag}: with no recordings, presses reached for audio`)
+      if (!s.shown) c.fail('N', `${tag}: the tooltip closed under the presses`)
+      // Escape closes; the pointer leaving closes, after its grace
+      await p.keyboard.press('Escape')
+      await sleep(150)
+      if ((await st()).shown) c.fail('N', `${tag}: Escape did not close the tooltip`)
+      await p.mouse.move(20, 700, { steps: 2 })
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 2 })
+      await sleep(300)
+      await p.mouse.move(20, 700, { steps: 3 })
+      await sleep(600)
+      if ((await st()).shown) c.fail('N', `${tag}: the tooltip stayed after the pointer left`)
+      if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  // the keyboard opens it and Escape hands focus back; a phone taps it open and away
+  {
+    const tag = `${home.path} @1440 keyboard`
+    const o = await openPage(ctx, home.path, { width: 1440, init: [instrument] })
+    const p = o.page
+    try {
+      const st = () => p.evaluate(NAME_STATE)
+      let reached = false
+      for (let i = 0; i < 40 && !reached; i++) {
+        await p.keyboard.press('Tab')
+        reached = (await st()).active === 'name'
+      }
+      if (!reached) c.fail('N', `${tag}: Tab never reached the name`)
+      else {
+        await sleep(250)
+        if (!(await st()).shown) c.fail('N', `${tag}: focusing the name did not open the tooltip`)
+        await p.keyboard.press('Escape')
+        await sleep(150)
+        const s = await st()
+        if (s.shown) c.fail('N', `${tag}: Escape did not close it`)
+        if (s.active !== 'name') c.fail('N', `${tag}: Escape moved focus off the name (${s.active})`)
+      }
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  {
+    const tag = `${home.path} @390`
+    const o = await openPage(ctx, home.path, { width: 390, init: [instrument] })
+    const p = o.page
+    try {
+      const st = () => p.evaluate(NAME_STATE)
+      await p.locator('button[data-name]').scrollIntoViewIfNeeded()
+      await p.locator('button[data-name]').tap()
+      await sleep(350)
+      const s = await st()
+      if (!s.shown) c.fail('N', `${tag}: a tap on the name did not open the tooltip`)
+      if (s.tip && (s.tip.l < 0 || s.tip.r > s.vw || s.tip.t < 0)) c.fail('N', `${tag}: the tooltip leaves the screen (${Math.round(s.tip.l)}–${Math.round(s.tip.r)} of ${s.vw})`)
+      if (overlaps(s.tip, s.name)) c.fail('N', `${tag}: the tooltip covers the name`)
+      await p.touchscreen.tap(195, 800)
+      await sleep(250)
+      if ((await st()).shown) c.fail('N', `${tag}: a tap outside did not close the tooltip`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+
+  // ---- the fixture build: five recordings, the egg ----
+  if (!ctx.fixtureBase) {
+    c.fail('N', 'the egg needs the fixture build (LAB_FIXTURE=kinds), and this run has none')
+    return
+  }
+  const fx = { ...ctx, base: ctx.fixtureBase }
+  for (const width of [1440, 390]) {
+    const phone = width < 600
+    const tag = `fixture ${home.path} @${width}`
+    const o = await openPage(fx, home.path, { width, init: [instrument] })
+    const p = o.page
+    const reqs = requests(p)
+    try {
+      await stubClips(o.context)
+      const st = () => p.evaluate(NAME_STATE)
+      const early = reqs.filter((u) => u.startsWith(FONTS) || u.startsWith(CLIPS))
+      if (early.length) c.fail('N', `${tag}: fetched on load: ${early.join(', ')}`)
+      if (!phone) await hover(p)
+      // two presses: nothing yet
+      await pressName(p, 2, { tap: phone })
+      let s = await st()
+      if (s.egg) c.fail('N', `${tag}: something shows after 2 presses (${s.egg})`)
+      // the third: the hint
+      await pressName(p, 1, { tap: phone })
+      s = await st()
+      if (s.egg !== 'hint' || !/7 more/.test(s.eggText) || s.pips !== 3) c.fail('N', `${tag}: after 3 presses the hint reads "${s.eggText}" with ${s.pips} pips (want "7 more…", 3)`)
+      // nine: still not found
+      await pressName(p, 6, { tap: phone })
+      s = await st()
+      if (s.egg !== 'hint' || !/1 more/.test(s.eggText)) c.fail('N', `${tag}: after 9 presses: ${s.egg} "${s.eggText}"`)
+      if (s.stored.egg === '1') c.fail('N', `${tag}: found after 9 presses`)
+      if (s.media) c.fail('N', `${tag}: something played before the find`)
+      if (!s.shown) c.fail('N', `${tag}: the tooltip closed under the presses`)
+      // the tenth: found, obvious, remembered, a trophy
+      await pressName(p, 1, { tap: phone })
+      s = await st()
+      if (s.egg !== 'found' || !/Easter egg found/i.test(s.eggText)) c.fail('N', `${tag}: the 10th press shows ${s.egg} "${s.eggText}" (want the find)`)
+      if (s.stored.egg !== '1') c.fail('N', `${tag}: the find is not remembered (lab.nameEgg ${s.stored.egg})`)
+      if (!String(s.stored.trophies).includes('own-voice')) c.fail('N', `${tag}: the find is not in the canvas's trophies (canvas.eggs ${s.stored.trophies})`)
+      if (s.media || reqs.some((u) => u.startsWith(CLIPS))) c.fail('N', `${tag}: a clip was fetched or played before the first play`)
+      if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (found): ${x}`)
+      // presses play 1, 2, … and wrap; one <audio>
+      const order = []
+      await pressName(p, 1, { tap: phone, gap: 0 })
+      await p.waitForFunction(() => document.querySelector('[data-name-egg="playing"]'), null, { timeout: 4000 }).catch(() => {})
+      s = await st()
+      if (s.count !== '1 / 5') c.fail('N', `${tag}: the first play shows "${s.count}" (want "1 / 5")`)
+      if (!s.moving) c.fail('N', `${tag}: the meter is still while a clip plays`)
+      order.push(s.clipSrc)
+      s = await untilDone(p)
+      if (s.egg === 'playing' || s.moving) c.fail('N', `${tag}: still "playing" after the clip ended`)
+      // the second, then a press mid-clip: it stops and the third plays
+      await pressName(p, 1, { tap: phone, gap: 300 })
+      s = await st()
+      order.push(s.clipSrc)
+      if (s.count !== '2 / 5') c.fail('N', `${tag}: the second play shows "${s.count}"`)
+      await pressName(p, 1, { tap: phone, gap: 350 })
+      s = await st()
+      order.push(s.clipSrc)
+      if (s.count !== '3 / 5' || s.clipDone) c.fail('N', `${tag}: a press mid-clip shows "${s.count}", playing ${!s.clipDone} (want the next, playing)`)
+      for (let i = 0; i < 3; i++) {
+        await untilDone(p)
+        await pressName(p, 1, { tap: phone, gap: 300 })
+        order.push((await st()).clipSrc)
+      }
+      const want = [1, 2, 3, 4, 5, 1].map((n) => `${CLIPS}fx-clip-${n}.ogg`)
+      if (order.join() !== want.join()) c.fail('N', `${tag}: played ${order.map((x) => x?.split('/').pop()).join(', ')} (want 1–5 then 1)`)
+      s = await st()
+      if (s.clips !== 1) c.fail('N', `${tag}: ${s.clips} <audio> elements for the clips (want one)`)
+      if (s.media !== 6) c.fail('N', `${tag}: ${s.media} plays for 6 presses`)
+      if (s.contexts) c.fail('N', `${tag}: the clips started an AudioContext`)
+      // a Mute the reader sets: the muted line, nothing plays
+      await untilDone(p)
+      await p.locator('button[data-sound]').click()
+      await sleep(250)
+      await p.locator('[data-sound-mute]').click()
+      await p.keyboard.press('Escape')
+      await sleep(200)
+      const before = (await st()).media
+      if (!phone) await hover(p)
+      await pressName(p, 1, { tap: phone, gap: 300 })
+      s = await st()
+      if (s.egg !== 'muted' || !/muted/i.test(s.eggText)) c.fail('N', `${tag}: a press while muted shows ${s.egg} "${s.eggText}" (want the muted line)`)
+      if (s.media !== before) c.fail('N', `${tag}: a press while muted played something`)
+      if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (muted): ${x}`)
+      if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  // a returning finder on a desktop: hovering opens it at "press again", and the press plays
+  {
+    const tag = `fixture ${home.path} @1440 returning`
+    const o = await openPage(fx, home.path, { width: 1440, init: [instrument, [storage, { 'lab.nameEgg': '1' }]] })
+    const p = o.page
+    try {
+      await stubClips(o.context)
+      await hover(p)
+      let s = await p.evaluate(NAME_STATE)
+      if (s.egg !== 'ready') c.fail('N', `${tag}: hovering shows ${s.egg} (want "press again")`)
+      await pressName(p, 1, { gap: 300 })
+      s = await p.evaluate(NAME_STATE)
+      if (s.egg !== 'playing' || s.count !== '1 / 5') c.fail('N', `${tag}: the first press shows ${s.egg} "${s.count}" (want "1 / 5" playing)`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  // a pause starts the count again; reduced motion stands still; a returning finder plays at once
+  {
+    const tag = `fixture ${home.path} @390 reduced motion`
+    const o = await openPage(fx, home.path, { width: 390, reduced: true, init: [instrument] })
+    const p = o.page
+    try {
+      await stubClips(o.context)
+      const st = () => p.evaluate(NAME_STATE)
+      await pressName(p, 8, { tap: true })
+      await sleep(4600)
+      let s = await st()
+      if (s.egg) c.fail('N', `${tag}: the hint stayed after a 4s pause (${s.eggText})`)
+      await pressName(p, 2, { tap: true })
+      s = await st()
+      if (s.egg) c.fail('N', `${tag}: the count did not start again after the pause (${s.eggText})`)
+      await pressName(p, 8, { tap: true })
+      s = await st()
+      if (s.egg !== 'found') c.fail('N', `${tag}: 10 presses after the pause did not find it (${s.egg})`)
+      if (s.moving) c.fail('N', `${tag}: the find moves under reduced motion`)
+      await pressName(p, 1, { tap: true, gap: 300 })
+      s = await st()
+      if (s.egg !== 'playing') c.fail('N', `${tag}: no playing state (${s.egg})`)
+      if (s.moving) c.fail('N', `${tag}: the meter moves under reduced motion`)
+      if (new Set(s.barHeights).size < 2) c.fail('N', `${tag}: no still meter under reduced motion (${s.barHeights.join('/')}px)`)
+      // a new page: the find is remembered, and a press plays straight away
+      await untilDone(p)
+      await p.reload({ waitUntil: 'networkidle' })
+      // on touch the tap that opens it is itself a press, so it plays straight away
+      await pressName(p, 1, { tap: true, gap: 300 })
+      s = await st()
+      if (s.egg !== 'playing') c.fail('N', `${tag}: a returning finder's first tap did not play (${s.egg})`)
+      if (s.count !== '1 / 5') c.fail('N', `${tag}: a new page starts at "${s.count}" (want "1 / 5")`)
+      if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+}
+
+async function ruleS(ctx, info, c, entry) {
+  // the canvas's own menu, the reference
+  {
+    const o = await ctx.page('/canvas?theme=cream', { viewport: { width: 1440, height: 900 } })
+    try {
+      const p = o.page
+      const btn = p.locator('.arrange.sound > button').first()
+      if (!(await btn.count())) c.fail('S', 'the canvas has no Sound pill (.arrange.sound > button)')
+      else {
+        await btn.click()
+        await sleep(400)
+        const r = await p.evaluate(() => {
+          const m = document.querySelector('.sound__menu[data-open]')
+          const b = m?.getBoundingClientRect()
+          return b ? { w: b.width, h: b.height } : null
+        })
+        if (!r) c.fail('S', 'the canvas Sound menu did not open')
+        else {
+          if (Math.abs(r.w - CANVAS_MENU.w) > 3 || Math.abs(r.h - CANVAS_MENU.h) > 4) c.fail('S', `the canvas's own menu now measures ${Math.round(r.w)} × ${Math.round(r.h)}, not ${CANVAS_MENU.w} × ${CANVAS_MENU.h}`)
+          c.note('S', `canvas menu ${Math.round(r.w)} × ${Math.round(r.h)}`)
+        }
+      }
+    } catch (e) {
+      c.fail('S', `canvas: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  for (const width of [1440, 390]) {
+    for (const look of ctx.looks) {
+      const tag = `${entry.path} @${width} ${look.name}`
+      const o = await openPage(ctx, entry.path, { width, query: look.query, init: [instrument] })
+      const p = o.page
+      try {
+        const before = await p.evaluate(mainBox)
+        await openMenu(p)
+        const m = await p.evaluate(MENU)
+        const after = await p.evaluate(mainBox)
+        if (!m.open) {
+          c.fail('S', `${tag}: the Sound menu did not open`)
+          continue
+        }
+        const { w, h } = m.rect
+        if (Math.abs(w / CANVAS_MENU.w - 1) > 0.1 || Math.abs(h / CANVAS_MENU.h - 1) > 0.1) c.fail('S', `${tag}: the menu is ${Math.round(w)} × ${Math.round(h)}, the canvas's ${CANVAS_MENU.w} × ${CANVAS_MENU.h} (±10%)`)
+        if (before.some((v, i) => Math.abs(v - after[i]) > 1)) c.fail('S', `${tag}: opening the menu moved the page (${before} → ${after})`)
+        if (m.stations !== 6) c.fail('S', `${tag}: ${m.stations} stations (the canvas has 6)`)
+        if (m.tabs.length !== 2) c.fail('S', `${tag}: sources ${m.tabs.join(' · ')} (want Radio · Noise, Tracks hidden)`)
+        if (!(m.edge >= 2) || !m.hard || m.soft || m.backdrop) c.fail('S', `${tag}: the menu has lost the frame (edge ${m.edge}, hard ${m.hard}, blur ${m.soft}, glass ${m.backdrop})`)
+        if (m.rect.l < 0 || m.rect.r > width) c.fail('S', `${tag}: the menu leaves the screen`)
+        for (const x of await p.evaluate(CONTRAST, '[data-sound-menu]')) c.fail('S', `${tag}: ${x}`)
+        // the noise list, too
+        await p.click('[data-sound-tab="noise"]')
+        await sleep(150)
+        const n = await p.evaluate(MENU)
+        if (n.noises !== 5) c.fail('S', `${tag}: ${n.noises} noises (want 5)`)
+        if (Math.abs(n.rect.h / CANVAS_MENU.h - 1) > 0.1) c.fail('S', `${tag}: on Noise the menu is ${Math.round(n.rect.h)} tall`)
+        for (const x of await p.evaluate(CONTRAST, '[data-sound-menu]')) c.fail('S', `${tag} (Noise): ${x}`)
+        if (look === ctx.looks[0]) c.note('S', `${tag}: ${Math.round(w)} × ${Math.round(h)}`)
+        if (o.errors.length) c.fail('S', `${tag}: ${o.errors[0].slice(0, 160)}`)
+        const a = await p.evaluate(() => window.__audio)
+        if (a.contexts || a.media) c.fail('20', `${tag}: opening the Sound menu started sound (contexts ${a.contexts}, media ${a.media})`)
+      } catch (e) {
+        c.fail('S', `${tag}: threw ${e.message.split('\n')[0]}`)
+      } finally {
+        await o.close()
+      }
+    }
+  }
+}
+
+async function rule20and23(ctx, info, c) {
+  // 20: on every route, nothing on load
+  const routes = info.routes
+  await pool(routes, 3, async (r) => {
+    const tag = `${r.path} @1440`
+    const o = await openPage(ctx, r.path, { width: 1440, init: [instrument] })
+    try {
+      const a = await o.page.evaluate(() => ({ contexts: window.__audio.contexts, media: window.__audio.media, els: document.querySelectorAll('audio, video').length, menu: !!document.querySelector('[data-sound-menu]') }))
+      if (a.contexts || a.media || a.els) c.fail('20', `${tag}: sound on load (contexts ${a.contexts}, media ${a.media}, elements ${a.els})`)
+      if (a.menu) c.fail('23', `${tag}: the Sound menu is open on arrival`)
+    } finally {
+      await o.close()
+    }
+  })
+  c.note('20', `${routes.length} routes loaded silent`)
+
+  // 23: a stored "on" for everything, then a first gesture: still nothing
+  {
+    const r = routes.find((x) => x.kind === 'entry') ?? routes[0]
+    const tag = `${r.path} stored on`
+    const o = await openPage(ctx, r.path, { width: 1440, init: [instrument, [storage, { 'canvas.sound': 'on', 'canvas.ambience': 'on', 'canvas.station': 'chillhop' }]] })
+    try {
+      const p = o.page
+      await stubStations(ctx, o.context)
+      await p.mouse.click(8, 600)
+      await p.keyboard.press('ArrowDown')
+      await sleep(600)
+      const a = await p.evaluate(() => ({ contexts: window.__audio.contexts, media: window.__audio.media, els: document.querySelectorAll('audio').length }))
+      if (a.contexts || a.media || a.els) c.fail('23', `${tag}: a first gesture resumed it (contexts ${a.contexts}, media ${a.media})`)
+      // the stored station is the one shown, without playing
+      await openMenu(p)
+      const shown = await p.evaluate(() => ({ sel: document.querySelector('[data-station][data-selected]')?.dataset.station, on: document.querySelector('[data-sound-ambience]')?.getAttribute('aria-checked') }))
+      if (shown.sel !== 'chillhop') c.fail('23', `${tag}: the stored station is not the one shown (${shown.sel})`)
+      if (shown.on !== 'false') c.fail('23', `${tag}: Ambience reads on before anything plays`)
+    } finally {
+      await o.close()
+    }
+  }
+
+  // 20: cue peaks, and hover plays nothing
+  {
+    const r = routes.find((x) => x.kind === 'entry') ?? routes[0]
+    const tag = `${r.path} cues`
+    const o = await openPage(ctx, r.path, { width: 1440, init: [instrument] })
+    const gone = missing(o.page)
+    try {
+      const p = o.page
+      await openMenu(p)
+      await p.click('[data-sound-ui]')
+      await p.keyboard.press('Escape')
+      await sleep(900)
+      const peaks = await p.evaluate(async () => {
+        const A = window.__audio
+        const out = {}
+        const fire = (name) => (name === 'peek' ? document.dispatchEvent(new CustomEvent('lab:preview-open', { detail: { via: 'click' } })) : document.dispatchEvent(new CustomEvent('lab:cue', { detail: { name } })))
+        for (const name of ['peek', 'turn', 'counter', 'deal']) {
+          const from = A.gains.length
+          fire(name)
+          await new Promise((res) => setTimeout(res, 60))
+          // the voices made for this cue; their peaks summed, as if they all landed at once
+          const made = A.gains.slice(from)
+          out[name] = { n: made.length, sum: made.reduce((s, g) => s + g.max, 0) }
+          await new Promise((res) => setTimeout(res, 400))
+        }
+        const from = A.gains.length
+        document.dispatchEvent(new CustomEvent('lab:preview-open', { detail: { via: 'hover' } }))
+        await new Promise((res) => setTimeout(res, 100))
+        out.hover = { n: A.gains.length - from, sum: 0 }
+        return out
+      })
+      for (const [k, v] of Object.entries(peaks)) {
+        if (k === 'hover') {
+          if (v.n) c.fail('20', `${tag}: a preview opened by hover played a cue`)
+          continue
+        }
+        if (!(v.n > 0)) c.fail('20', `${tag}: the ${k} cue made no sound`)
+        else if (!(v.sum <= 0.08)) c.fail('20', `${tag}: the ${k} cue peaks at ${v.sum.toFixed(3)} (≤ 0.08)`)
+        c.note('20', `${k}: ${v.n} voices, peak ≤ ${v.sum.toFixed(3)}`)
+      }
+      // hovering everything that can be hovered: no new voice
+      const before = await p.evaluate(() => window.__audio.gains.length)
+      const targets = await p.evaluate(() =>
+        [...document.querySelectorAll('header[data-bar] a, header[data-bar] button, main a, [data-rail] a')]
+          .slice(0, 40)
+          .map((el) => el.getBoundingClientRect())
+          .filter((b) => b.width && b.top > 0 && b.bottom < innerHeight)
+          .map((b) => [b.left + b.width / 2, b.top + b.height / 2]),
+      )
+      for (const [x, y] of targets) await p.mouse.move(x, y, { steps: 2 })
+      await sleep(300)
+      const after = await p.evaluate(() => window.__audio.gains.length)
+      if (after !== before) c.fail('20', `${tag}: hovering ${targets.length} controls made ${after - before} voices`)
+      // hovering a link prefetches its page; a page another PR has yet to build answers 404, which
+      // is that route's business (rule 21 and the route list), not a sound
+      const prefetch404 = gone.filter((g) => /^404 \/lab\//.test(g))
+      const errors = o.errors.filter((e) => !(prefetch404.length && /status of 404/.test(e)))
+      if (prefetch404.length) c.note('20', `${tag}: hover prefetches answered ${prefetch404.join(', ')}`)
+      if (errors.length) c.fail('20', `${tag}: ${errors[0].slice(0, 160)}${gone.length ? ` (${gone.join(', ')})` : ''}`)
+    } finally {
+      await o.close()
+    }
+  }
+}
+
+async function rule24(ctx, info, c, entry) {
+  for (const width of ctx.widths.map((w) => w.width)) {
+    const tag = `${entry.path} @${width}`
+    const o = await openPage(ctx, entry.path, { width, init: [instrument] })
+    const p = o.page
+    const phone = width < 768
+    try {
+      await stubStations(ctx, o.context)
+      const isOpen = () => p.evaluate(() => !!document.querySelector('[data-sound-menu]'))
+      await openMenu(p)
+      if (!(await isOpen())) {
+        c.fail('24', `${tag}: the menu did not open`)
+        continue
+      }
+      if (width >= 1200) {
+        const col = await p.evaluate(COLUMN)
+        const m = (await p.evaluate(MENU)).rect
+        if (col && m.l < col.r && m.r > col.l) c.fail('24', `${tag}: the open menu covers the reading column (menu ${Math.round(m.l)}–${Math.round(m.r)}, column ${Math.round(col.l)}–${Math.round(col.r)})`)
+      }
+      if (!phone) {
+        await p.click('[data-station="lofi"]')
+        await sleep(200)
+        if (!(await isOpen())) c.fail('24', `${tag}: a pick closed the menu on a desktop`)
+        await p.mouse.click(10, (await p.evaluate(() => innerHeight)) - 10)
+        await sleep(300)
+        if (await isOpen()) c.fail('24', `${tag}: a press outside did not close the menu`)
+        await openMenu(p)
+        await p.keyboard.press('Escape')
+        await sleep(300)
+        if (await isOpen()) c.fail('24', `${tag}: Esc did not close the menu`)
+        if (!(await p.evaluate(() => document.activeElement?.matches('button[data-sound]')))) c.fail('24', `${tag}: Esc did not return focus to the Sound button`)
+      } else {
+        const steps = [
+          ['a pick', () => p.locator('[data-station="chillhop"]').tap()],
+          ['a scroll', () => p.evaluate(() => scrollBy(0, 240))],
+          ['Esc', () => p.keyboard.press('Escape')],
+          ['a tap outside', () => p.touchscreen.tap(30, 780)],
+        ]
+        await p.keyboard.press('Escape')
+        await sleep(250)
+        for (const [what, act] of steps) {
+          await p.evaluate(() => scrollTo(0, 0))
+          await sleep(200)
+          await p.locator('button[data-sound]').tap()
+          await sleep(300)
+          if (!(await isOpen())) {
+            c.fail('24', `${tag}: the menu did not open before ${what}`)
+            continue
+          }
+          await act()
+          await sleep(400)
+          if (await isOpen()) c.fail('24', `${tag}: the menu stayed open after ${what}`)
+        }
+      }
+      if (o.errors.length) c.fail('24', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('24', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+}
+
+async function rule25(ctx, info, c, entry) {
+  const tag = `${entry.path} @1440`
+  const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument] })
+  const p = o.page
+  try {
+    await stubStations(ctx, o.context)
+    await openMenu(p)
+    await p.click('[data-station="lofi"]')
+    await p.waitForFunction(() => document.querySelector('[data-station="lofi"]')?.hasAttribute('data-live'), null, { timeout: 8000 }).catch(() => {})
+    await p.click('[data-sound-tab="noise"]')
+    await p.click('[data-noise="rain"]')
+    await p.keyboard.press('Escape')
+    await sleep(1200)
+    const start = await p.evaluate(() => {
+      window.__marker = 1
+      window.__el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
+      window.__ctx = window.__audio.ctxs[0]
+      return { el: !!window.__el, playing: window.__el ? !window.__el.paused : false, contexts: window.__audio.contexts }
+    })
+    if (!start.el || !start.playing) c.fail('25', `${tag}: the stubbed station did not start (element ${start.el}, playing ${start.playing})`)
+    const path0 = new URL(p.url()).pathname
+    const hops = [
+      ['the bar\'s Lab link', 'header[data-bar] a[href="/lab"]'],
+      ['a row on the home', 'main a[href^="/lab/"]'],
+      ['the bar\'s Lab link', 'header[data-bar] a[href="/lab"]'],
+    ]
+    let last = path0
+    for (const [what, sel] of hops) {
+      const link = p.locator(sel).first()
+      if (!(await link.count())) {
+        c.fail('25', `${tag}: no ${what} (${sel}) to navigate by`)
+        break
+      }
+      await link.click()
+      await p.waitForFunction((from) => location.pathname !== from, last, { timeout: 8000 }).catch(() => {})
+      await sleep(500)
+      last = new URL(p.url()).pathname
+    }
+    const s = await p.evaluate(async () => {
+      const el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
+      const { peak, state } = await window.__peak(1200)
+      return {
+        soft: window.__marker === 1,
+        same: el === window.__el,
+        playing: el ? !el.paused : false,
+        ctx: window.__audio.ctxs[0] === window.__ctx,
+        contexts: window.__audio.contexts,
+        peak,
+        state,
+        path: location.pathname,
+      }
+    })
+    if (!s.soft) c.fail('25', `${tag}: a navigation reloaded the page`)
+    if (!s.same || !s.playing) c.fail('25', `${tag}: the station did not survive three soft navigations (same <audio> ${s.same}, playing ${s.playing})`)
+    if (!s.ctx || s.contexts !== 1) c.fail('25', `${tag}: the AudioContext changed (${s.contexts} made)`)
+    if (s.state === 'running' && !(s.peak > 0)) c.fail('25', `${tag}: the noise went silent after navigating`)
+    await openMenu(p)
+    await p.click('[data-sound-tab="noise"]')
+    const rain = await p.evaluate(() => document.querySelector('[data-noise="rain"]')?.getAttribute('aria-pressed'))
+    if (rain !== 'true') c.fail('25', `${tag}: the menu no longer shows the noise playing after navigating`)
+    c.note('25', `${path0} → ${s.path}, three soft navigations; noise peak ${s.peak.toFixed(3)} (${s.state})`)
+    // Mute silences both, and unmutes back
+    await p.click('[data-sound-mute]')
+    const muted = await p.evaluate(() => {
+      const el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
+      return { el: el ? el.muted : null }
+    })
+    await sleep(200) // the analyser's window still holds the last 40ms before Mute
+    const mp = await p.evaluate(() => window.__peak(600))
+    if (muted.el !== true || mp.peak > 0.0001) c.fail('25', `${tag}: Mute left something audible (element muted ${muted.el}, peak ${mp.peak.toFixed(4)})`)
+    await p.click('[data-sound-mute]')
+    if (o.errors.length) c.fail('25', `${tag}: ${o.errors[0].slice(0, 160)}`)
+  } catch (e) {
+    c.fail('25', `${tag}: threw ${e.message.split('\n')[0]}`)
+  } finally {
+    await o.close()
+  }
+}
+
+async function rule26(ctx, info, c, entry) {
+  const tag = `${entry.path} @1440`
+  const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument] })
+  const p = o.page
+  try {
+    await openMenu(p)
+    // the cue bus, from one cue
+    await p.click('[data-sound-ui]')
+    await sleep(300)
+    const cueBus = await p.evaluate(() => {
+      const A = window.__audio
+      const from = A.connects.length
+      document.dispatchEvent(new CustomEvent('lab:cue', { detail: { name: 'counter' } }))
+      window.__cueTargets = new Set(A.connects.slice(from).map((x) => x.to).filter((t) => !(t instanceof AudioDestinationNode)))
+      return window.__cueTargets.size
+    })
+    if (!cueBus) c.fail('26', `${tag}: could not find the interface cue bus`)
+    await p.click('[data-sound-ui]')
+    await sleep(600)
+    // full level
+    await p.click('button[aria-controls="lab-mix-detail"]')
+    await p.locator('input[type="range"]').first().fill('100')
+    await p.locator('#lab-mix-detail input[type="range"]').nth(1).fill('100')
+    await p.click('[data-sound-tab="noise"]')
+    const ids = await p.evaluate(() => [...document.querySelectorAll('[data-noise]')].map((b) => b.dataset.noise))
+    if (ids.length !== 5) c.fail('26', `${tag}: ${ids.length} noises (want 5)`)
+    for (const id of ids) {
+      await p.evaluate(() => {
+        window.__mark = { c: window.__audio.connects.length, r: window.__audio.ramps.length }
+      })
+      await p.click(`[data-noise="${id}"]`)
+      await sleep(900)
+      const r = await p.evaluate(async () => {
+        const A = window.__audio
+        const conns = A.connects.slice(window.__mark.c)
+        const cueHit = conns.some((x) => window.__cueTargets.has(x.to) || window.__cueTargets.has(x.from))
+        const fadeIn = A.ramps.slice(window.__mark.r).filter((x) => x.v >= 0.99)
+        const { peak, state } = await window.__peak(2200)
+        const limiters = A.comps.filter((n) => n.threshold.value === -12 && n.ratio.value === 8)
+        const through = limiters.some((n) => A.connects.some((x) => x.to === n))
+        return { cueHit, fade: fadeIn.length ? Math.min(...fadeIn.map((x) => x.dt)) : null, peak, state, limiters: limiters.length, through }
+      })
+      if (r.cueHit) c.fail('26', `${tag}: ${id} is routed through the interface cue bus`)
+      if (!(r.fade >= 0.5)) c.fail('26', `${tag}: ${id} fades in over ${r.fade}s (≥ 0.5)`)
+      if (r.peak > 0.25) c.fail('26', `${tag}: ${id} peaks at ${r.peak.toFixed(3)} at full level (≤ 0.25)`)
+      if (r.state === 'running' && !(r.peak > 0)) c.fail('26', `${tag}: ${id} made no sound`)
+      if (r.limiters !== 1 || !r.through) c.fail('26', `${tag}: ${r.limiters} limiters at −12 dB, 8:1 (want one, on the noise's path)`)
+      c.note('26', `${id}: peak ${r.peak.toFixed(3)}, fade in ${r.fade?.toFixed(2)}s (${r.state})`)
+      // stopping fades out too
+      await p.evaluate(() => {
+        window.__mark = { c: window.__audio.connects.length, r: window.__audio.ramps.length }
+      })
+      await p.click(`[data-noise="${id}"]`)
+      const out = await p.evaluate(() => window.__audio.ramps.slice(window.__mark.r).filter((x) => x.v === 0))
+      if (!out.length || Math.min(...out.map((x) => x.dt)) < 0.5) c.fail('26', `${tag}: ${id} stops without a fade of ≥ 0.5s`)
+      await sleep(1000)
+    }
+    if (o.errors.length) c.fail('26', `${tag}: ${o.errors[0].slice(0, 160)}`)
+  } catch (e) {
+    c.fail('26', `${tag}: threw ${e.message.split('\n')[0]}`)
+  } finally {
+    await o.close()
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+
+const cache = new WeakMap()
+function runAll(ctx) {
+  if (!cache.has(ctx)) cache.set(ctx, runSound(ctx))
+  return cache.get(ctx)
+}
+
+async function runSound(ctx) {
+  const info = await builtRoutes(ctx)
+  const c = collector(IDS)
+  if (info.notBuilt) return { info, c }
+  const entry = fifthChapter(info.entries) ?? info.entries[0]
+  const steps = [
+    ['N', () => ruleN(ctx, info, c)],
+    ['S', () => ruleS(ctx, info, c, entry)],
+    ['20', () => rule20and23(ctx, info, c)],
+    ['24', () => rule24(ctx, info, c, entry)],
+    ['25', () => rule25(ctx, info, c, entry)],
+    ['26', () => rule26(ctx, info, c, entry)],
+  ]
+  for (const [id, step] of steps) {
+    try {
+      await step()
+    } catch (e) {
+      c.fail(id, `threw ${e.stack || e.message}`)
+    }
+  }
+  return { info, c }
+}
+
+const rule = (id, title, more = []) => ({
+  id,
+  title,
+  needs: ['server', 'browser', ...more],
+  async run(ctx) {
+    const { info, c } = await runAll(ctx)
+    if (info.notBuilt) return { notBuilt: info.notBuilt }
+    return c.result(id)
+  },
+})
+
+const rules = [
+  rule('20', 'No AudioContext and no media on load; the Lab\'s cues peak ≤ 0.08; no hover sound'),
+  rule('N', 'The name: आहिल · اءحل, no button; no recordings, no egg; with the fixture\'s, 10 presses find it (hint from the 3rd), then clips play in order and wrap through one <audio>; Mute says so; nothing fetched on load', ['fixture']),
+  rule('S', 'The Sound menu is the canvas\'s 292 × 417 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged'),
+  rule('23', 'A stored "on" never resumes, not even on the first gesture'),
+  rule('24', 'The menu never covers the column beside the rail; closes outside, and on a phone on a pick, a scroll, Esc and a tap outside'),
+  rule('25', 'A station and a noise survive three soft navigations: the same <audio>, the same AudioContext'),
+  rule('26', 'Noise: peaks ≤ 0.25, a limiter (−12 dB, 8:1), fades ≥ 0.5s, never through the cue bus'),
+]
+export default rules

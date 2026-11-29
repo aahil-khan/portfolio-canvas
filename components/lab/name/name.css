@@ -1,0 +1,114 @@
+/* ---------- his name, and its tooltip (components/lab/name) ----------
+   DIRECTION, "The Lab → The name". The double underline is `.lab-name`'s (app/lab/lab.css); once the
+   page's script runs the word is a button, reset here to read as the same word. The tooltip is the
+   Lab's window language at a hover's size: the frame, a hard offset, the scripts in ink. No button
+   inside it: the easter egg below is played by pressing the name itself. */
+
+.lab-name-wrap { position: relative; display: inline-block; text-indent: 0; }
+button.lab-name {
+  display: inline; margin: 0; padding: 0;
+  font: inherit; color: inherit; letter-spacing: inherit;
+  background: none; border: 0; border-radius: 2px;
+  cursor: pointer;
+  transition: text-decoration-color var(--lab-t-hover) var(--lab-ease), text-underline-offset var(--lab-t-hover) var(--lab-ease);
+}
+button.lab-name:hover,
+button.lab-name:focus-visible,
+.lab-name-wrap[data-open] button.lab-name { text-decoration-color: currentColor; text-underline-offset: 3px; }
+
+.lab-name-tip {
+  position: absolute; z-index: 25;
+  left: var(--tip-x, -14px); bottom: calc(100% + 10px);
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 48px; padding: 0 16px 0 14px;
+  white-space: nowrap;
+  font: 400 var(--lab-fs-meta) / 1 var(--lab-sans);
+  letter-spacing: normal;
+  color: var(--ink); background: var(--raised);
+  border: var(--lab-edge) solid var(--box-edge);
+  border-radius: var(--radius-window);
+  box-shadow: var(--box-shadow);
+  opacity: 1; transform: none;
+  transition: opacity 140ms var(--lab-ease), transform 180ms var(--lab-ease);
+}
+.lab-name-tip[data-side='below'] { bottom: auto; top: calc(100% + 10px); }
+.lab-name-tip[hidden] { display: none; }
+@starting-style {
+  .lab-name-tip { opacity: 0; transform: translateY(4px); }
+  .lab-name-tip[data-side='below'] { transform: translateY(-4px); }
+}
+/* a bridge over the gap, so the pointer can cross from the name to the tooltip */
+.lab-name-tip::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 14px; }
+.lab-name-tip[data-side='below']::after { top: auto; bottom: 100%; }
+
+.lab-name-dev { font: 400 1.3125rem / 1 'Lab Name Devanagari', 'Tiro Devanagari Hindi', serif; }
+.lab-name-ar { font: 500 1.25rem / 1 'Lab Name Arabic', 'Noto Naskh Arabic', serif; padding-bottom: 3px; }
+.lab-name-sep { color: var(--ink-muted); font-size: 1rem; }
+
+/* ---------- the easter egg's row (lib/lab/name-egg.ts) ----------
+   Only with his recordings in `nameClips`. Under the scripts, in the tooltip's own frame: the hint
+   (ten pips, "7 more…"), the find (a lock opening, on --mark under --accent-ink, the one fill), then
+   what plays ("2 / 5", its caption, a moving meter) or the muted line. */
+/* sized by its own content, not by the one-word wrapper it hangs from, up to 360px */
+.lab-name-tip[data-egg] { flex-direction: column; align-items: stretch; gap: 0; height: auto; padding: 0 14px 10px; width: max-content; max-width: min(360px, calc(100vw - 16px)); white-space: normal; }
+.lab-name-line { display: inline-flex; align-items: center; gap: 10px; height: 44px; white-space: nowrap; }
+.lab-name-tip[data-egg] .lab-name-line { height: 40px; }
+.lab-name-egg-live:empty { display: none; }
+.lab-name-egg {
+  display: flex; align-items: center; gap: 9px;
+  min-height: 30px; padding-top: 8px;
+  border-top: var(--rule-w) solid var(--line);
+  color: var(--ink-muted); font-size: var(--lab-fs-meta); line-height: 1.3;
+  transition: opacity 140ms var(--lab-ease);
+}
+@starting-style { .lab-name-egg { opacity: 0; } }
+.lab-name-egg > svg { flex: none; }
+.lab-name-egg-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.lab-name-egg[data-name-egg='hint'] .lab-name-egg-text { white-space: nowrap; }
+.lab-name-egg-text strong { color: inherit; font-weight: 700; }
+
+.lab-name-pips { display: inline-flex; gap: 3px; flex: none; }
+.lab-name-pips i { width: 7px; height: 7px; border-radius: 2px; border: 1.5px solid var(--ink-muted); }
+.lab-name-pips i[data-on] { background: var(--ink); border-color: var(--ink); }
+
+/* the find: the row lifts into the mark's fill and the shackle swings open, once */
+.lab-name-found {
+  margin: 8px -6px 0; padding: 8px 10px;
+  border: var(--lab-edge) solid var(--box-edge); border-radius: var(--radius-chip);
+  background: var(--mark); color: var(--accent-ink);
+  box-shadow: 2px 2px 0 0 var(--shadow-ink);
+  animation: lab-name-found 420ms var(--lab-ease) both;
+}
+.lab-name-lock { flex: none; overflow: visible; }
+.lab-name-shackle { transform-box: fill-box; transform-origin: 100% 100%; animation: lab-name-shackle 520ms var(--lab-ease) 120ms both; }
+@keyframes lab-name-found {
+  0% { opacity: 0; transform: translateY(4px) scale(0.96); }
+  60% { opacity: 1; transform: translateY(-1px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes lab-name-shackle {
+  from { transform: translateY(3px) rotate(0deg); }
+  to { transform: translateY(-1px) rotate(14deg); }
+}
+
+/* playing: which one of how many, its caption, and the meter while it sounds */
+.lab-name-count { flex: none; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lab-name-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-name-eq { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; color: var(--ink); }
+.lab-name-eq i { width: 3px; border-radius: 1px; background: currentColor; transform-origin: bottom; animation: lab-name-eq 900ms ease-in-out infinite; }
+.lab-name-eq i:nth-child(1) { height: 60%; animation-delay: -300ms; }
+.lab-name-eq i:nth-child(2) { height: 100%; animation-delay: -600ms; }
+.lab-name-eq i:nth-child(3) { height: 45%; }
+@keyframes lab-name-eq {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1); }
+}
+.lab-name-egg[data-name-egg='muted'] { color: var(--ink); }
+
+/* reduced motion: app/lab/lab.css stops every animation, so the find is its opacity alone, the
+   shackle rests open, and the meter stands still at three heights, which still reads as playing */
+@media (prefers-reduced-motion: reduce) {
+  .lab-name-shackle { transform: translateY(-1px) rotate(14deg); }
+}
+
+@media print { .lab-name-tip { display: none !important; } }

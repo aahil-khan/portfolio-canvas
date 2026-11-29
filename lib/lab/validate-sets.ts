@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { validateNameClips } from '../edit/rules.ts'
 import { loadSet, SET_PATHS, type LabSet, type SetName } from './content.ts'
 import { validateLab, type LabIssue } from './rules.ts'
 
@@ -32,7 +33,16 @@ function fileOf(set: LabSet, issue: LabIssue): string {
 
 export function validateLabSets({ root = process.cwd(), sets = ['real', 'demo'] as SetName[] } = {}): LabSetIssue[] {
   const exists = (publicPath: string) => fs.existsSync(path.join(root, 'public', publicPath.slice(1)))
-  return sets.flatMap((name) => {
+  // his recordings for the name's easter egg live in the real file only, whichever set is active
+  const file = SET_PATHS.real.content
+  let clips: unknown
+  try {
+    clips = (JSON.parse(fs.readFileSync(path.join(root, file), 'utf8')) as { nameClips?: unknown }).nameClips
+  } catch {
+    clips = undefined // a missing or broken file is loadSet's to report
+  }
+  const clipIssues: LabSetIssue[] = validateNameClips(clips, exists).map((i) => ({ ...i, rule: 'L', set: 'real', file }))
+  return clipIssues.concat(sets.flatMap((name) => {
     const set = loadSet(name, { root })
     // `copy` is shared, so its issues are reported once, with the real set. A real link with no
     // unfurl is a warning (Aahil adds links at /edit, which cannot run the unfurl script); the
@@ -40,7 +50,7 @@ export function validateLabSets({ root = process.cwd(), sets = ['real', 'demo'] 
     return validateLab(set.lab, set.bodies, exists, { missingUnfurl: name === 'real' ? 'warn' : 'error' })
       .filter((i) => name === 'real' || !i.path.startsWith('copy'))
       .map((i) => ({ ...i, set: name, file: fileOf(set, i) }))
-  })
+  }))
 }
 
 export const formatLabIssue = (i: LabSetIssue) => `${i.file}: ${i.path}: ${i.message} [${i.set} set, rule ${i.rule}${i.warning ? ', warning' : ''}]`

@@ -22,9 +22,22 @@ export const EGGS = [
   { id: 'chameleon', label: 'Wore every theme', hint: 'All eighteen of them' },
   { id: 'still-here', label: 'Still here?', hint: 'Stop touching it for a while' },
   { id: 'xyzzy', label: 'xyzzy', hint: 'A magic word, somewhere you can type' },
+  /*
+   * Found in the Lab, not on the desk: ten presses on his name (lib/lab/name-egg.ts). Secret: it is
+   * listed only once found, never as an unfound hint, because the canvas is public and the Lab is
+   * hidden, and the egg is off entirely until his recordings are in.
+   */
+  { id: 'own-voice', label: 'In his own voice', hint: '', secret: true },
 ] as const
 
 export type EggId = (typeof EGGS)[number]['id']
+
+/**
+ * The eggs to list for a visitor who has found `found`: every ordinary egg, found or not (an
+ * unfound one shows its hint), and a secret egg only once it is found. Anything that lists or
+ * counts eggs goes through this, so a secret egg never shows, or counts, while it is unfound.
+ */
+export const listedEggs = (found: readonly string[]) => EGGS.filter((e) => !('secret' in e && e.secret) || found.includes(e.id))
 
 /** Module constant, so the server snapshot is the same object every time. */
 const EMPTY: readonly string[] = Object.freeze([])
