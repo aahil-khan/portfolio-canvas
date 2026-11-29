@@ -7,9 +7,9 @@ export default function robots(): MetadataRoute.Robots {
     /*
      * /stats is token-gated and 404s without one, but it should not be crawled at all — a
      * disallowed path is also a hint not to try, and it keeps the URL out of any index. The same
-     * goes for the content editor, which 404s unless it is configured, and for the name egg's
-     * routes, which answer only the Lab's own pages (an API path, linked from nowhere, so the line
-     * hides nothing a crawler could have found).
+     * goes for the content editor, which 404s unless it is configured, and for the two eggs'
+     * routes, the name's and the portrait's, which answer only a POST from the site's own pages
+     * (API paths, linked from nowhere, so the lines hide nothing a crawler could have found).
      *
      * There is no /lab line here, on purpose, in either of the Lab's states. While it is hidden it
      * stays out of search by `noindex` (a meta tag and an `X-Robots-Tag` header, both from
@@ -18,7 +18,7 @@ export default function robots(): MetadataRoute.Robots {
      * would never see the `noindex` and could still index the bare URL from a link elsewhere.
      * check-lab rule I fails on a /lab Disallow.
      */
-    rules: { userAgent: '*', allow: '/', disallow: ['/stats', '/edit', '/api/edit', '/api/lab/egg'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/stats', '/edit', '/api/edit', '/api/lab/egg', '/api/portrait-egg'] },
     sitemap: `${SITE_URL}/sitemap.xml`,
   }
 }

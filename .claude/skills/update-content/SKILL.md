@@ -22,6 +22,7 @@ within a few minutes. This skill is that path, done from the repo.
 | Writing | `content/data/writing.json` | |
 | Tool shelf | `content/data/stack.json` | |
 | Front page copy | `content/data/site.json` | Change strings only; adding a key needs a component change. |
+| The portrait egg's hidden photo and its accepted answers | `content/data/eggs.json` (`portraitHidden`, `portraitAnswers`); the photo in `content/eggs/<slug>-<n>.<jpeg\|png\|webp>`, written `/eggs/<file>` | **Never under `public/`, and never in `profile.json` or `site.json`**: those reach every page's JavaScript. Only the route `/api/portrait-egg` reads them. Never write the photo's file name or the answers in a commit message or PR. `content:check` fails if either reaches a public file or a built page. |
 | Screenshots | `public/work/<slug>-<n>.webp` (roles/projects), `public/archive/…` | PNG/JPEG/WebP only, ≤ 5 MB. Never SVG. |
 
 Never edit the `content/*.ts` wrappers to change content — they only type the JSON.

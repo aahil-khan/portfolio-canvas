@@ -157,6 +157,32 @@ test('revert refuses when file moved on', async () => {
   assert.match(!r.ok ? r.message : '', /second/)
 })
 
+test('an upload to the eggs folder lands in content/eggs/, never public/, and can be picked and undone', async () => {
+  const git = seeded()
+  const up = await upload(git, PNG, { dir: 'eggs', slug: 'Meme Photo' })
+  assert.ok(up.ok)
+  assert.equal(up.ok && up.path, '/eggs/meme-photo-1.png')
+  assert.ok(git.has('content/eggs/meme-photo-1.png'))
+  assert.equal(git.has('public/eggs/meme-photo-1.png'), false)
+  assert.ok((await load(git)).publicFiles.includes('/eggs/meme-photo-1.png'))
+  // a save that points the egg at it, with an answer, passes the rules over the repo's files
+  const saved = await save(git, 'eggs', { portraitHidden: '/eggs/meme-photo-1.png', portraitAnswers: ['aloo'] }, await shaOf(git, 'eggs'), 'egg')
+  assert.ok(saved.ok, JSON.stringify(saved))
+  const r = await revert(git, up.ok ? up.commit : '')
+  // the photo is in use now, so undoing its upload would break the egg: refused, like any other file
+  assert.equal(r.ok, false)
+  assert.ok(git.has('content/eggs/meme-photo-1.png'))
+})
+
+test('revert of an upload to the eggs folder deletes it', async () => {
+  const git = seeded()
+  const up = await upload(git, PNG, { dir: 'eggs', slug: 'x' })
+  const r = await revert(git, up.ok ? up.commit : '')
+  assert.ok(r.ok, JSON.stringify(r))
+  assert.equal(git.has('content/eggs/x-1.png'), false)
+  assert.ok((await history(git)).some((c) => c.sha === (up.ok ? up.commit : '')))
+})
+
 test('revert of an upload deletes the file', async () => {
   const git = seeded()
   const up = await upload(git, PNG, { dir: 'work', slug: 'new' })

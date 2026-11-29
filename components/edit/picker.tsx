@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 
 import { editCopy } from '@/content/edit'
+import { EGGS_PREFIX } from '@/lib/edit/paths'
 import type { Field as F } from '@/lib/edit/schema'
 
 import type { Ctx } from './field'
@@ -10,7 +11,7 @@ import type { Ctx } from './field'
 const P = editCopy.picker
 
 /**
- * Choose a file already in public/, or upload a new one. An upload is committed straight away
+ * Choose a file already in public/ (or, for the eggs folder, content/eggs/), or upload a new one. An upload is committed straight away
  * (the server names it), then selected — so a picture is never referenced before it exists.
  */
 export function FilePicker({
@@ -48,7 +49,8 @@ export function FilePicker({
 
   return (
     <div className="ed-picker">
-      {!pdf && current && ctx.live.has(current) && (
+      {/* an egg's photo has no URL to preview from: that is the point of content/eggs/ */}
+      {!pdf && current && ctx.live.has(current) && !current.startsWith(EGGS_PREFIX) && (
         // a preview of the file that is already live; the editor never renders unsaved uploads
         // eslint-disable-next-line @next/next/no-img-element
         <img className="ed-thumb" src={current} alt="" loading="lazy" />

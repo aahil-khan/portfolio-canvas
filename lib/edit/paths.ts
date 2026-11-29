@@ -10,6 +10,10 @@ import { FILES, LAB_BODY_DIR } from '../../content/schema/index.ts'
  *   - `content/lab/egg/*.bin` (the clips and `manifest.bin`, all ciphertext), only when the egg
  *     module asks (`{ egg: true }`).
  *
+ * Uploads are not saves and never come through `checkPath`: the server names every uploaded file
+ * (`service.ts`), under `public/` or, for the portrait egg's photo, `content/eggs/`
+ * (`isEggPhotoPath`). A save naming an `content/eggs/` path is refused like anything else.
+ *
  * Each refusal is named, so a test can hold each one. The checks before the shape are not
  * redundant with it: they are what a path that slipped past a looser shape would hit first, and
  * they keep the reason honest ("climbs out with ..") rather than "not allowed".
@@ -32,6 +36,34 @@ export const EGG_DIR = `${LAB_BODY_DIR}/egg`
  */
 const EGG = new RegExp(`^${EGG_DIR}/(?:[a-z0-9][a-z0-9-]{0,63}|manifest)\\.bin$`)
 
+/**
+ * The portrait egg's photo (Aahil, 29 Nov: Brave Search found the last one). Never under
+ * `public/`, so no static URL answers it; only `app/api/portrait-egg` serves it, and only ten taps
+ * in. A file field holds it as `/eggs/<file>`, which `repoPathOf` places in `content/eggs/`. The
+ * server names it as it names every upload (`<slug>-<n>.<kind>`); nothing else there is readable.
+ */
+export const EGGS_DIR = 'content/eggs'
+export const EGGS_PREFIX = '/eggs/'
+const EGG_PHOTO = /^\/eggs\/[a-z0-9][a-z0-9-]{0,63}\.(?:png|jpeg|webp)$/
+
+/** Is this a file field's value for a photo in `content/eggs/`? The only shape such a value has. */
+export const isEggPhoto = (p: unknown): p is string => typeof p === 'string' && EGG_PHOTO.test(p)
+
+/** Is this the repo path of a photo in `content/eggs/`? (What an upload may write and a revert may undo.) */
+export const isEggPhotoPath = (p: string): boolean => p.startsWith(`${EGGS_DIR}/`) && isEggPhoto(EGGS_PREFIX + p.slice(EGGS_DIR.length + 1))
+
+/**
+ * Where a file field's value lives in the repo: `/eggs/<file>` in `content/eggs/`, every other
+ * value under `public/`, as the site references it.
+ */
+export const repoPathOf = (p: string): string => (p.startsWith(EGGS_PREFIX) ? `${EGGS_DIR}/${p.slice(EGGS_PREFIX.length)}` : `public${p}`)
+
+/** The reverse: a repo path's file field value, or null for a path no file field can name. */
+export function fieldPathOf(repoPath: string): string | null {
+  if (repoPath.startsWith('public/')) return repoPath.slice(6)
+  return isEggPhotoPath(repoPath) ? EGGS_PREFIX + repoPath.slice(EGGS_DIR.length + 1) : null
+}
+
 const WRITABLE_JSON = new Set(FILES.filter((f) => !f.readOnly).map((f) => f.path))
 
 export function checkPath(p: unknown, { egg = false }: { egg?: boolean } = {}): PathCheck {
@@ -46,6 +78,7 @@ export function checkPath(p: unknown, { egg = false }: { egg?: boolean } = {}): 
   if (/[\u0000-\u001f\u007f]/.test(p)) return { ok: false, reason: 'control character in path' }
 
   if (WRITABLE_JSON.has(p as never)) return { ok: true, kind: 'json' }
+  if (p.startsWith(`${EGGS_DIR}/`)) return { ok: false, reason: "the portrait egg's photo is written only by an upload" }
   if (EGG.test(p)) return egg ? { ok: true, kind: 'egg' } : { ok: false, reason: 'the easter egg is written only by its own panel' }
   if (BODY.test(p) && !NOT_BODIES.has(segs[2])) return { ok: true, kind: 'body' }
   return { ok: false, reason: 'outside what /edit may write' }

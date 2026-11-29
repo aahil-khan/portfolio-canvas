@@ -13,8 +13,10 @@ import path from 'node:path'
 
 import { FILES } from '../content/schema/index.ts'
 import { readContentSet } from '../lib/edit/disk.ts'
+import { repoPathOf } from '../lib/edit/paths.ts'
 import { validateAll } from '../lib/edit/rules.ts'
 import { formatLabIssue, validateLabSets } from '../lib/lab/validate-sets.ts'
+import { checkPortraitEgg } from './check-portrait-egg.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 let set
@@ -27,17 +29,21 @@ try {
 
 // the site and the real Lab set, through the rules every /edit save runs; the demo set, which
 // /edit never writes, through validateLab directly
-const { issues, warnings } = validateAll(set, (p) => existsSync(path.join(root, 'public', p.slice(1))))
+const { issues, warnings } = validateAll(set, (p) => existsSync(path.join(root, repoPathOf(p))))
 for (const w of warnings) console.warn(`  ! ${w.file ?? 'content/data'}: ${w.path}: ${w.message}`)
 const all = validateLabSets({ root, sets: ['demo'] })
 // a real link with no unfurl yet is a warning: printed, never a failure
 const lab = all.filter((i) => !i.warning)
 for (const i of all.filter((i) => i.warning)) console.warn(`  ! ${formatLabIssue(i)}`)
-if (issues.length || lab.length) {
+// the portrait egg's photo: in no public file, client chunk or prerendered page (scripts/check-portrait-egg.mjs)
+const egg = checkPortraitEgg(root)
+if (issues.length || lab.length || egg.fail.length) {
   for (const i of issues) console.error(`  • ${i.file ?? 'content/data'}: ${i.path}: ${i.message}`)
   for (const i of lab) console.error(`  • ${formatLabIssue(i)}`)
-  const n = issues.length + lab.length
-  console.error(`\n${n} problem${n === 1 ? '' : 's'} in content/data/ and the Lab's sets`)
+  for (const f of egg.fail) console.error(`  • the portrait egg: ${f}`)
+  const n = issues.length + lab.length + egg.fail.length
+  console.error(`\n${n} problem${n === 1 ? '' : 's'} in content/data/, the Lab's sets and the portrait egg`)
   process.exit(1)
 }
 console.log(`content/data: ${FILES.length} files valid; the Lab: real and demo sets valid`)
+console.log(`the portrait egg's photo: nothing static leads to it (${egg.notes.join('; ')})`)

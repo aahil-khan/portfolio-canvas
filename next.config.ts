@@ -1,13 +1,6 @@
-import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
-import { EGG_X_ROBOTS } from "./lib/lab/egg/manifest";
 import { LAB_X_ROBOTS_HIDDEN, labPublic } from "./lib/lab/visibility";
-
-/** The easter-egg photo, wherever /edit currently points it. */
-const hiddenPortrait: string | undefined = JSON.parse(
-  readFileSync("content/data/profile.json", "utf8"),
-).profile?.portraitHidden;
 
 const nextConfig: NextConfig = {
   /*
@@ -41,6 +34,12 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/lab/egg': [process.env.LAB_FIXTURE === 'kinds' ? 'content/lab/fixture/egg/*.bin' : 'content/lab/egg/*.bin'],
     '/api/lab/egg/[id]': [process.env.LAB_FIXTURE === 'kinds' ? 'content/lab/fixture/egg/*.bin' : 'content/lab/egg/*.bin'],
+    /*
+     * The portrait egg's photo, which its route reads by a computed path (`lib/portrait-egg.ts`).
+     * It lives in content/eggs/, not public/, so no static URL answers it; the route is the only way
+     * to it, and scripts/check-portrait-egg.mjs proves nothing static names it.
+     */
+    '/api/portrait-egg': ['content/eggs/*'],
   },
 
   /*
@@ -61,22 +60,17 @@ const nextConfig: NextConfig = {
   },
 
   /*
-   * The portrait easter egg's photo is a secret, not a search result. It is never in the page's
-   * HTML (it loads ten taps in), and if a crawler reaches the file anyway, this asks it not to
-   * index it, with the name egg's own header (noindex, nofollow, noarchive, nosnippet) plus
-   * noimageindex. A header rather than robots.txt: a Disallow line would publish the path, and
-   * would stop crawlers seeing this header at all. It is the one egg-only image under public/.
+   * The portrait easter egg's photo has no static URL any more (it moved from public/ to
+   * content/eggs/, served only by `app/api/portrait-egg`, which sets its own X-Robots-Tag), so the
+   * header that used to guard its public path is gone with the path.
    */
   async headers() {
     return [
-      ...(hiddenPortrait
-        ? [{ source: hiddenPortrait, headers: [{ key: 'X-Robots-Tag', value: `${EGG_X_ROBOTS}, noimageindex` }] }]
-        : []),
       /*
        * The Lab, while it is hidden (`lib/lab/visibility.ts`). The header reaches what a meta tag
        * cannot: OG images, `.md` twins and anything else served under /lab. `/lab/:path*` matches
-       * `/lab` itself too. Same reasoning as the portrait: no robots.txt Disallow, which would
-       * publish the path and stop crawlers ever seeing this.
+       * `/lab` itself too. No robots.txt Disallow, which would publish the path and stop crawlers
+       * ever seeing this.
        */
       ...(labPublic
         ? []

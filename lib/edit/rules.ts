@@ -1,7 +1,7 @@
 import { LAB_FILES, type ContentSet } from '../../content/schema/index.ts'
 import { validateLab, type LabIssue } from '../lab/rules.ts'
 import type { Entry, Lab } from '../lab/types.ts'
-import { isBodyPath, labBodyPath } from './paths.ts'
+import { EGGS_PREFIX, isBodyPath, labBodyPath } from './paths.ts'
 import type { Issue } from './schema.ts'
 import { validateSite } from './site-rules.ts'
 
@@ -104,13 +104,18 @@ export interface Validated {
   warnings: Issue[]
 }
 
-export function validateAll(set: ContentSet, fileExists: (publicPath: string) => boolean): Validated {
+/**
+ * `fileExists` answers for a file field's value: `/work/a.webp` under `public/`, `/eggs/a.jpeg`
+ * under `content/eggs/` (`repoPathOf`). Only the hidden portrait may name the second; the Lab sees
+ * `public/` alone, so a Lab page can never point at an egg's secret.
+ */
+export function validateAll(set: ContentSet, fileExists: (fieldPath: string) => boolean): Validated {
   const lab = validateLabPart(set, fileExists)
   return { issues: [...validateSite(set, fileExists), ...lab.issues], warnings: lab.warnings }
 }
 
 /** The Lab's half alone: what the preview route reports as you type. */
-export function validateLabPart(set: Partial<ContentSet>, fileExists: (publicPath: string) => boolean): Validated {
+export function validateLabPart(set: Partial<ContentSet>, fileExists: (fieldPath: string) => boolean): Validated {
   const issues: Issue[] = []
   const warnings: Issue[] = []
   if (set.lab === undefined) return { issues, warnings }
@@ -128,7 +133,8 @@ export function validateLabPart(set: Partial<ContentSet>, fileExists: (publicPat
       issues.push({ path: id, message: 'must be a group keyed by id', file: fileOf(id) })
 
   const { lab, bodies, bodyFiles } = labOf(set)
-  for (const i of validateLab(lab, bodies, fileExists, { missingUnfurl: 'warn' })) (i.warning ? warnings : issues).push(fromLab(i, bodyFiles))
+  const inPublic = (p: string) => !p.startsWith(EGGS_PREFIX) && fileExists(p)
+  for (const i of validateLab(lab, bodies, inPublic, { missingUnfurl: 'warn' })) (i.warning ? warnings : issues).push(fromLab(i, bodyFiles))
 
   // a body no entry owns is never shown, and would come back to life on a rename: refuse it
   const owned = new Set(Object.values(bodyFiles))
@@ -139,6 +145,6 @@ export function validateLabPart(set: Partial<ContentSet>, fileExists: (publicPat
 }
 
 /** Every refusal, site and Lab: what the build fails on and a save is refused for. */
-export function validateSet(set: ContentSet, fileExists: (publicPath: string) => boolean): Issue[] {
+export function validateSet(set: ContentSet, fileExists: (fieldPath: string) => boolean): Issue[] {
   return validateAll(set, fileExists).issues
 }
