@@ -35,7 +35,7 @@ Never edit the `content/*.ts` wrappers to change content — they only type the 
 2. **Edit the JSON.** Keep 2-space indentation and a trailing newline (`JSON.stringify(x, null, 2)`
    plus `\n`) — the editor writes the same format, so diffs stay clean. Omit an optional field
    rather than setting it to `""`.
-3. **Validate:** `npm run content:check`. It must print `8 files valid`. Fix every issue it lists.
+3. **Validate:** `npm run content:check`. It must print `12 files valid`. Fix every issue it lists.
 4. **Build and look:** `npm run build`, then screenshot the page that shows the change (e.g.
    `/`, `/work/<slug>`) with `shot` and look at it. Don't report a visible change you haven't seen.
 5. **Commit** on the current branch with a message that says what changed, ending with the
@@ -46,9 +46,22 @@ Never edit the `content/*.ts` wrappers to change content — they only type the 
 
 ## The Lab (`/lab`)
 
-The Lab's content is data too, but not in `/edit` yet (that is the Lab's editor PR). Its contract
-is `content/lab/API.md`; read it before a Lab change. Validation is `validateLab`
-(`lib/lab/rules.ts`), run by `npm run content:check` and the build over **both** sets below.
+The Lab's content is data too, and `/edit` edits it (its **Lab** page): entries, bodies, leads,
+sections, tags, the glossary, figures, the `public` and `demo` switches and the Lab's copy. Its
+contract is `content/lab/API.md`; read it before a Lab change. **Both paths are the same path:**
+`/edit` writes the same files listed below, commits the JSON and every changed body in **one**
+commit, and refuses a save with `validateSet` (`lib/edit/rules.ts`), which runs `validateLab`
+(`lib/lab/rules.ts`) over the real set. `npm run content:check` and the build run exactly that,
+plus `validateLab` over the demo set. So do it the way `/edit` does:
+
+- Change the JSON and the bodies **together, in one commit**. Renaming an entry (its section, slug
+  or parent) moves its body: write the new `.md` and delete the old one, or the check refuses the
+  body no entry owns.
+- `/edit` writes only `content/data/*.json` (never `lab-unfurls.json`) and bodies at
+  `content/lab/<section>/[<parent-slug>/]<slug>.md`. It never touches `content/lab/demo/`,
+  `content/lab/fixture/` or `API.md`. Hold yourself to that for content changes.
+- Turning `public` on publishes the Lab (indexed, linked from `/` and the canvas). Only when
+  Aahil says so; `/edit` asks him to confirm it.
 
 **Two sets, one switch.** `content/data/lab.json` → `"demo"` picks which one every Lab page shows:
 

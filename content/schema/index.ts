@@ -10,19 +10,51 @@ import { siteSchema } from './site.ts'
  * at build, so the two cannot disagree without the build saying so.
  */
 
-export type FileId = 'profile' | 'projects' | 'experience' | 'archive' | 'now' | 'writing' | 'stack' | 'site'
-export type ContentSet = Record<FileId, unknown>
+export type SiteFileId = 'profile' | 'projects' | 'experience' | 'archive' | 'now' | 'writing' | 'stack' | 'site'
+/**
+ * The Lab's real set (API.md, "Where things live"). `labUnfurls` is read for validation and never
+ * written: its cards come from `scripts/lab-unfurl.mjs`, which `/edit` cannot run.
+ */
+export type LabFileId = 'lab' | 'labTerms' | 'labFigures' | 'labUnfurls'
+export type FileId = SiteFileId | LabFileId
 
-export const FILES: readonly { id: FileId; label: string; path: `content/data/${string}.json` }[] = [
-  { id: 'profile', label: 'Profile', path: 'content/data/profile.json' },
-  { id: 'projects', label: 'Projects', path: 'content/data/projects.json' },
-  { id: 'experience', label: 'Experience', path: 'content/data/experience.json' },
-  { id: 'archive', label: 'Archive', path: 'content/data/archive.json' },
-  { id: 'now', label: 'Now', path: 'content/data/now.json' },
-  { id: 'writing', label: 'Writing', path: 'content/data/writing.json' },
-  { id: 'stack', label: 'Stack', path: 'content/data/stack.json' },
-  { id: 'site', label: 'Front page', path: 'content/data/site.json' },
+/**
+ * Everything one save is validated against: each file's parsed JSON, plus the Lab's bodies, keyed
+ * by repo path (`content/lab/<section>/<slug>.md`), and its study boards, keyed by entry id. Both
+ * read as empty when absent.
+ */
+export type ContentSet = Record<FileId, unknown> & { bodies?: Record<string, string>; studies?: Record<string, unknown> }
+
+export interface FileInfo<Id extends FileId = FileId> {
+  id: Id
+  label: string
+  path: `content/data/${string}.json`
+  group: 'site' | 'lab'
+  /** Read and validated, never written by `/edit`. */
+  readOnly?: true
+}
+
+export const SITE_FILES: readonly FileInfo<SiteFileId>[] = [
+  { id: 'profile', label: 'Profile', path: 'content/data/profile.json', group: 'site' },
+  { id: 'projects', label: 'Projects', path: 'content/data/projects.json', group: 'site' },
+  { id: 'experience', label: 'Experience', path: 'content/data/experience.json', group: 'site' },
+  { id: 'archive', label: 'Archive', path: 'content/data/archive.json', group: 'site' },
+  { id: 'now', label: 'Now', path: 'content/data/now.json', group: 'site' },
+  { id: 'writing', label: 'Writing', path: 'content/data/writing.json', group: 'site' },
+  { id: 'stack', label: 'Stack', path: 'content/data/stack.json', group: 'site' },
+  { id: 'site', label: 'Front page', path: 'content/data/site.json', group: 'site' },
 ]
+export const LAB_FILES: readonly FileInfo<LabFileId>[] = [
+  { id: 'lab', label: 'Lab', path: 'content/data/lab.json', group: 'lab' },
+  { id: 'labTerms', label: 'Lab glossary', path: 'content/data/lab-terms.json', group: 'lab' },
+  { id: 'labFigures', label: 'Lab figures', path: 'content/data/lab-figures.json', group: 'lab' },
+  { id: 'labUnfurls', label: 'Lab link cards', path: 'content/data/lab-unfurls.json', group: 'lab', readOnly: true },
+]
+export const FILES: readonly FileInfo[] = [...SITE_FILES, ...LAB_FILES]
+
+/** Where the real set's bodies and study boards live (API.md, "Where things live"). */
+export const LAB_BODY_DIR = 'content/lab'
+export const LAB_STUDY_DIR = 'content/data/studies'
 
 export const KINDS = ['Product', 'System', 'Research', 'Writing'] as const
 export const ARCHIVE_KIND_IDS = ['built', 'watching', 'reading', 'listening', 'tinkering', 'found', 'random', 'note'] as const
@@ -345,7 +377,7 @@ export const nameClipsField: Field = {
   },
 }
 
-export const SCHEMAS: Record<FileId, Field> = {
+export const SCHEMAS: Record<SiteFileId, Field> = {
   profile,
   projects,
   experience,

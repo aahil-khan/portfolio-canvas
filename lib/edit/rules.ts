@@ -1,125 +1,140 @@
+import { LAB_FILES, NAME_CLIP_DIR, NAME_CLIP_TYPES, nameClipsField, type ContentSet } from '../../content/schema/index.ts'
+import { validateLab, type LabIssue } from '../lab/rules.ts'
+import type { Entry, Lab } from '../lab/types.ts'
+import { isBodyPath, labBodyPath } from './paths.ts'
 import { check, type Issue } from './schema.ts'
-import { FILES, NAME_CLIP_DIR, NAME_CLIP_TYPES, SCHEMAS, nameClipsField, type ContentSet } from '../../content/schema/index.ts'
+import { validateSite } from './site-rules.ts'
 
 /**
- * Every rule the editable content must pass, as one pure function.
+ * Every rule the editable content must pass: the site's own (`validateSite`) and the Lab's
+ * (`validateLab`, over the real set), as one pure function, so it is one set of rules in three
+ * places: `next build` (`content/validate.ts`), every `/edit` save before it commits, and
+ * `npm run content:check`. The demo set is not editable at `/edit`; the build and
+ * `content:check` still hold it to `validateLab` through `validateLabSets`.
  *
- * Pure so it can run in three places on three different sources of truth: at `next build` over
- * the files on disk, in the API over what is on GitHub with your change applied, and in the
- * browser as you type. `fileExists` is the only thing that differs between them.
- *
- * The schema catches a bad field; the rules below catch content that is fine file by file and
- * wrong together — a project naming a tool you just deleted from the shelf, say.
+ * Server and Node only: the editor's client runs `validateSite` as you type and asks the preview
+ * route for the Lab's issues, so no Lab code ships to `/edit`.
  */
 
-/**
- * Typos that shipped for months in the old backend: a capital i read as a lowercase L ("Al
- * Powered" for "AI Powered"), and "non-based" for "n8n-based".
- */
-const FORBIDDEN: [RegExp, string][] = [
-  [/\bAl\b/, '"Al" — that is a capital i mis-typed as a lowercase L. Write "AI".'],
-  [/non-based/i, '"non-based" — should be "n8n-based".'],
-]
+export { validateSite }
 
 type Obj = Record<string, unknown>
-const arr = (v: unknown): Obj[] => (Array.isArray(v) ? (v as Obj[]) : [])
 const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {})
-const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : [])
+const arr = <T = Obj>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
-function walkStrings(value: unknown, path: string, visit: (s: string, path: string) => void): void {
-  if (typeof value === 'string') visit(value, path)
-  else if (Array.isArray(value)) value.forEach((v, i) => walkStrings(v, `${path}[${i}]`, visit))
-  else if (value && typeof value === 'object')
-    for (const [k, v] of Object.entries(value)) walkStrings(v, path ? `${path}.${k}` : k, visit)
+const fileOf = (id: (typeof LAB_FILES)[number]['id']) => LAB_FILES.find((f) => f.id === id)!.path
+
+/** `content/data/lab.json`'s own keys, around the content `validateLab` reads. */
+const LAB_KEYS: Record<string, 'bool' | 'obj' | 'list'> = { public: 'bool', demo: 'bool', copy: 'obj', sections: 'list', tags: 'list', entries: 'list', nameClips: 'list' }
+/** Keys `lab.json` may leave out. `nameClips` is held by `validateNameClips`. */
+const LAB_OPTIONAL = new Set(['nameClips'])
+
+function labFileIssues(v: unknown): Issue[] {
+  const file = fileOf('lab')
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return [{ path: 'lab', message: 'lab.json must be a group of fields', file }]
+  const out: Issue[] = []
+  for (const [k, kind] of Object.entries(LAB_KEYS)) {
+    const x = (v as Obj)[k]
+    if (x === undefined && LAB_OPTIONAL.has(k)) continue
+    const ok = kind === 'bool' ? typeof x === 'boolean' : kind === 'list' ? Array.isArray(x) : !!x && typeof x === 'object' && !Array.isArray(x)
+    if (!ok) out.push({ path: `lab.${k}`, message: `${k} must be ${kind === 'bool' ? 'on or off' : kind === 'list' ? 'a list' : 'a group of fields'}`, file })
+  }
+  for (const k of Object.keys(v)) if (!(k in LAB_KEYS)) out.push({ path: `lab.${k}`, message: `unknown field "${k}"`, file })
+  return out
 }
 
+/** The real set, as `validateLab` reads it, from a content set. */
+export function labOf(set: Partial<ContentSet>): { lab: Lab; bodies: Record<string, string>; bodyFiles: Record<string, string> } {
+  const file = obj(set.lab)
+  const entries = arr<Entry>(file.entries)
+  const lab: Lab = {
+    copy: obj(file.copy) as Record<string, string>,
+    sections: arr(file.sections) as unknown as Lab['sections'],
+    tags: arr(file.tags) as unknown as Lab['tags'],
+    entries,
+    terms: arr(set.labTerms) as unknown as Lab['terms'],
+    figures: obj(set.labFigures) as Lab['figures'],
+    unfurls: obj(set.labUnfurls) as Lab['unfurls'],
+    studies: obj(set.studies) as Lab['studies'],
+  }
+  const byId = new Map(entries.map((e) => [e.id, e as unknown as { id: string; slug: string; section: string; parent?: string }]))
+  const bodies: Record<string, string> = {}
+  const bodyFiles: Record<string, string> = {}
+  for (const e of byId.values()) {
+    const p = labBodyPath(e, byId)
+    bodyFiles[e.id] = p
+    const text = set.bodies?.[p]
+    if (typeof text === 'string') bodies[e.id] = text
+  }
+  return { lab, bodies, bodyFiles }
+}
+
+/** A Lab issue in the editor's terms: its path under `lab.`, its rule, and the file to fix. */
+function fromLab(i: LabIssue, bodyFiles: Record<string, string>): Issue {
+  const [head, key] = i.path.split(/[.[]/)
+  const file =
+    head === 'bodies'
+      ? (bodyFiles[key] ?? fileOf('lab'))
+      : head === 'terms'
+        ? fileOf('labTerms')
+        : head === 'figures'
+          ? fileOf('labFigures')
+          : head === 'unfurls'
+            ? fileOf('labUnfurls')
+            : head === 'studies'
+              ? `content/data/studies/${key}.json`
+              : fileOf('lab')
+  return { path: `lab.${i.path}`, message: `${i.message} (rule ${i.rule})`, file }
+}
+
+export interface Validated {
+  issues: Issue[]
+  /** Reported, never refused: a real link with no unfurl yet (`validateLab`'s `missingUnfurl: 'warn'`). */
+  warnings: Issue[]
+}
+
+export function validateAll(set: ContentSet, fileExists: (publicPath: string) => boolean): Validated {
+  const lab = validateLabPart(set, fileExists)
+  return { issues: [...validateSite(set, fileExists), ...lab.issues], warnings: lab.warnings }
+}
+
+/** The Lab's half alone: what the preview route reports as you type. */
+export function validateLabPart(set: Partial<ContentSet>, fileExists: (publicPath: string) => boolean): Validated {
+  const issues: Issue[] = []
+  const warnings: Issue[] = []
+  if (set.lab === undefined) return { issues, warnings }
+
+  issues.push(...labFileIssues(set.lab))
+  for (const [k, v] of Object.entries(obj(obj(set.lab).copy)))
+    if (typeof v !== 'string' || !v.trim()) issues.push({ path: `lab.copy.${k}`, message: 'every line of the Lab’s copy is words', file: fileOf('lab') })
+  if (!Array.isArray(set.labTerms)) issues.push({ path: 'labTerms', message: 'the glossary must be a list', file: fileOf('labTerms') })
+  for (const id of ['labFigures', 'labUnfurls'] as const)
+    if (set[id] === null || typeof set[id] !== 'object' || Array.isArray(set[id]))
+      issues.push({ path: id, message: 'must be a group keyed by id', file: fileOf(id) })
+
+  issues.push(...validateNameClips(obj(set.lab).nameClips, fileExists, 'lab.nameClips').map((i) => ({ ...i, file: fileOf('lab') })))
+
+  const { lab, bodies, bodyFiles } = labOf(set)
+  for (const i of validateLab(lab, bodies, fileExists, { missingUnfurl: 'warn' })) (i.warning ? warnings : issues).push(fromLab(i, bodyFiles))
+
+  // a body no entry owns is never shown, and would come back to life on a rename: refuse it
+  const owned = new Set(Object.values(bodyFiles))
+  for (const p of Object.keys(set.bodies ?? {}))
+    if (!isBodyPath(p)) issues.push({ path: 'lab.bodies', message: `${p} is not where a Lab body can live`, file: p })
+    else if (!owned.has(p)) issues.push({ path: 'lab.bodies', message: `${p} belongs to no entry: delete it, or give an entry this section and slug`, file: p })
+  return { issues, warnings }
+}
+
+/** Every refusal, site and Lab: what the build fails on and a save is refused for. */
 export function validateSet(set: ContentSet, fileExists: (publicPath: string) => boolean): Issue[] {
-  const out: Issue[] = []
-  for (const { id } of FILES) out.push(...check(SCHEMAS[id], set[id], id))
-
-  const profileFile = obj(set.profile)
-  const profile = obj(profileFile.profile)
-  const projects = arr(set.projects)
-  const experience = obj(set.experience)
-  const jobs = arr(experience.jobs)
-  const archive = arr(set.archive)
-  const posts = arr(set.writing)
-  const groups = arr(set.stack)
-
-  const dupes = (file: string, items: Obj[], key: string) => {
-    const count = new Map<unknown, number>()
-    for (const it of items) count.set(it[key], (count.get(it[key]) ?? 0) + 1)
-    items.forEach((it, i) => {
-      if ((count.get(it[key]) ?? 0) > 1) out.push({ path: `${file}[${i}].${key}`, message: `duplicate slug "${it[key]}"` })
-    })
-  }
-  dupes('projects', projects, 'slug')
-  dupes('experience.jobs', jobs, 'slug')
-  dupes('writing', posts, 'slug')
-  dupes('archive', archive, 'id')
-
-  // a stack entry that matches no tool silently loses its logo, so make it loud
-  const tools = groups.flatMap((g) => arr(g.tools))
-  const known = new Set(tools.map((t) => t.name))
-  const stackRefs = (file: string, items: Obj[]) =>
-    items.forEach((it, i) =>
-      strs(it.stack).forEach((name, j) => {
-        if (!known.has(name))
-          out.push({
-            path: `${file}[${i}].stack[${j}]`,
-            message: `"${it.slug}" lists stack "${name}", which is not a tool on the Stack shelf`,
-          })
-      }),
-    )
-  stackRefs('projects', projects)
-  stackRefs('experience.jobs', jobs)
-  const toolNames = new Set<unknown>()
-  tools.forEach((t) => {
-    if (toolNames.has(t.name)) out.push({ path: 'stack', message: `the tool "${t.name}" is on the shelf twice` })
-    toolNames.add(t.name)
-  })
-
-  const mustExist = (p: unknown, path: string) => {
-    if (typeof p === 'string' && p.startsWith('/') && !fileExists(p))
-      out.push({ path, message: `file not found in public/ → ${p}` })
-  }
-  for (const key of ['resumePdf', 'portrait', 'portraitHidden'])
-    mustExist(profile[key], `profile.profile.${key}`)
-  projects.forEach((p, i) => strs(p.images).forEach((f, j) => mustExist(f, `projects[${i}].images[${j}]`)))
-  jobs.forEach((jb, i) => strs(jb.images).forEach((f, j) => mustExist(f, `experience.jobs[${i}].images[${j}]`)))
-  archive.forEach((a, i) => {
-    mustExist(a.image, `archive[${i}].image`)
-    arr(a.images).forEach((shot, j) =>
-      mustExist(typeof shot === 'string' ? shot : shot.src, `archive[${i}].images[${j}]`),
-    )
-  })
-  groups.forEach((g, i) => arr(g.tools).forEach((t, j) => mustExist(t.logo, `stack[${i}].tools[${j}].logo`)))
-
-  // mailto: is fine on the profile, but a project chip is always a web link
-  projects.forEach((p, i) =>
-    arr(p.links).forEach((l, j) => {
-      if (typeof l.href === 'string' && !/^https?:\/\//.test(l.href))
-        out.push({ path: `projects[${i}].links[${j}].href`, message: `"${l.label}" is not a web address → ${l.href}` })
-    }),
-  )
-
-  arr(profileFile.headlineStats).forEach((s, i) => {
-    const has = (k: string) => typeof s[k] === 'string' && (s[k] as string).trim() !== ''
-    if (has('value') === has('derived'))
-      out.push({ path: `profile.headlineStats[${i}]`, message: 'give either a value or "Computed from", not both' })
-  })
-
-  walkStrings({ profile: set.profile, projects, experience, writing: posts, stack: groups, archive, now: set.now }, '', (s, path) => {
-    for (const [re, why] of FORBIDDEN) if (re.test(s)) out.push({ path, message: `forbidden text ${why}` })
-  })
-
-  return out
+  return validateAll(set, fileExists).issues
 }
 
 /**
  * `nameClips` in `content/data/lab.json`: his recordings for the easter egg on his name. The
- * schema (`nameClipsField`: the shape, and captions of at most 60 characters), then what it cannot say: each `src` is a file that exists under
- * `public/audio/name/`, of a type every browser plays, and appears once.
+ * schema (`nameClipsField`: the shape, and captions of at most 60 characters), then what it cannot
+ * say: each `src` is a file that exists under `public/audio/name/`, of a type every browser plays,
+ * and appears once. Run by `validateLabPart` (so the build, `content:check` and every save).
  */
 export function validateNameClips(clips: unknown, fileExists: (publicPath: string) => boolean, at = 'nameClips'): Issue[] {
   if (clips === undefined) return []

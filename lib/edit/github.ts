@@ -8,7 +8,10 @@ import { REPO } from './config.ts'
 export interface TreeEntry {
   path: string
   sha: string
-  type: 'blob' | 'tree'
+  /** `commit` is a submodule. */
+  type: 'blob' | 'tree' | 'commit'
+  /** git's file mode: `100644` a file, `120000` a symlink, `160000` a submodule, `040000` a folder. */
+  mode?: string
 }
 
 export interface LogEntry {
@@ -87,7 +90,9 @@ export function githubGit(token: string, fetchImpl: typeof fetch = fetch): Git {
     async tree(treeSha) {
       const t = await must<{ tree: TreeEntry[]; truncated: boolean }>(`/git/trees/${treeSha}?recursive=1`)
       if (t.truncated) throw new GitHubError(500, 'repository tree too large to list')
-      return t.tree.filter((e) => e.type === 'blob' || e.type === 'tree').map(({ path, sha, type }) => ({ path, sha, type }))
+      return t.tree
+        .filter((e) => e.type === 'blob' || e.type === 'tree' || e.type === 'commit')
+        .map(({ path, sha, type, mode }) => ({ path, sha, type, mode }))
     },
     async blob(sha) {
       const b = await must<{ content: string }>(`/git/blobs/${sha}`)
