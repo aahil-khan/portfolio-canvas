@@ -26,6 +26,15 @@ export const labPublic: boolean = lab.public === true
  */
 export const labDemo: boolean = lab.demo === true
 
+/**
+ * Whether the Lab's URLs are **listed**: in the sitemap, `/feed.xml`, `llms.txt` and
+ * `llms-full.txt`. Only once the Lab is public *and* shows the real set. The demo set is there so
+ * the Lab can be judged on prod, and it is deleted at go-live: if `public` flips while it is still
+ * on, the pages answer and the doors open, but no feed reader, sitemap or agent's map ever caches a
+ * demo entry. The clean-up drops `&& !labDemo` here with the rest of `labDemo`.
+ */
+export const labListed: boolean = labPublic && !labDemo
+
 /** Where the demo set lives. The loaders take the path from here, never from a literal. */
 export const DEMO_CONTENT = 'content/lab/demo'
 /** Where the demo set's images live, as a `public/` URL prefix. */

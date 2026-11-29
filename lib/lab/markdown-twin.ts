@@ -12,7 +12,9 @@
  * `SITE_URL`, so a twin read out of context still points somewhere.
  *
  * **The Lab stays out while it is hidden** (`labPublic`, `visibility.ts`): no twin, no line in
- * either file. `labTwin()` is exported on its own so the tests can hold its output either way.
+ * either file. Its twins answer once it is public, but `llms.txt` and `llms-full.txt` list it only
+ * once it shows the real set too (`labListed`): the demo set never reaches an agent's map.
+ * `labTwin()` is exported on its own so the tests can hold its output either way.
  *
  * Plain TypeScript with relative `.ts` imports, so Node's tests load it as the route handlers do.
  */
@@ -45,7 +47,7 @@ import {
 import { plainInline } from './text.ts'
 import type { Entry, EndingKind, LabRoute } from './types.ts'
 import { fill, kindWords } from './view.ts'
-import { labPublic } from './visibility.ts'
+import { labListed, labPublic } from './visibility.ts'
 
 type Copy = Record<string, string>
 
@@ -360,7 +362,7 @@ export function twinOf(pagePath: string, api: LabApi = activeLab, isPublic = lab
 const siteTitle = () => `${profile.name}: ${profile.role.prefix} ${profile.role.emphasis}`
 
 /** `llms.txt`: the llmstxt.org format. An H1, a blockquote, then sections of links to the twins. */
-export function llmsTxt(api: LabApi = activeLab, isPublic = labPublic): string {
+export function llmsTxt(api: LabApi = activeLab, isPublic = labListed): string {
   const lab = api.getLab()
   const copy = lab.copy
   const twin = (words: string, p: string, notes?: string) => `- [${words}](${absUrl(twinPath(p))})${notes ? `: ${notes}` : ''}`
@@ -405,8 +407,8 @@ export function llmsTxt(api: LabApi = activeLab, isPublic = labPublic): string {
   return `${blocks(`# ${siteTitle()}`, quote(profile.intro), ...sections)}\n`
 }
 
-/** `llms-full.txt`: every twin, in `twinPaths()` order, each under a rule. */
-export function llmsFullTxt(api: LabApi = activeLab, isPublic = labPublic): string {
+/** `llms-full.txt`: every twin, in `twinPaths()` order, each under a rule; the Lab's only while listed. */
+export function llmsFullTxt(api: LabApi = activeLab, isPublic = labListed): string {
   const parts = twinPaths(api, isPublic).map((p) => twinOf(p, api, isPublic)!.trim())
   return `${blocks(`# ${siteTitle()}`, quote(profile.intro), ...parts.map((x) => `---\n\n${x}`))}\n`
 }

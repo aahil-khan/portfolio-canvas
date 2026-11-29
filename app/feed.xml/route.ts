@@ -5,7 +5,7 @@ import { getLab, pathOf } from '@/lib/lab/content'
 import { plainInline } from '@/lib/lab/text'
 import { TOP_LEVEL_KINDS } from '@/lib/lab/types'
 import type { Entry } from '@/lib/lab/types'
-import { labPublic } from '@/lib/lab/visibility'
+import { labListed } from '@/lib/lab/visibility'
 import { feedItems, lastChange } from '@/lib/seo/feed-items'
 import type { LabItemInput } from '@/lib/seo/feed-items'
 import { FEED_PATH } from '@/lib/seo/meta'
@@ -15,8 +15,8 @@ import { SITE_URL } from '@/lib/site'
  * `/feed.xml`: RSS 2.0, built at build time from content.
  *
  * What it lists is decided in `lib/seo/feed-items.ts` (tested there): the writing posts, plus the
- * Lab's top-level entries only while `labPublic`. While the Lab is hidden, no Lab URL is in here
- * (check-lab rule I). How it is written is the `feed` package's job, which may be imported from a
+ * Lab's top-level entries only while `labListed`: public, with the real set. While the Lab is hidden
+ * or shows the demo set, no Lab URL is in here (check-lab rule I). How it is written is the `feed` package's job, which may be imported from a
  * route handler and nowhere else (CLAUDE.md, the import table), so it never reaches a client chunk.
  */
 
@@ -40,7 +40,7 @@ function labItems(): LabItemInput[] {
 }
 
 export function GET() {
-  const items = feedItems({ posts, lab: labPublic ? labItems() : [], labPublic })
+  const items = feedItems({ posts, lab: labListed ? labItems() : [], labPublic: labListed })
   const self = `${SITE_URL}${FEED_PATH}`
 
   const feed = new Feed({

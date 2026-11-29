@@ -26,16 +26,17 @@
  * Ends with `LAB OK` (exit 0) or `LAB FAIL n` (exit 1), n being the failed assertions.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { labRoutes } from './lab-routes.ts'
-import { DEMO_CONTENT, DEMO_PUBLIC, labDemo, labPublic } from '../lib/lab/visibility.ts'
+import { DEMO_CONTENT, DEMO_PUBLIC, labDemo, labListed, labPublic } from '../lib/lab/visibility.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const BUILD_SHA = path.join(ROOT, '.build-sha')
 
 /** The cached Chromium, newest first: the same search as `shot` and scripts/check-contrast.mjs. */
 function chromiumPath() {
@@ -140,7 +141,7 @@ async function loadRules() {
 }
 
 /** What every rule's run(ctx) gets. */
-function makeContext({ args, base, fixtureBase, routes }) {
+function makeContext({ args, base, fixtureBase, routes, builtSha = null }) {
   let browser = null
   const open = []
   const ctx = {
@@ -151,12 +152,20 @@ function makeContext({ args, base, fixtureBase, routes }) {
     lighthouse: args.lighthouse,
     widths: args.quick ? WIDTHS.filter((w) => w.width === 390 || w.width === 1440) : WIDTHS,
     looks: args.quick ? LOOKS.slice(0, 1) : LOOKS,
-    visibility: { labPublic, labDemo, DEMO_CONTENT, DEMO_PUBLIC },
+    visibility: { labPublic, labDemo, labListed, DEMO_CONTENT, DEMO_PUBLIC },
+    /** The commit this check built (rule F), or `null` against a `--url`. */
+    builtSha,
     /** `{ built, routes }` from scripts/lab-routes.ts. */
     lab: routes,
     /** GET a path on the server under test: `{ status, headers, text }`. */
     async get(p, { fixture = false } = {}) {
-      const res = await fetch((fixture ? fixtureBase : base) + p, { redirect: 'manual' })
+      const url = (fixture ? fixtureBase : base) + p
+      // once more on a dropped connection: after a long pause (Lighthouse's runs) the pooled socket
+      // the server has already closed is the first one reused, and that is the client's doing
+      const res = await fetch(url, { redirect: 'manual' }).catch((e) => {
+        if (e?.message !== 'fetch failed') throw e
+        return fetch(url, { redirect: 'manual' })
+      })
       return { status: res.status, headers: res.headers, text: await res.text() }
     },
     /**
@@ -198,6 +207,8 @@ async function main() {
   const port = Number(process.env.PORT) || 3000
   const failures = []
   const servers = []
+  let builtSha = null
+  let wroteSha = false
 
   try {
     let base = args.url
@@ -211,6 +222,13 @@ async function main() {
        */
       const NO_EGG = { LAB_EGG_KEY: '' }
       const FIXTURE_EGG = { LAB_EGG_KEY: readFileSync(path.join(ROOT, 'content/lab/fixture/egg/fixture-key.txt'), 'utf8').trim() }
+      // the commit, written where a self-hosted build reads it (the Dockerfile does the same), so the
+      // footer and /api/version both have one to report and rule F can hold them to it
+      builtSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() || null
+      if (builtSha && !existsSync(BUILD_SHA)) {
+        writeFileSync(BUILD_SHA, `${builtSha}\n`)
+        wroteSha = true
+      } else builtSha = null
       if (!run('npm', ['run', 'build'], NO_EGG)) {
         failures.push('build: `npm run build` failed')
         throw new Error('stop')
@@ -231,8 +249,8 @@ async function main() {
     }
 
     const routes = await labRoutes()
-    const ctx = makeContext({ args, base, fixtureBase, routes })
-    log(`\ncheck-lab: ${base}${fixtureBase ? `, fixture ${fixtureBase}` : ''} · Lab ${labPublic ? 'public' : 'hidden'}${labDemo ? ', demo set' : ''} · ${routes.built ? `${routes.routes.length} routes` : 'no loaders yet'}\n`)
+    const ctx = makeContext({ args, base, fixtureBase, routes, builtSha })
+    log(`\ncheck-lab: ${base}${fixtureBase ? `, fixture ${fixtureBase}` : ''} · Lab ${labPublic ? 'public' : 'hidden'}${labDemo ? ', demo set' : ''}${labListed ? ', listed' : ''} · ${routes.built ? `${routes.routes.length} routes` : 'no loaders yet'}\n`)
 
     const results = new Map()
     for (const rule of selected) {
@@ -272,6 +290,7 @@ async function main() {
     if (e.message !== 'stop') failures.push(`check-lab: ${e.stack || e.message}`)
   } finally {
     for (const s of servers) s.stop()
+    if (wroteSha) rmSync(BUILD_SHA, { force: true })
   }
 
   if (failures.length) {
