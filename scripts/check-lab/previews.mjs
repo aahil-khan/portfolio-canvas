@@ -63,6 +63,9 @@ function INSTR() {
     const snap = (phase) =>
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
+          // a window closed within these two frames has swapped its enter for its exit, which the
+          // 'out' snap records; reading it here would report the exit as the enter
+          if (phase === 'in' && n.getAttribute('data-state') === 'closing') return
           pv.anims.push({ phase, at: t, for: n.getAttribute('data-for'), step: n.getAttribute('data-step'), side: n.getAttribute('data-side'), sheet: n.classList.contains('is-sheet'), list: kf(n) })
         }),
       )
