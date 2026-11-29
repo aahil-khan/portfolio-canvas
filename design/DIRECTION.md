@@ -149,6 +149,16 @@ yevtam's dock. Durations: 450ms dock width, 320ms window open/close, 180ms hover
 Dock click bounce, measured from yevtam's GSAP timeline:
 `scale 1.08 / y -2` (140ms) → `scale 0.98 / y 1` (120ms) → `scale 1 / y 0` (180ms).
 
+**The door to the Lab** (plan PR 16; Aahil, 28 Nov: animated). From the canvas's Lab window, a link
+grows the window from its own screen rect to fill the screen, where it becomes Lab Dark's ground
+(`#0B0B0A`, the Lab's default), **380ms** on the one easing, its snapshot crossfading on the same
+curve; then the Lab loads and the two pages crossfade in **180ms**: 560ms in all. Back to the desk
+plays it in reverse: the Lab crossfades into that ground on the canvas, and once the desk has
+restored its cards and camera the ground shrinks back into the window's rect. View Transitions
+(same-document for the morph, cross-document for the crossfade), a plain navigation where they are
+missing; no library on the canvas. Under reduced motion it is the crossfade alone, at most 120ms.
+Code copy: `DOOR` in `lib/motion/tokens.ts`.
+
 **Reduced motion** collapses all of it to opacity-only, and kills pan momentum. One owner:
 `lib/motion/reduced.ts`. Not a branch scattered per component — that is how the last build
 produced a hydration mismatch (React #418).

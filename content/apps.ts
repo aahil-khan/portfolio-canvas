@@ -77,6 +77,20 @@ export const dockLayout: readonly DockNode[] = [
   { kind: 'app', id: 'tutorial' },
 ]
 
+/**
+ * The Lab window: a door to `/lab`, in the Words folder (plan PR 16).
+ *
+ * Declared here with the others, but kept out of `apps` and `dockLayout` on purpose. It exists
+ * only while the Lab is public, and the one reader of that switch is `lib/lab/visibility.ts`,
+ * which no client chunk of the canvas may load (the terminal imports this file). So the server
+ * adds it: `deskApps` and `deskLayout` in `lib/lab/doors.ts` append it, to `apps` and to the
+ * folder named by `folder`, when `labPublic` is true. The colour is the approved mockup's glass
+ * blue, kept apart from the Words lavender.
+ */
+export const labApp: AppDef & { folder: string } = {
+  id: 'lab', label: 'Lab', icon: 'lab', colour: '#C9DDF7', tint: '#EAF2FC', width: 600, rotate: -0.6, folder: 'words',
+}
+
 /** Rendered after a divider at the end of the dock. These leave the site. */
 export const externalApps: readonly AppDef[] = [
   {

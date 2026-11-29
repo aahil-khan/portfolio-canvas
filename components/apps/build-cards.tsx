@@ -5,6 +5,7 @@ import { DetailRow } from '@/components/apps/interactive'
 import { ArchiveFeed } from '@/components/apps/archive-feed'
 import { Shots } from '@/components/apps/shots'
 import { ArchiveFull } from '@/components/apps/archive-full'
+import { LabWindow } from '@/components/apps/lab'
 import { ArcadeLauncher } from '@/components/apps/arcade'
 import { ContributionGraph } from '@/components/apps/contributions'
 import { FoundIt } from '@/components/apps/found'
@@ -21,7 +22,9 @@ import { contributions } from '@/content/contributions'
 import { now } from '@/content/now'
 import { tutorial } from '@/content/tutorial'
 import { fetchContributions } from '@/lib/github'
+import { labPublic } from '@/lib/lab/doors'
 import { storeIsLive } from '@/lib/store'
+import { labApp } from '@/content/apps'
 import {
   ARCHIVE_KINDS,
   apps,
@@ -54,7 +57,7 @@ function rich(text: string): ReactNode {
   })
 }
 
-const app = (id: string) => apps.find((a) => a.id === id)!
+const app = (id: string) => [...apps, labApp].find((a) => a.id === id)!
 
 function StackShelf() {
   return (
@@ -315,6 +318,9 @@ export async function buildCards(): Promise<CardDef[]> {
   )
 
   push('archive', <ArchiveFeed />)
+
+  // the door to the Lab, in Words: built only while the Lab is public, so no page links to it before
+  if (labPublic) push('lab', <LabWindow />)
 
   push('themes', <ThemePicker />)
 

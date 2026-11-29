@@ -17,6 +17,11 @@ const HELP: Record<string, string> = {
   'portraitEgg.answers': 'Accepted answers. Matching ignores case, punctuation and repeated letters.',
   'door.note': 'Last and small — a nudge, not a barrier.',
   'closer.title': 'A line break here is kept.',
+  'nav.lab': 'The Lab, in the top bar between Work and Contact. Shown only once the Lab is public.',
+  labBand: 'The From the Lab band, after Work. Shown only once the Lab is public. Its entries and sections come from the Lab itself.',
+  'labBand.all': 'The one way into the Lab from the band; an arrow follows it.',
+  'footer.agents': 'The footer link to /agents. Shown only once the Lab is public.',
+  'workPage.howBuilt': 'On a project page, the link to its write-up in the Lab, when a Lab build links to the same repo or site. Shown only once the Lab is public.',
 }
 
 /** "portraitEgg" → "Portrait egg". */

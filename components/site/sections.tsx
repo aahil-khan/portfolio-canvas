@@ -17,6 +17,7 @@ import { JobCard } from '@/components/site/job-card'
 import { NavDrawer } from '@/components/site/nav-drawer'
 import { Portrait } from '@/components/site/portrait'
 import { ThemeToggle } from '@/components/site/theme-toggle'
+import { labPublic } from '@/lib/lab/doors'
 
 /*
  * The front page, as server components.
@@ -43,6 +44,16 @@ export function Bar() {
           <a href="#skills">{site.nav.skills}</a>
           <a href="#experience">{site.nav.experience}</a>
           <a href="#work">{site.nav.work}</a>
+          {/*
+            A route among in-page anchors, so it carries the outward mark, and a full page load:
+            `/` runs Lenis and GSAP, the Lab its own motion. Only while the Lab is public.
+          */}
+          {labPublic ? (
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
+            <a className="nav-route" href="/lab">
+              {site.nav.lab}
+            </a>
+          ) : null}
           <a href="#contact">{site.nav.contact}</a>
         </nav>
         <ThemeToggle />
@@ -53,7 +64,7 @@ export function Bar() {
           </a>
         ) : null}
         {/* phone only — the inline nav can't fit beside the mark and the controls below 820px */}
-        <NavDrawer />
+        <NavDrawer lab={labPublic} />
       </header>
 
     </>
@@ -467,6 +478,12 @@ export function Foot() {
           </a>{' '}
           {site.footer.inspiredSurfaceFor}. {site.footer.inspiredRest}
         </span>
+        {labPublic ? (
+          /* a full page load into the Lab's own pages, like every door to them */
+          <a className="foot__agents" href="/agents">
+            {site.footer.agents}
+          </a>
+        ) : null}
       </div>
       </footer>
     </>

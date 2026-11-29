@@ -1,6 +1,4 @@
-'use client'
-
-import { MAX_SCALE, MIN_SCALE } from './geometry'
+import { MAX_SCALE, MIN_SCALE } from './geometry.ts'
 
 /**
  * Remembers how you left the desktop.
@@ -80,6 +78,43 @@ export function loadSession(known: ReadonlySet<string>): Session | null {
   } catch {
     return null
   }
+}
+
+/*
+ * `lab.from` (API.md §10, session storage): `desk` while the reader came to the Lab from the
+ * canvas. Written when a link in the canvas's Lab window is followed, read by the Lab's bar to show
+ * Back to the desk, and cleared once the desk is back. The cards and the camera need nothing new:
+ * the session above is saved on `pagehide`, which leaving for the Lab fires like any other exit.
+ *
+ * No 'use client' on this file: the two boot scripts in `lib/canvas/door.ts` are strings a server
+ * component renders, and they read this key by the name exported here.
+ */
+export const LAB_FROM_KEY = 'lab.from'
+export const LAB_FROM_DESK = 'desk'
+
+/** The leave-for-Lab write. */
+export function leaveForLab(): void {
+  try {
+    sessionStorage.setItem(LAB_FROM_KEY, LAB_FROM_DESK)
+  } catch {
+    /* storage refused: the Lab simply shows no Back to the desk */
+  }
+}
+
+/** True while the reader came to the Lab from the canvas. */
+export function cameFromDesk(): boolean {
+  try {
+    return sessionStorage.getItem(LAB_FROM_KEY) === LAB_FROM_DESK
+  } catch {
+    return false
+  }
+}
+
+/** Back at the desk: the Lab stops offering the way back until the next time it is left for. */
+export function clearLabFrom(): void {
+  try {
+    sessionStorage.removeItem(LAB_FROM_KEY)
+  } catch {}
 }
 
 export function clearSession(): void {

@@ -21,6 +21,7 @@ import {
 import { arrangements } from '@/lib/canvas/arrange'
 import { clearCardParam, readCardParam, writeCardParam } from '@/lib/deep-link'
 import { noteOpen } from '@/lib/opens'
+import { useLabDoor } from '@/lib/canvas/door'
 import { clearSession, loadSession, saveSession } from '@/lib/canvas/session'
 import { useCanvas } from '@/lib/canvas/use-canvas'
 import { useIsMobile } from '@/lib/use-mobile'
@@ -356,6 +357,12 @@ function CanvasDesktop({ cards, dock, dockEntries, externals, bootIds, hero, her
     setPlaced(pinned)
     setReady(true)
   }, [ready, measured, bootIds, canvas, heroWidth])
+
+  /*
+   * The door to the Lab (lib/canvas/door.ts): its links in the Lab window, and, coming back, the
+   * surface shrinking into that window once the session above has put everything back.
+   */
+  useLabDoor(ready)
 
   /*
    * "Opened everything" — every dock card on the canvas at once. Checked here rather than in
