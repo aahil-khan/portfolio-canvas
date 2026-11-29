@@ -7,11 +7,11 @@ import { findEgg } from '@/lib/eggs'
 import { track } from '@/lib/events'
 import { captionAt, levelAt, playableIndex, type EggClientManifest } from '@/lib/lab/egg/manifest'
 import {
-  PRESSES,
-  RESET_MS,
+  CLIP_QUIET_MS,
   forgetFound,
   getNameEggServerSnapshot,
   getNameEggSnapshot,
+  isQuiet,
   nextClipIndex,
   press,
   rememberFound,
@@ -71,8 +71,6 @@ export interface NameLabels {
   tip: string
   devanagari: string
   arabic: string
-  hint: string
-  progress: string
   found: string
   foundLine: string
   ready: string
@@ -84,7 +82,6 @@ export interface NameLabels {
 /** What the egg's row in the tooltip shows. */
 type Row =
   | { kind: 'none' }
-  | { kind: 'hint'; count: number; left: number }
   | { kind: 'found' }
   | { kind: 'ready' }
   | { kind: 'playing'; index: number; total: number; text: string; loud: boolean }
@@ -97,13 +94,13 @@ const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{
  * double-underlined name opens one line, आहिल · اءحل, with no button in it.
  *
  * The easter egg (28 Nov): when it is on (`egg`: a key and a sealed manifest on the server), ten
- * presses on the name (a click, a tap, Enter) find it, the tooltip hinting from the third and
- * marking the find with a lock opening. Only then is the manifest fetched (`./egg`). From then on
+ * presses on the name (a click, a tap, Enter) find it, marked with a lock opening. Presses 1–9 give
+ * nothing away: the tooltip and its DOM behave exactly as with the egg off. Only then is the manifest fetched (`./egg`). From then on
  * each press plays the next recording, in order, and the tooltip shows "11 / 13", its caption
  * following along (shouting, and shaking a little, on the loud ones) and a moving meter. The blow
  * clip blows the page away (`./blow`), leaving one play button for the finale, which ends on a
  * fresh /lab with the count started again. A Mute the reader set silences it, and the tooltip says
- * so. With the egg off none of that exists. The count is `lib/lab/name-egg.ts`.
+ * so. A press just after the find, or just into a recording, is ignored. With the egg off none of that exists. The count is `lib/lab/name-egg.ts`.
  *
  * The tooltip sits above the name, or below it where the bar leaves no room, and slides sideways to
  * stay on screen; it never covers the name. It closes on Escape, on a press outside, on focus
@@ -132,6 +129,8 @@ export function NameTip({ word, labels, egg }: { word: string; labels: NameLabel
   const rt = useRef<Egg | null>(null)
   const loading = useRef<Promise<Egg | null> | null>(null)
   const follow = useRef(0)
+  /** Which recording was started last: only its end lifts the guard on the next press. */
+  const turn = useRef(0)
   const captionEl = useRef<HTMLSpanElement>(null)
   /** While the page is being blown away, the tooltip holds open whatever the pointer does. */
   const holding = useRef(false)
@@ -262,21 +261,38 @@ export function NameTip({ word, labels, egg }: { word: string; labels: NameLabel
         state.current = null
       },
     })
+    const guard = guardClip()
     const ok = playClip(clip.src, {
       gain: clip.gain,
       onPlaying: () => {
+        guard.started()
         setRow(playing(r, index))
         followCaption(r, index)
         run.start()
       },
       onDone: () => {
+        guard.ended()
         cancelAnimationFrame(follow.current)
         run.ended()
       },
     })
-    if (!ok) run.restore()
-    else track('name_say', {})
+    if (!ok) {
+      guard.ended()
+      run.restore()
+    } else track('name_say', {})
     return ok
+  }
+
+  /**
+   * The guard on a double press, counted again from when the sound starts and lifted when it ends.
+   * Starting a clip ends the one before it inside `playClip`, so an older turn's end changes nothing.
+   */
+  const guardClip = () => {
+    const mine = ++turn.current
+    const quiet = (until: number) => {
+      if (mine === turn.current && state.current) state.current = { ...state.current, quiet: until }
+    }
+    return { started: () => quiet(Date.now() + CLIP_QUIET_MS), ended: () => quiet(0) }
   }
 
   /** The next recording: the manifest's order, never the finale (the lone button's). */
@@ -288,37 +304,44 @@ export function NameTip({ word, labels, egg }: { word: string; labels: NameLabel
       if (!blow(r, index)) setRow({ kind: 'muted' })
       return
     }
+    const guard = guardClip()
     const ok = playClip(clip.src, {
       gain: clip.gain,
       onPlaying: () => {
+        guard.started()
         setRow(playing(r, index))
         followCaption(r, index)
       },
       onDone: () => {
+        guard.ended()
         setRow((x) => (x.kind === 'playing' && x.index === index ? { kind: 'ready' } : x))
       },
     })
     if (ok) track('name_say', {})
-    else setRow({ kind: 'muted' })
+    else {
+      guard.ended()
+      setRow({ kind: 'muted' })
+    }
   }
 
-  /** A press on the name: the egg's count, its find, or the next recording. */
-  const pressEgg = () => {
-    if (!egg) return
-    clearTimeout(settle.current)
+  /**
+   * A press on the name: the egg's count, its find, or the next recording. False while the press is
+   * only counted, so it then behaves as any press on the name.
+   */
+  const pressEgg = (): boolean => {
+    if (!egg) return false
     const s = state.current ?? startState(getNameEggSnapshot(), nextClipIndex())
+    // too soon after the find or a recording's start: nothing happens, the tooltip stays
+    if (isQuiet(s, Date.now())) return true
+    clearTimeout(settle.current)
     if (s.found && !clipAllowed()) {
       state.current = s
       setRow({ kind: 'muted' })
-      return
+      return true
     }
     const { state: next, event } = press(s, Date.now(), 1)
     state.current = next
-    if (event.kind === 'hint') {
-      setRow({ kind: 'hint', count: event.count, left: event.left })
-      // a pause starts the count again, and the hint goes with it
-      settle.current = setTimeout(() => setRow({ kind: 'none' }), RESET_MS)
-    } else if (event.kind === 'found') {
+    if (event.kind === 'found') {
       rememberFound()
       findEgg('own-voice')
       setRow({ kind: 'found' })
@@ -326,10 +349,11 @@ export function NameTip({ word, labels, egg }: { word: string; labels: NameLabel
       // the manifest is fetched now, after the tenth press, and never before
       void loadEgg()
     } else if (event.kind === 'play') {
-      if (holding.current) return
+      if (holding.current) return true
       if (rt.current) playNext(rt.current)
       else void loadEgg().then((r) => (r ? playNext(r) : setRow({ kind: 'none' })))
-    } else setRow({ kind: 'none' })
+    } else return false
+    return true
   }
 
   return (
@@ -373,11 +397,9 @@ export function NameTip({ word, labels, egg }: { word: string; labels: NameLabel
           const key = e.detail === 0
           pointer.current = 'mouse'
           if (!open) by.current = tap ? 'tap' : key ? 'focus' : 'pointer'
-          // with the egg, every press counts and keeps it open; without, a tap or a key toggles it
-          if (egg) {
-            show()
-            pressEgg()
-          } else if ((tap || key) && open) hide()
+          // from the find on, a press keeps it open; until then, as with no egg, a tap or a key toggles it
+          if (pressEgg()) show()
+          else if ((tap || key) && open) hide()
           else show()
         }}
       >
@@ -395,28 +417,16 @@ export function NameTip({ word, labels, egg }: { word: string; labels: NameLabel
             {labels.arabic}
           </span>
         </span>
-        {egg ? (
-          <span className="lab-name-egg-live" aria-live="polite">
-            {shown.kind === 'none' ? null : <EggRow key={shown.kind} row={shown} labels={labels} captionRef={captionEl} />}
-          </span>
-        ) : null}
+        {/* there with or without the egg, so the DOM tells neither apart; the find is announced in it */}
+        <span className="lab-name-live" aria-live="polite">
+          {shown.kind === 'none' ? null : <EggRow key={shown.kind} row={shown} labels={labels} captionRef={captionEl} />}
+        </span>
       </span>
     </span>
   )
 }
 
 function EggRow({ row, labels, captionRef }: { row: Exclude<Row, { kind: 'none' }>; labels: NameLabels; captionRef: RefObject<HTMLSpanElement | null> }) {
-  if (row.kind === 'hint')
-    return (
-      <span className="lab-name-egg" data-name-egg="hint">
-        <span className="lab-name-pips" role="img" aria-label={fill(labels.progress, { count: row.count, total: PRESSES })}>
-          {Array.from({ length: PRESSES }, (_, i) => (
-            <i key={i} data-on={i < row.count || undefined} />
-          ))}
-        </span>
-        <span className="lab-name-egg-text">{fill(labels.hint, { n: row.left })}</span>
-      </span>
-    )
   if (row.kind === 'found')
     return (
       <span className="lab-name-egg lab-name-found" data-name-egg="found">
