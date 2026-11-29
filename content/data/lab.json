@@ -267,7 +267,12 @@
     "colophonTitle": "Colophon",
     "colophonMeta": "Aahil Khan · Colophon",
     "colophonLede": "One person, a handful of open-source projects and a lot of hard borders. This page lists what the site is built from, who made those parts, and how to cite it.",
-    "colophonFontBy": "by {by}"
+    "colophonFontBy": "by {by}",
+    "pvLoading": "Opening the page",
+    "pvFailed": "This page didn’t open here. Follow the link to read it.",
+    "pvOpenPage": "Open the page",
+    "pvWindowLabel": "A preview of {title}",
+    "pvSheetLabel": "A preview of {title}, over the page"
   },
   "sections": [],
   "tags": [],
