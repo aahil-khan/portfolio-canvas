@@ -208,7 +208,8 @@ async function main() {
   const failures = []
   const servers = []
   let builtSha = null
-  let wroteSha = false
+  /** What `.build-sha` held before this run: put back at the end (`null`: there was none). */
+  let priorSha
 
   try {
     let base = args.url
@@ -223,12 +224,13 @@ async function main() {
       const NO_EGG = { LAB_EGG_KEY: '' }
       const FIXTURE_EGG = { LAB_EGG_KEY: readFileSync(path.join(ROOT, 'content/lab/fixture/egg/fixture-key.txt'), 'utf8').trim() }
       // the commit, written where a self-hosted build reads it (the Dockerfile does the same), so the
-      // footer and /api/version both have one to report and rule F can hold them to it
+      // footer and /api/version both have one to report and rule F can hold them to it. Always the
+      // commit checked out, even over a file a killed run left behind; what was there is put back.
       builtSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() || null
-      if (builtSha && !existsSync(BUILD_SHA)) {
+      if (builtSha) {
+        priorSha = existsSync(BUILD_SHA) ? readFileSync(BUILD_SHA, 'utf8') : null
         writeFileSync(BUILD_SHA, `${builtSha}\n`)
-        wroteSha = true
-      } else builtSha = null
+      }
       if (!run('npm', ['run', 'build'], NO_EGG)) {
         failures.push('build: `npm run build` failed')
         throw new Error('stop')
@@ -290,7 +292,8 @@ async function main() {
     if (e.message !== 'stop') failures.push(`check-lab: ${e.stack || e.message}`)
   } finally {
     for (const s of servers) s.stop()
-    if (wroteSha) rmSync(BUILD_SHA, { force: true })
+    if (priorSha === null) rmSync(BUILD_SHA, { force: true })
+    else if (priorSha !== undefined) writeFileSync(BUILD_SHA, priorSha)
   }
 
   if (failures.length) {
