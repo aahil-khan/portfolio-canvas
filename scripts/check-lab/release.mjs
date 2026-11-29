@@ -20,7 +20,8 @@
  * a host near 2000 and a phone near 500. A calibration run on each page reads the host's index, and
  * the scored runs use `clamp(index / 500, 1, 4)`. It never goes under 1×: a host slower than that
  * phone (the shared server under load measures 250–450) is never sped up, so the score is never
- * kinder than the phone it stands for. The multiplier and the index are printed with the scores.
+ * kinder than the phone it stands for. The multiplier and the index are printed with the scores,
+ * beside one run at Lighthouse's default 4×, for comparison only: it is never what passes or fails.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
@@ -151,8 +152,9 @@ const lighthouse = {
           runs.push(r)
         }
         if (runs.length < RUNS) continue
+        const stock = score(ctx.base + p, chrome, dir, `${tag}-default`)
         const got = Object.fromEntries(CATEGORIES.map((c) => [c, median(runs.map((r) => r.scores[c]))]))
-        notes.push(`${what} (${p}): ${CATEGORIES.map((c) => `${c} ${got[c]} [${runs.map((r) => r.scores[c]).join(', ')}]`).join(', ')}; CPU ${cpu}× for a benchmarkIndex of ${cal.index} (runs measured ${runs.map((r) => r.index).join(', ')})`)
+        notes.push(`${what} (${p}): ${CATEGORIES.map((c) => `${c} ${got[c]} [${runs.map((r) => r.scores[c]).join(', ')}]`).join(', ')}; CPU ${cpu}× for a benchmarkIndex of ${cal.index} (runs measured ${runs.map((r) => r.index).join(', ')}); at the default 4×, for comparison: ${stock.error ? `failed (${stock.error.slice(0, 80)})` : `${CATEGORIES.map((c) => `${c} ${stock.scores[c]}`).join(', ')} (benchmarkIndex ${stock.index})`}`)
         for (const c of CATEGORIES) if (got[c] < BAR) fail.push(`${what} (${p}): ${c} ${got[c]}, under ${BAR}; audits below 0.9: ${[...new Set(runs.flatMap((r) => r.failing))].join(', ') || 'none'}`)
       }
     } finally {
