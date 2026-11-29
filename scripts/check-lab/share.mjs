@@ -12,7 +12,7 @@
  *   - no menu: no `[data-share-menu]`, nothing `aria-expanded`;
  *   - Share… calls `navigator.share` once, with a title and the canonical URL (`SITE_URL` + path);
  *   - Copy link writes the canonical URL (clipboard stubbed), reads `copy.shareCopied` at ~1.0s and
- *     `copy.shareCopy` again at ~2.4s.
+ *     `copy.shareCopy` again 1.5–2.4s after it showed.
  */
 import { builtRoutes, collector, labCopy, openPage, pool, siteUrl } from './layout.mjs'
 
@@ -167,13 +167,26 @@ export default {
           await p.evaluate(() => (window.__copied = []))
           const t0 = Date.now()
           await cp.click()
+          // The 1.8s hold starts once the clipboard write resolves, not when the click was sent: timed
+          // from the click, a loaded machine's click and clipboard latency ate the margin. So the return
+          // is timed from the moment "Link copied" shows: back after ≥ 1.5s and by 2.4s.
+          const shows = await p
+            .waitForFunction(([s, w]) => window.__lc.visibleText(document.querySelector(s)) === w, [sel, copy.shareCopied], { timeout: 1000, polling: 25 })
+            .then(() => Date.now())
+            .catch(() => null)
           await p.waitForTimeout(Math.max(0, 1000 - (Date.now() - t0)))
           const mid = await p.evaluate((s) => ({ text: window.__lc.visibleText(document.querySelector(s)), copied: window.__copied }), sel)
           if (mid.copied.at(-1) == null || strip(mid.copied.at(-1)) !== strip(canonical)) c.fail('X', `${t}: Copy link wrote ${JSON.stringify(mid.copied.at(-1) ?? null)}, not ${canonical}`)
           if (mid.text !== copy.shareCopied) c.fail('X', `${t}: ~1.0s after Copy the button reads "${mid.text}", not copy.shareCopied ("${copy.shareCopied}")`)
-          await p.waitForTimeout(Math.max(0, 2400 - (Date.now() - t0)))
-          const late = await p.evaluate((s) => window.__lc.visibleText(document.querySelector(s)), sel)
-          if (late !== copy.shareCopy) c.fail('X', `${t}: ~2.4s after Copy the button reads "${late}", not copy.shareCopy ("${copy.shareCopy}") again`)
+          if (shows == null) continue // it never showed: failed at ~1.0s above
+          const back = await p
+            .waitForFunction(([s, w]) => window.__lc.visibleText(document.querySelector(s)) === w, [sel, copy.shareCopy], { timeout: Math.max(1, 2400 - (Date.now() - shows)), polling: 25 })
+            .then(() => Date.now() - shows)
+            .catch(() => null)
+          if (back == null) {
+            const late = await p.evaluate((s) => window.__lc.visibleText(document.querySelector(s)), sel)
+            c.fail('X', `${t}: ~2.4s after "Link copied" showed the button reads "${late}", not copy.shareCopy ("${copy.shareCopy}") again`)
+          } else if (back < 1500) c.fail('X', `${t}: "Link copied" went back after ${back}ms, not ~1.8s`)
         }
       } catch (e) {
         c.fail('X', `${tag}: threw ${e.message.split('\n')[0]}`)
