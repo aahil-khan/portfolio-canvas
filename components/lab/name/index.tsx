@@ -27,8 +27,6 @@ export function Name({ name }: { name: string }) {
           tip: copy.nameTipLabel,
           devanagari: copy.nameDevanagari,
           arabic: copy.nameArabic,
-          hint: copy.nameEggHint,
-          progress: copy.nameEggProgress,
           found: copy.nameEggFound,
           foundLine: copy.nameEggFoundLine,
           ready: copy.nameEggReady,

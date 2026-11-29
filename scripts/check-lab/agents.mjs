@@ -10,7 +10,9 @@
  *     `<link rel="alternate" type="text/markdown">`.
  *   - `/llms-full.txt` holds every twin's title.
  *   - Hidden Lab (`labPublic` false): neither file and no twin names a /lab URL, and a Lab page's
- *     twin does not exist (404). Public: `llms.txt` lists every Lab route and each has a twin.
+ *     twin does not exist (404). Public: every Lab route has a twin. Listed (`labListed`: public
+ *     with the real set): `llms.txt` lists every Lab route. Public with the demo set: the twins
+ *     answer, but neither file names a /lab URL, so no agent's map carries a demo entry.
  *   - `/agents` and `/colophon` are in the sitemap, answer 200, link nowhere into a hidden Lab, and
  *     their twins carry every heading the page shows: the same data, not a second copy.
  *
@@ -79,7 +81,7 @@ const agents = {
   async run(ctx) {
     const fail = []
     const notes = []
-    const { labPublic } = ctx.visibility
+    const { labPublic, labListed } = ctx.visibility
     const origin = siteUrl(ctx.root)
     const pathOf = (u) => (u === origin ? '/' : u.startsWith(`${origin}/`) ? u.slice(origin.length) : null)
 
@@ -89,8 +91,8 @@ const agents = {
     else {
       if (!/^text\/(plain|markdown)/.test(llms.headers.get('content-type') ?? '')) fail.push(`/llms.txt is ${llms.headers.get('content-type')}, not text/plain or text/markdown`)
       fail.push(...llmsFormat(llms.text, origin))
-      if (!labPublic && LAB_URL.test(llms.text)) fail.push('/llms.txt names a /lab URL while the Lab is hidden')
-      if (labPublic) for (const r of ctx.lab.routes) if (!llms.text.includes(`${origin}${twinPath(r.path)})`)) fail.push(`/llms.txt leaves out the Lab's ${r.path}`)
+      if (!labListed && LAB_URL.test(llms.text)) fail.push(`/llms.txt names a /lab URL while the Lab is ${labPublic ? 'showing the demo set' : 'hidden'}`)
+      if (labListed) for (const r of ctx.lab.routes) if (!llms.text.includes(`${origin}${twinPath(r.path)})`)) fail.push(`/llms.txt leaves out the Lab's ${r.path}`)
     }
 
     const sitemap = await ctx.get('/sitemap.xml')
@@ -154,7 +156,8 @@ const agents = {
     if (full.status !== 200) fail.push(`/llms-full.txt answered ${full.status}`)
     else {
       for (const [tp, title] of titles) if (!full.text.includes(`# ${title}`)) fail.push(`/llms-full.txt leaves out ${tp} ("${title}")`)
-      if (!labPublic && LAB_URL.test(full.text)) fail.push('/llms-full.txt names a /lab URL while the Lab is hidden')
+      if (!labListed && LAB_URL.test(full.text)) fail.push(`/llms-full.txt names a /lab URL while the Lab is ${labPublic ? 'showing the demo set' : 'hidden'}`)
+      if (labListed) for (const r of ctx.lab.routes) if (!full.text.includes(`${origin}${r.path}`)) fail.push(`/llms-full.txt leaves out the Lab's ${r.path}`)
     }
 
     notes.push(`${paths.length} sitemap URLs, each with its twin; the Lab ${labPublic ? 'public: every route has one' : `hidden: ${probe.length} of its twins checked absent`}`)

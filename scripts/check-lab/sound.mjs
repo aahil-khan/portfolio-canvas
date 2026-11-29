@@ -9,8 +9,12 @@
  *       sealed test clips (`LAB_FIXTURE=kinds`, `content/lab/fixture/egg/`, its public test key):
  *       a GET or a cross-origin POST to the manifest 404s; nothing of the manifest (hashes,
  *       captions) is in the page or any script it loaded before the find; 9 presses don't find it
- *       and the 10th does, the hint from the 3rd, remembered, a trophy, and only then is the
- *       manifest fetched; presses 11–21 play clips 1–11 in order through one `<audio>`, captions
+ *       and the 10th does, and presses 1–9 render nothing extra: after each, the name and its
+ *       tooltip are, markup and box, what the default build's are after the same press. Presses
+ *       are ignored for 1.5s after the find (13 fast ones go no further than it) and for a
+ *       recording's first 600ms (a double press advances by one). The tenth shows the find,
+ *       remembered, a trophy, and only then is the manifest fetched; presses after the window
+ *       play clips 1–11 in order through one `<audio>`, captions
  *       following along, every clip response noindex, private, inline; the 22nd blows the page
  *       away and leaves exactly one visible control, the play button, where the name was; Escape
  *       and Back each restore the page without a reload, still found; the lone button plays
@@ -295,7 +299,6 @@ function NAME_STATE() {
     buttons: tip ? tip.querySelectorAll('button, a, [role="button"]').length : -1,
     egg: egg?.dataset.nameEgg ?? null,
     eggText: egg?.textContent.replace(/\s+/g, ' ').trim() ?? '',
-    pips: egg ? egg.querySelectorAll('i[data-on]').length : 0,
     count: tip?.querySelector('[data-name-count]')?.textContent.trim() ?? '',
     moving: moving(egg),
     barHeights: bars.map((i) => Math.round(i.getBoundingClientRect().height)),
@@ -410,6 +413,24 @@ async function pressName(p, n, { tap = false, gap = 120 } = {}) {
     else await p.locator('button[data-name]').click()
     await sleep(gap)
   }
+}
+
+/** The name and its tooltip as devtools would see them: the whole markup, and the tooltip's box. */
+function NAME_DOM() {
+  const wrap = document.querySelector('[data-name-wrap]')
+  const tip = wrap.querySelector('[data-name-tip]')
+  const b = tip.getBoundingClientRect()
+  return `${tip.hidden ? 'closed' : `${Math.round(b.width)}×${Math.round(b.height)}`} ${wrap.outerHTML}`
+}
+
+/** `n` presses, reading the name's DOM after each, once its transitions are over. */
+async function pressTrace(p, n, { tap = false } = {}) {
+  const out = []
+  for (let i = 0; i < n; i++) {
+    await pressName(p, 1, { tap, gap: 250 })
+    out.push(await p.evaluate(NAME_DOM))
+  }
+  return out
 }
 
 /** Waits for the clip playing now to end (or `ms`), reading the state as it goes. */
@@ -601,16 +622,23 @@ async function ruleN(ctx, info, c) {
       // nothing of the manifest in the page or anything it loaded before the find
       const leaked = await p.evaluate(LEAKS, { needles: [...ids, ...egg.clips.map((k) => k.caption)] })
       if (leaked.length) c.fail('N', `${tag}: before the find, the page holds ${leaked.slice(0, 3).join(', ')}`)
+      // presses 1–9: what the default build (no key) shows after the same presses, and nothing else
+      const plain = await openPage(ctx, home.path, { width, init: [instrument] })
+      let off
+      try {
+        await plain.page.waitForSelector('button[data-name]', { timeout: 5000 })
+        if (!phone) await hover(plain.page)
+        off = await pressTrace(plain.page, 9, { tap: phone })
+      } finally {
+        await plain.close()
+      }
       if (!phone) await hover(p)
-      await pressName(p, 2, { tap: phone })
+      const on = await pressTrace(p, 9, { tap: phone })
+      const odd = on.findIndex((x, i) => x !== off[i])
+      if (odd >= 0) c.fail('N', `${tag}: press ${odd + 1} differs from the egg off: ${on[odd].slice(0, 400)} (off: ${off[odd].slice(0, 400)})`)
       let s = await st()
-      if (s.egg) c.fail('N', `${tag}: something shows after 2 presses (${s.egg})`)
-      await pressName(p, 1, { tap: phone })
-      s = await st()
-      if (s.egg !== 'hint' || !/7 more/.test(s.eggText) || s.pips !== 3) c.fail('N', `${tag}: after 3 presses the hint reads "${s.eggText}" with ${s.pips} pips (want "7 more…", 3)`)
-      await pressName(p, 6, { tap: phone })
-      s = await st()
-      if (s.egg !== 'hint' || !/1 more/.test(s.eggText)) c.fail('N', `${tag}: after 9 presses: ${s.egg} "${s.eggText}"`)
+      if (s.egg) c.fail('N', `${tag}: presses 1–9 show "${s.egg}" (${s.eggText})`)
+      if (s.media || s.clips || s.contexts) c.fail('N', `${tag}: presses 1–9 made a sound`)
       if (s.stored.egg === '1') c.fail('N', `${tag}: found after 9 presses`)
       if (reqs.some((u) => u.startsWith(EGG_ROUTE))) c.fail('N', `${tag}: the manifest was fetched before the 10th press`)
       // the tenth: found, obvious, remembered, a trophy, and only now the manifest
@@ -625,10 +653,12 @@ async function ruleN(ctx, info, c) {
       else if (got.status() !== 200) c.fail('N', `${tag}: the manifest answered the page ${got.status()}`)
       if (s.media) c.fail('N', `${tag}: a clip played before the first play`)
       if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (found): ${x}`)
+      await sleep(1600) // past the quiet window after the find
       // presses 11–21 play recordings 1–11, in order, through one <audio>; a press mid-clip hands over
       const order = []
       for (let i = 0; i < blowAt; i++) {
-        await pressName(p, 1, { tap: phone, gap: 0 })
+        // the second press is a double: the extra one lands inside the clip's quiet start
+        await pressName(p, i === 1 ? 2 : 1, { tap: phone, gap: i === 1 ? 80 : 0 })
         const want = `${i + 1} / ${total}`
         await p.waitForFunction((w) => document.querySelector('[data-name-count]')?.textContent.trim() === w && document.querySelector('[data-name-egg="playing"]'), want, { timeout: 4000 }).catch(() => {})
         s = await st()
@@ -646,7 +676,7 @@ async function ruleN(ctx, info, c) {
           const loudText = await p.evaluate(() => document.querySelector('[data-name-caption]')?.textContent ?? '')
           if (loudText !== egg.clips[10].caption) c.fail('N', `${tag}: clip 11 shows "${loudText}"`)
         }
-        await sleep(150)
+        await sleep(650)
       }
       const want = ids.slice(0, blowAt).map((_, i) => srcOf(i))
       if (order.join() !== want.join()) c.fail('N', `${tag}: played ${order.map((x, i) => (x === want[i] ? i + 1 : `?${x?.slice(-6)}`)).join(', ')} (want 1–${blowAt} in order)`)
@@ -716,6 +746,31 @@ async function ruleN(ctx, info, c) {
       await o.close()
     }
   }
+  // clicking past ten: 13 fast presses give the find and no further; then one press plays clip 1
+  for (const width of [1440, 390]) {
+    const tap = width < 600
+    const tag = `fixture ${home.path} @${width} fast presses`
+    const o = await openPage(fx, home.path, { width, init: [instrument] })
+    const p = o.page
+    try {
+      await p.waitForSelector('button[data-name]', { timeout: 5000 })
+      await pressName(p, 13, { tap, gap: 80 })
+      let s = await p.evaluate(NAME_STATE)
+      // (at most recording 1, should a loaded machine stretch the presses past the window)
+      if (!(s.egg === 'found' || s.count === `1 / ${total}`) || s.media > 1) c.fail('N', `${tag}: 13 fast presses show ${s.egg} "${s.count}", ${s.media} plays (want the find, at most recording 1)`)
+      if (!s.media) {
+        await sleep(1600)
+        await pressName(p, 1, { tap, gap: 400 })
+        s = await p.evaluate(NAME_STATE)
+        if (s.count !== `1 / ${total}` || s.clipSrc !== srcOf(0)) c.fail('N', `${tag}: after the window, a press shows ${s.egg} "${s.count}" (want recording 1)`)
+      }
+      if (o.errors.length) c.fail('N', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('N', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
   // a returning finder on a desktop: hovering opens it at "press again", the press plays 1, and a set Mute shows the muted line
   {
     const tag = `fixture ${home.path} @1440 returning`
@@ -756,22 +811,22 @@ async function ruleN(ctx, info, c) {
       const st = () => p.evaluate(NAME_STATE)
       await pressName(p, 8, { tap: true })
       await sleep(4600)
-      let s = await st()
-      if (s.egg) c.fail('N', `${tag}: the hint stayed after a 4s pause (${s.eggText})`)
+      // 8, the pause, then 2: ten in all, but the count started again; 8 more make the new run's ten
       await pressName(p, 2, { tap: true })
-      s = await st()
-      if (s.egg) c.fail('N', `${tag}: the count did not start again after the pause (${s.eggText})`)
+      let s = await st()
+      if (s.egg || s.stored.egg === '1') c.fail('N', `${tag}: the count did not start again after a 4s pause (${s.eggText})`)
       await pressName(p, 8, { tap: true })
       s = await st()
       if (s.egg !== 'found') c.fail('N', `${tag}: 10 presses after the pause did not find it (${s.egg})`)
       if (s.moving) c.fail('N', `${tag}: the find moves under reduced motion`)
+      await sleep(1600)
       await pressName(p, 1, { tap: true, gap: 400 })
       s = await st()
       if (s.egg !== 'playing') c.fail('N', `${tag}: no playing state (${s.egg})`)
       if (s.moving) c.fail('N', `${tag}: the meter moves under reduced motion`)
       if (new Set(s.barHeights).size < 2) c.fail('N', `${tag}: no still meter under reduced motion (${s.barHeights.join('/')}px)`)
       // straight to the blow: a press per clip, each handing over to the next
-      for (let i = 1; i < blowAt; i++) await pressName(p, 1, { tap: true, gap: 250 })
+      for (let i = 1; i < blowAt; i++) await pressName(p, 1, { tap: true, gap: 700 })
       await untilDone(p)
       await pressName(p, 1, { tap: true, gap: 0 })
       await p.waitForSelector('[data-egg-stage]', { timeout: 4000 })
@@ -1217,7 +1272,7 @@ const rule = (id, title, more = []) => ({
 
 const rules = [
   rule('20', 'No AudioContext and no media on load; the Lab\'s cues peak ≤ 0.08; no hover sound'),
-  rule('N', 'The name: आहिल · اءحل, no button; no key, no egg, routes 404; with the fixture\'s 13 sealed clips, 10 presses find it (hint from the 3rd) and only then fetch the manifest, 1–11 play in order through one <audio> with noindex headers, the blow leaves one control, Escape and Back restore, the finale ends on a whole /lab; Mute says so; reduced motion fades', ['fixture']),
+  rule('N', 'The name: आहिल · اءحل, no button; no key, no egg, routes 404; with the fixture\'s 13 sealed clips, 10 presses find it (nothing shows before, as with no key) and only then fetch the manifest, 1–11 play in order through one <audio> with noindex headers, the blow leaves one control, Escape and Back restore, the finale ends on a whole /lab; Mute says so; reduced motion fades', ['fixture']),
   rule('S', 'The Sound menu is the canvas\'s 292 × 417 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged'),
   rule('23', 'A stored "on" never resumes, not even on the first gesture'),
   rule('24', 'The menu never covers the column beside the rail; closes outside, and on a phone on a pick, a scroll, Esc and a tap outside'),
