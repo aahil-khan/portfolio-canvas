@@ -3,7 +3,7 @@ import { GitConflict, type Git, type LogEntry, type TreeEntry } from './github.t
 import { blockedByTree, checkPath, isBodyPath } from './paths.ts'
 import { validateSet } from './rules.ts'
 import type { Issue } from './schema.ts'
-import { sniff } from './sniff.ts'
+import { IMAGE_KINDS, sniff } from './sniff.ts'
 
 /**
  * What the editor can do to the repo: read the content, save a file, upload a picture, list and
@@ -251,7 +251,7 @@ export async function upload(git: Git, bytes: Uint8Array, target: UploadTarget, 
   if (bytes.length > (pdf ? MAX_PDF : MAX_IMAGE))
     return { ok: false, status: 413, message: `Too big — the limit is ${pdf ? 10 : 5} MB` }
   const kind = sniff(bytes)
-  if (!kind || (kind === 'pdf') !== pdf)
+  if (!kind || (pdf ? kind !== 'pdf' : !IMAGE_KINDS.has(kind)))
     return { ok: false, status: 415, message: pdf ? 'That is not a PDF' : 'Only PNG, JPEG or WebP pictures' }
 
   const { head, byPath, publicFiles } = await snapshot(git)

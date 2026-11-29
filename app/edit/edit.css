@@ -878,3 +878,12 @@ textarea.ed-input {
     display: none;
   }
 }
+.ed-lab-settings {
+  display: grid;
+  gap: 18px;
+}
+.ed-label.ed-mono {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8125rem;
+}

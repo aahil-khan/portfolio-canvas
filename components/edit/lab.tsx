@@ -315,7 +315,7 @@ function Figures({ figures, onChange, meta, ctx }: { figures: Obj; onChange: (f:
 function Settings({ lab, onChange }: { lab: Obj; onChange: (l: Obj) => void }) {
   const copy = Object.entries(obj(lab.copy))
   return (
-    <div className="ed-panel">
+    <div className="ed-panel ed-lab-settings">
       <label className="ed-field ed-field--check" data-lab-public>
         <input
           type="checkbox"
