@@ -197,3 +197,10 @@ test('revert refuses a commit that also changed code', async () => {
   assert.match(!r.ok ? r.message : '', /code/)
   assert.ok(git.has('components/x.tsx'))
 })
+
+test('an audio file is never accepted as a picture', async () => {
+  const git = seeded()
+  const wav = Uint8Array.from([...'RIFF'].map((c) => c.charCodeAt(0)).concat([36, 0, 0, 0], [...'WAVEfmt '].map((c) => c.charCodeAt(0)), [16, 0, 0, 0]))
+  const r = await upload(git, wav, { dir: 'work', slug: 'x' })
+  assert.equal(!r.ok && r.status, 415)
+})

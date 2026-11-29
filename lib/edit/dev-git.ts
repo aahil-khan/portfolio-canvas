@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { FILES } from '../../content/schema/index.ts'
+import { FILES, LAB_BODY_DIR, LAB_STUDY_DIR } from '../../content/schema/index.ts'
 import { fakeGit, type FakeGit } from './fake-github.ts'
 
 /**
- * The in-memory repo behind `EDIT_DEV_FAKE`: a copy of this working tree's content and public/
+ * The in-memory repo behind `EDIT_DEV_FAKE`: a copy of this working tree's content, the Lab's
+ * bodies and study boards, and public/
  * taken on first use. Saves land here and vanish on restart — nothing is written to disk.
  */
 
@@ -27,7 +28,8 @@ export function devGit(): FakeGit {
   const root = process.cwd()
   const files: Record<string, Uint8Array> = {}
   for (const f of FILES) files[f.path] = readFileSync(path.join(/*turbopackIgnore: true*/ root, f.path))
-  for (const abs of walk(path.join(/*turbopackIgnore: true*/ root, 'public'))) files[path.relative(root, abs).split(path.sep).join('/')] = readFileSync(abs)
+  for (const dir of ['public', LAB_BODY_DIR, LAB_STUDY_DIR])
+    for (const abs of walk(path.join(/*turbopackIgnore: true*/ root, dir))) files[path.relative(root, abs).split(path.sep).join('/')] = readFileSync(abs)
   git = fakeGit(files)
   return git
 }

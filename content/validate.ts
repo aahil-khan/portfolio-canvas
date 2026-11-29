@@ -1,21 +1,13 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
-import { validateSet } from '../lib/edit/rules.ts'
+import { readContentSet } from '../lib/edit/disk.ts'
+import { validateAll } from '../lib/edit/rules.ts'
 import { loadSet } from '../lib/lab/content.ts'
 import { parseBody } from '../lib/lab/markdown/pipeline.ts'
 import { formatLabIssue, validateLabSets } from '../lib/lab/validate-sets.ts'
 import { apps, dockLayout, externalApps } from './apps'
 import { props } from './props'
-import type { ContentSet } from './schema/index.ts'
-import archive from './data/archive.json' with { type: 'json' }
-import experience from './data/experience.json' with { type: 'json' }
-import now from './data/now.json' with { type: 'json' }
-import profile from './data/profile.json' with { type: 'json' }
-import projects from './data/projects.json' with { type: 'json' }
-import site from './data/site.json' with { type: 'json' }
-import stack from './data/stack.json' with { type: 'json' }
-import writing from './data/writing.json' with { type: 'json' }
 
 /**
  * Content checks that types can't express.
@@ -25,15 +17,13 @@ import writing from './data/writing.json' with { type: 'json' }
  * rendering a blank card in production. In dev it re-runs on every recompile, so you find out
  * the moment you save.
  *
- * The editable content (`content/data/`) is checked by `validateSet` — the same function `/edit`
- * runs before it commits, so a save that passes there passes here. What stays below is the
- * content only code edits: the dock and the desk notes. The Lab's content (`content/data/lab*.json`
- * and the demo set) is checked by `validateLab`, over both sets.
+ * The editable content (`content/data/`, and the real Lab set with its bodies) is checked by
+ * `validateSet`'s rules — the same function `/edit` runs before it commits, so a save that passes
+ * there passes here. The demo set, which `/edit` never writes, is checked by `validateLab` through
+ * `validateLabSets`. What stays below is the content only code edits: the dock and the desk notes.
  */
 
 const PUBLIC = path.join(process.cwd(), 'public')
-
-const SET: ContentSet = { profile, projects, experience, archive, now, writing, stack, site }
 
 let done = false
 
@@ -42,12 +32,13 @@ export function validateContent(): void {
   done = true
   const errors: string[] = []
 
-  for (const { path: at, message } of validateSet(SET, (p) => existsSync(path.join(PUBLIC, p.slice(1)))))
-    errors.push(`content/data/${at}: ${message}`)
+  const { issues, warnings } = validateAll(readContentSet(process.cwd()), (p) => existsSync(path.join(PUBLIC, p.slice(1))))
+  for (const { path: at, message, file } of issues) errors.push(`${file ?? 'content/data'}: ${at}: ${message}`)
+  // a warning (a real link with no unfurl yet) is printed and never fails the build
+  for (const w of warnings) console.warn(`Lab content warning: ${w.file}: ${w.path}: ${w.message}`)
 
-  // the Lab: both sets, real and demo, whichever is active. A warning (a real link with no unfurl
-  // yet) is printed and never fails the build
-  for (const i of validateLabSets()) {
+  // the demo set, whichever is active
+  for (const i of validateLabSets({ sets: ['demo'] })) {
     if (!i.warning) errors.push(formatLabIssue(i))
     else console.warn(`Lab content warning: ${formatLabIssue(i)}`)
   }

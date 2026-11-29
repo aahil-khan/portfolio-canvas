@@ -81,6 +81,12 @@ test('a link may go to the web, a page here or a heading; any other scheme is re
   assert.equal(ok.error, undefined)
 })
 
+test('a link that browsers read as another host (/\\x.com, //x.com) is refused, not taken for a /path', () => {
+  const [backslash, slashes] = render(['[x](/\\x.com)', '[x](//x.com)'])
+  assert.match(backslash.error ?? '', /not http\(s\)/)
+  assert.match(slashes.error ?? '', /not http\(s\)/)
+})
+
 test('raw HTML renders as text, inline and as a block', () => {
   const h = html('Bold <b>this</b>.\n\n<script>alert(1)</script>\n')
   assert.match(h, /Bold &lt;b&gt;this&lt;\/b&gt;\./)
