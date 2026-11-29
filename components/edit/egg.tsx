@@ -102,12 +102,12 @@ export function EggEditor({ onSaved, onDirty, slot }: { onSaved: (commit: string
     await load()
   }
 
-  if (!state) return <p className="ed-muted">{note?.text ?? editCopy.loading}</p>
+  if (!state) return <p className="ed-muted ed-egg">{note?.text ?? editCopy.loading}</p>
 
   return (
-    <div className="ed-egg">
+    <section className="ed-egg" aria-labelledby="ed-egg-title">
       <div className="ed-head">
-        <h2>{E.title}</h2>
+        <h3 id="ed-egg-title">{E.title}</h3>
         <span className="ed-help">{E.lede}</span>
       </div>
       {!state.key ? (
@@ -221,7 +221,7 @@ export function EggEditor({ onSaved, onDirty, slot }: { onSaved: (commit: string
           <Add base={state.base} blocked={dirty} onAdded={async (commit) => (onSaved(commit), await load())} />
         </>
       )}
-    </div>
+    </section>
   )
 }
 

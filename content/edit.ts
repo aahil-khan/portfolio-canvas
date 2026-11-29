@@ -170,8 +170,7 @@ export const editCopy = {
   },
 
   egg: {
-    nav: 'Easter egg',
-    title: 'Easter egg',
+    title: 'The name egg: your recordings',
     lede: 'The recordings your name in the Lab plays after ten presses, in order. They are committed encrypted: captions and audio never reach the repo in the clear.',
     noKey: 'The server has no LAB_EGG_KEY, so the recordings cannot be opened here. Add it to the site’s environment on Vercel, then reload.',
     empty: 'No recordings yet, so the easter egg is off. Add one below.',

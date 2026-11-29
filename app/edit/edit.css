@@ -987,3 +987,13 @@ textarea.ed-input {
 .ed-egg__issues {
   white-space: normal;
 }
+/* a section of the Easter eggs tab, under the portrait egg's fields */
+.ed-egg {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: var(--ed-bw) solid var(--ed-border);
+}
+.ed-egg .ed-head h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}

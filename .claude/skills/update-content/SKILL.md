@@ -112,7 +112,7 @@ effects) are committed only sealed (AES-256-GCM) in `content/lab/egg/`, and are 
 else: not under `public/`, not in `lab.json`, not in a PR body, a commit message or a screenshot
 that goes to GitHub. `check:lab` rule EG fails if one reaches a built page or chunk.
 
-Aahil edits them himself in **`/edit` → Easter egg** (listen, add, remove, reorder, captions,
+Aahil edits them himself in **`/edit` → Easter eggs**, under the portrait egg (listen, add, remove, reorder, captions,
 flags; it needs `LAB_EGG_KEY` on Vercel too, and says so when it is missing). The browser levels,
 trims and encodes an upload there the way `npm run egg` does, and each save is one commit of `.bin`
 files. Locally: `EDIT_DEV_FAKE=1 EDIT_DEV_EGG=fixture LAB_EGG_KEY=$(cat
