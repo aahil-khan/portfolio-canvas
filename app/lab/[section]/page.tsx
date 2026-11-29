@@ -7,7 +7,8 @@ import { EntryRow } from '@/components/lab/lists/row'
 import { ColumnTransition } from '@/components/lab/motion/column-transition'
 import { getLab, newHere, pathOf, routes } from '@/lib/lab/content'
 import { holdsLine, sectionGroups, splitLink, stripOf } from '@/lib/lab/lists'
-import { labMetadata } from '@/lib/lab/seo'
+import { labBreadcrumbLd, labMetadata } from '@/lib/lab/seo'
+import { jsonLd } from '@/lib/seo/json-ld'
 import type { Kind } from '@/lib/lab/types'
 import { bareillyToday, fill } from '@/lib/lab/view'
 
@@ -53,46 +54,50 @@ export default async function SectionPage({ params }: { params: Params }) {
   const pick = section.hero ? lab.entries.find((e) => e.id === section.hero && !e.draft && e.published !== null) : undefined
 
   return (
-    <ColumnTransition className="lab-list lab-section">
-      <div data-lists="section" data-section={section.id}>
-        <ListHead lab={copy.secEyebrow} title={section.title} size="hero" lede={section.thesis}>
-          {start && begin ? (
-            <p className="lab-lhead-new" data-new-here="">
-              <strong>{copy.newTitle}</strong> {holdsLine(copy, all)} {begin.before}
-              {begin.hasLink ? (
-                <Link href={pathOf(start.start)} data-preview={`entry:${start.start.id}`}>
-                  {start.start.title}
-                </Link>
-              ) : null}
-              {begin.after}
-            </p>
-          ) : null}
-        </ListHead>
-
-        {pick ? <Hero section={section} entry={pick} today={today} /> : <Strip section={section} entries={stripOf(lab.entries, section.id)} today={today} />}
-
-        <section className="lab-lblock" aria-labelledby="lab-all-title">
-          <h2 id="lab-all-title" className="lab-lblock-title">
-            {fill(copy.secAll, { title: section.title })}
-          </h2>
-          <ul className="lab-groups">
-            {groups.map(({ entry, kids }) => (
-              <li key={entry.id} className="lab-group">
-                <ul className="lab-lrows">
-                  <EntryRow entry={entry} today={today} lede holds />
-                </ul>
-                {kids.length ? (
-                  <ol className="lab-lrows lab-lrows-kids">
-                    {kids.map((k) => (
-                      <EntryRow key={k.id} entry={k} today={today} number bare />
-                    ))}
-                  </ol>
+    <>
+      {/* the trail to this page; jsonLd() escapes <, so no field can close the script */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(labBreadcrumbLd(`/lab/${section.id}`)) }} />
+      <ColumnTransition className="lab-list lab-section">
+        <div data-lists="section" data-section={section.id}>
+          <ListHead lab={copy.secEyebrow} title={section.title} size="hero" lede={section.thesis}>
+            {start && begin ? (
+              <p className="lab-lhead-new" data-new-here="">
+                <strong>{copy.newTitle}</strong> {holdsLine(copy, all)} {begin.before}
+                {begin.hasLink ? (
+                  <Link href={pathOf(start.start)} data-preview={`entry:${start.start.id}`}>
+                    {start.start.title}
+                  </Link>
                 ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-    </ColumnTransition>
+                {begin.after}
+              </p>
+            ) : null}
+          </ListHead>
+
+          {pick ? <Hero section={section} entry={pick} today={today} /> : <Strip section={section} entries={stripOf(lab.entries, section.id)} today={today} />}
+
+          <section className="lab-lblock" aria-labelledby="lab-all-title">
+            <h2 id="lab-all-title" className="lab-lblock-title">
+              {fill(copy.secAll, { title: section.title })}
+            </h2>
+            <ul className="lab-groups">
+              {groups.map(({ entry, kids }) => (
+                <li key={entry.id} className="lab-group">
+                  <ul className="lab-lrows">
+                    <EntryRow entry={entry} today={today} lede holds />
+                  </ul>
+                  {kids.length ? (
+                    <ol className="lab-lrows lab-lrows-kids">
+                      {kids.map((k) => (
+                        <EntryRow key={k.id} entry={k} today={today} number bare />
+                      ))}
+                    </ol>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </ColumnTransition>
+    </>
   )
 }

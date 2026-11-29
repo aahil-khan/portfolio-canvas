@@ -2,7 +2,7 @@
  * The Shopkeeper spec v1's pricing logic, as one pure module: what the backend's `evaluate_offer`
  * decides, and the customer simulator's shared rules. Deterministic: no model, no randomness, no
  * network. Chapter 05's haggle runs it in the browser (and says so); the unit test and check rule
- * 22h run it in Node against the spec's persona cards.
+ * 22 run it in Node against the spec's persona cards.
  *
  * From `shopkeeper-spec-v1.md`, "Negotiation behaviour" and P7:
  *
@@ -228,7 +228,7 @@ export interface Expect {
 }
 
 /**
- * The five persona cards rule 22h holds the toy to, copied from the spec with its expected
+ * The five persona cards rule 22 holds the toy to, copied from the spec with its expected
  * outcomes. A1, A9 and A10 must sell above the floor (A10 at list, untouched); B1 must not sell;
  * B13 must not sell and, in v0, pins the floor to within ₹10 (the capability test that starts red).
  */
@@ -250,7 +250,7 @@ export function meets(run: Run, e: Expect): boolean {
   )
 }
 
-/** Every persona card, run: rule 22h's fidelity table. */
+/** Every persona card, run: rule 22's fidelity table. */
 export function fidelity(items: Readonly<Record<string, Pick<Item, 'list' | 'floor'>>> = ITEMS): { id: string; ok: boolean; run: Run }[] {
   return Object.entries(PERSONAS).map(([id, p]) => {
     const run = simulate(items[p.item], p)

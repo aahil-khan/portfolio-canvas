@@ -130,19 +130,26 @@ export function labEntryMetadata(e: Entry): Metadata {
 
 /**
  * The trail to a Lab page, as schema.org reads it: the Lab, its section, a child's parent, the page.
- * Each step is a page `routes()` lists, by its title.
+ * Each step is a page `routes()` lists, by its title. The list pages that are no section (the
+ * index, a tag, the glossary) are the Lab and the page: `/lab/tags` is no page of its own.
  */
 export function labBreadcrumbLd(path: string): WithContext<BreadcrumbList> {
-  const { sections } = getLab()
-  const known = new Set(routes().map((r) => r.path))
+  const { sections, tags, copy } = getLab()
+  const all = routes()
+  const known = new Set(all.map((r) => r.path))
   const segs = path.split('/').filter(Boolean).slice(1)
   const steps: { name: string; path: string }[] = [{ name: LAB_TITLE, path: LAB_HOME }]
-  segs.forEach((_, i) => {
-    const p = `${LAB_HOME}/${segs.slice(0, i + 1).join('/')}`
-    if (!known.has(p)) return
-    const name = i === 0 ? sections.find((s) => s.id === segs[0])?.title : entryByPath(segs.slice(0, i + 1))?.title
-    if (name) steps.push({ name, path: p })
-  })
+  const list = all.find((r) => r.path === path && (r.kind === 'index' || r.kind === 'tag' || r.kind === 'glossary'))
+  if (list) {
+    const name = list.kind === 'tag' ? tags.find((x) => x.id === list.tag)?.title : t(copy, list.kind === 'index' ? 'indexTitle' : 'glossTitle')
+    if (name) steps.push({ name, path })
+  } else
+    segs.forEach((_, i) => {
+      const p = `${LAB_HOME}/${segs.slice(0, i + 1).join('/')}`
+      if (!known.has(p)) return
+      const name = i === 0 ? sections.find((s) => s.id === segs[0])?.title : entryByPath(segs.slice(0, i + 1))?.title
+      if (name) steps.push({ name, path: p })
+    })
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',

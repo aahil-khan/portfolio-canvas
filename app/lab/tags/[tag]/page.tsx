@@ -5,7 +5,8 @@ import { EntryRow } from '@/components/lab/lists/row'
 import { ColumnTransition } from '@/components/lab/motion/column-transition'
 import { getLab, routes } from '@/lib/lab/content'
 import { counted, tagged } from '@/lib/lab/lists'
-import { labMetadata } from '@/lib/lab/seo'
+import { labBreadcrumbLd, labMetadata } from '@/lib/lab/seo'
+import { jsonLd } from '@/lib/seo/json-ld'
 import { bareillyToday, fill } from '@/lib/lab/view'
 
 /** One tag: `/lab/tags/<tag>` (API.md §3), for every tag at least one entry carries. */
@@ -50,30 +51,34 @@ export default async function TagPage({ params }: { params: Params }) {
   const others = tags.filter((t) => t.id !== tag.id && used.has(t.id))
   const rest = copy.tagEyebrow.startsWith(copy.secEyebrow) ? copy.tagEyebrow.slice(copy.secEyebrow.length) : ''
   return (
-    <ColumnTransition className="lab-list lab-tag">
-      <div data-lists="tag" data-tag={tag.id}>
-        <ListHead lab={copy.secEyebrow} eyebrow={rest} title={tag.title} lede={lede(copy, rows.length, tag.title)}>
-          {tag.about ? <p className="lab-lhead-new">{tag.about}</p> : null}
-        </ListHead>
-        <ul className="lab-lrows lab-lrows-tag">
-          {rows.map((e) => (
-            <EntryRow key={e.id} entry={e} today={today} lede />
-          ))}
-        </ul>
-        {others.length ? (
-          <p className="lab-other-tags">
-            <span className="meta">{copy.tagOthers}</span>{' '}
-            {others.map((t, i) => (
-              <span key={t.id}>
-                {i ? ', ' : null}
-                <a href={`/lab/tags/${t.id}`} data-preview={`tag:${t.id}`}>
-                  {t.title}
-                </a>
-              </span>
+    <>
+      {/* the trail to this page; jsonLd() escapes <, so no field can close the script */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(labBreadcrumbLd(`/lab/tags/${tag.id}`)) }} />
+      <ColumnTransition className="lab-list lab-tag">
+        <div data-lists="tag" data-tag={tag.id}>
+          <ListHead lab={copy.secEyebrow} eyebrow={rest} title={tag.title} lede={lede(copy, rows.length, tag.title)}>
+            {tag.about ? <p className="lab-lhead-new">{tag.about}</p> : null}
+          </ListHead>
+          <ul className="lab-lrows lab-lrows-tag">
+            {rows.map((e) => (
+              <EntryRow key={e.id} entry={e} today={today} lede />
             ))}
-          </p>
-        ) : null}
-      </div>
-    </ColumnTransition>
+          </ul>
+          {others.length ? (
+            <p className="lab-other-tags">
+              <span className="meta">{copy.tagOthers}</span>{' '}
+              {others.map((t, i) => (
+                <span key={t.id}>
+                  {i ? ', ' : null}
+                  <a href={`/lab/tags/${t.id}`} data-preview={`tag:${t.id}`}>
+                    {t.title}
+                  </a>
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </div>
+      </ColumnTransition>
+    </>
   )
 }

@@ -4,7 +4,8 @@ import { EntryRow } from '@/components/lab/lists/row'
 import { ColumnTransition } from '@/components/lab/motion/column-transition'
 import { getLab } from '@/lib/lab/content'
 import { byYear, kindCounts, kindLabel } from '@/lib/lab/lists'
-import { labMetadata } from '@/lib/lab/seo'
+import { labBreadcrumbLd, labMetadata } from '@/lib/lab/seo'
+import { jsonLd } from '@/lib/seo/json-ld'
 import { fill } from '@/lib/lab/view'
 
 export function generateMetadata() {
@@ -24,32 +25,36 @@ export default function IndexPage() {
   const n = years.reduce((s, y) => s + y.entries.length, 0)
   const kinds = kindCounts(years.flatMap((y) => y.entries)).map((k) => k.kind)
   return (
-    <ColumnTransition className="lab-list lab-index">
-      <div data-lists="index" data-index="">
-        <ListHead lab={copy.secEyebrow} title={copy.indexTitle} lede={n ? fill(copy.indexLede, { n }) : copy.listsIndexEmpty}>
-          {kinds.length > 1 ? (
-            <KindFilter
-              label={copy.indexFilter}
-              kinds={[['all', copy.indexAll], ...kinds.map((k): [string, string] => [k, kindLabel(copy, k)])]}
-              shown={{ template: copy.listsShown, one: copy.countOne, many: copy.countMany }}
-            />
-          ) : null}
-        </ListHead>
-        <div className="lab-years" data-years="">
-          {years.map(({ year, entries: rows }) => (
-            <section key={year} className="lab-lblock lab-year" data-year={year} aria-labelledby={`y-${year}`}>
-              <h2 id={`y-${year}`} className="lab-lblock-title lab-year-title">
-                {year}
-              </h2>
-              <ul className="lab-lrows">
-                {rows.map((e) => (
-                  <EntryRow key={e.id} entry={e} today={`${year}-01-01`} />
-                ))}
-              </ul>
-            </section>
-          ))}
+    <>
+      {/* the trail to this page; jsonLd() escapes <, so no field can close the script */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(labBreadcrumbLd('/lab/index')) }} />
+      <ColumnTransition className="lab-list lab-index">
+        <div data-lists="index" data-index="">
+          <ListHead lab={copy.secEyebrow} title={copy.indexTitle} lede={n ? fill(copy.indexLede, { n }) : copy.listsIndexEmpty}>
+            {kinds.length > 1 ? (
+              <KindFilter
+                label={copy.indexFilter}
+                kinds={[['all', copy.indexAll], ...kinds.map((k): [string, string] => [k, kindLabel(copy, k)])]}
+                shown={{ template: copy.listsShown, one: copy.countOne, many: copy.countMany }}
+              />
+            ) : null}
+          </ListHead>
+          <div className="lab-years" data-years="">
+            {years.map(({ year, entries: rows }) => (
+              <section key={year} className="lab-lblock lab-year" data-year={year} aria-labelledby={`y-${year}`}>
+                <h2 id={`y-${year}`} className="lab-lblock-title lab-year-title">
+                  {year}
+                </h2>
+                <ul className="lab-lrows">
+                  {rows.map((e) => (
+                    <EntryRow key={e.id} entry={e} today={`${year}-01-01`} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
-      </div>
-    </ColumnTransition>
+      </ColumnTransition>
+    </>
   )
 }

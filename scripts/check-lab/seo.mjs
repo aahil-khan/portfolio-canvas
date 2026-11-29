@@ -11,7 +11,8 @@
  *     `og:description` its lede, and `og:url` and the canonical are the same absolute URL;
  *   - an entry is `og:type` article with its published time, and carries JSON-LD that parses, with no
  *     raw `<`: an Article (headline, url, datePublished, author, image = its card) and a
- *     BreadcrumbList whose items are absolute, numbered from 1, ending at the page.
+ *     BreadcrumbList whose items are absolute, numbered from 1, ending at the page;
+ *   - a section, the index, a tag and the glossary carry that BreadcrumbList too.
  * For every route `routes()` lists, a page or not yet (PR 9 builds sections): its card answers as
  * above, and while the Lab is hidden carries `X-Robots-Tag: noindex`.
  * From the build: every card is prerendered (in `prerender-manifest.json`), so `next/og` never runs on
@@ -33,6 +34,7 @@ const CARD_FILES = [
 ]
 const OG_DIR = 'lib/lab/og'
 const CARD_KINDS = new Set(['home', 'section', 'entry'])
+const LIST_KINDS = new Set(['index', 'tag', 'glossary'])
 
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
 function tags(html, name) {
@@ -45,6 +47,38 @@ function tags(html, name) {
 const metas = (html, key) => tags(html, 'meta').filter((m) => m.property === key || m.name === key).map((m) => m.content)
 const meta = (html, key) => metas(html, key)[0]
 const ldScripts = (html) => [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1])
+
+const canonical = (p) => new URL(p, SITE_URL).toString().replace(/\/$/, '')
+
+/** Every JSON-LD node on a page; a block holding a raw `<`, or one that does not parse, fails. */
+function ldNodes(html, where, fail) {
+  const nodes = []
+  for (const raw of ldScripts(html)) {
+    if (raw.includes('<')) fail.push(`${where}: a JSON-LD script holds a raw "<"`)
+    try {
+      const v = JSON.parse(raw)
+      nodes.push(...(Array.isArray(v) ? v : [v]))
+    } catch (err) {
+      fail.push(`${where}: JSON-LD does not parse (${err.message})`)
+    }
+  }
+  return nodes
+}
+
+/** The page's BreadcrumbList: absolute Lab URLs, numbered from 1, from the Lab to the page itself. */
+function crumbFails(nodes, where, url, fail) {
+  const crumbs = nodes.find((n) => n['@type'] === 'BreadcrumbList')
+  if (!crumbs) return fail.push(`${where} has no BreadcrumbList JSON-LD`)
+  const items = crumbs.itemListElement ?? []
+  if (crumbs['@context'] !== 'https://schema.org') fail.push(`${where}: the BreadcrumbList's @context is ${crumbs['@context']}`)
+  if (items.length < 2) fail.push(`${where}: the breadcrumbs have ${items.length} steps`)
+  items.forEach((it, i) => {
+    if (it['@type'] !== 'ListItem' || it.position !== i + 1 || !it.name) fail.push(`${where}: breadcrumb ${i + 1} is malformed`)
+    if (!String(it.item).startsWith(`${SITE_URL}/lab`)) fail.push(`${where}: breadcrumb ${i + 1} is ${it.item}, not an absolute Lab URL`)
+  })
+  if (items.at(-1)?.item !== url) fail.push(`${where}: the breadcrumbs end at ${items.at(-1)?.item}, not the page`)
+  if (items[0]?.item !== canonical('/lab')) fail.push(`${where}: the breadcrumbs start at ${items[0]?.item}, not the Lab`)
+}
 
 /** The PNG's own width and height, from its IHDR chunk. */
 function pngSize(buf) {
@@ -74,7 +108,6 @@ const seo = {
     const { labPublic } = ctx.visibility
     const { copy, sections } = getLab()
     const site = new URL(SITE_URL)
-    const canonical = (p) => new URL(p, SITE_URL).toString().replace(/\/$/, '')
     const bytes = async (p) => {
       const res = await fetch(ctx.base + p, { redirect: 'manual' })
       return { status: res.status, headers: res.headers, buf: Buffer.from(await res.arrayBuffer()) }
@@ -148,24 +181,17 @@ const seo = {
       if (wantDesc && meta(html, 'og:description') !== wantDesc) fail.push(`${where}: og:description is "${meta(html, 'og:description')}", not its lede "${wantDesc}"`)
       if (!meta(html, 'og:description')) fail.push(`${where} has no og:description`)
 
-      if (!e) continue
+      if (!e) {
+        // a section's breadcrumbs (the home has none: it is the trail's start)
+        if (section) crumbFails(ldNodes(html, where, fail), where, url, fail)
+        continue
+      }
       if (meta(html, 'og:type') !== 'article') fail.push(`${where}: og:type is ${meta(html, 'og:type')}, not article`)
       if (meta(html, 'article:published_time') !== e.published) fail.push(`${where}: article:published_time is ${meta(html, 'article:published_time')}, not ${e.published}`)
 
       // JSON-LD: an Article and a BreadcrumbList
-      const blocks = ldScripts(html)
-      const nodes = []
-      for (const raw of blocks) {
-        if (raw.includes('<')) fail.push(`${where}: a JSON-LD script holds a raw "<"`)
-        try {
-          const v = JSON.parse(raw)
-          nodes.push(...(Array.isArray(v) ? v : [v]))
-        } catch (err) {
-          fail.push(`${where}: JSON-LD does not parse (${err.message})`)
-        }
-      }
+      const nodes = ldNodes(html, where, fail)
       const article = nodes.find((n) => n['@type'] === 'Article')
-      const crumbs = nodes.find((n) => n['@type'] === 'BreadcrumbList')
       if (!article) fail.push(`${where} has no Article JSON-LD`)
       else {
         if (article['@context'] !== 'https://schema.org') fail.push(`${where}: the Article's @context is ${article['@context']}`)
@@ -175,20 +201,21 @@ const seo = {
         if (article.image !== og) fail.push(`${where}: the Article's image is ${article.image}, not its card`)
         if (article.author?.['@type'] !== 'Person' || !article.author?.name || article.author?.url !== SITE_URL) fail.push(`${where}: the Article has no Person author on ${SITE_URL}`)
       }
-      if (!crumbs) fail.push(`${where} has no BreadcrumbList JSON-LD`)
-      else {
-        const items = crumbs.itemListElement ?? []
-        if (crumbs['@context'] !== 'https://schema.org') fail.push(`${where}: the BreadcrumbList's @context is ${crumbs['@context']}`)
-        if (items.length < 2) fail.push(`${where}: the breadcrumbs have ${items.length} steps`)
-        items.forEach((it, i) => {
-          if (it['@type'] !== 'ListItem' || it.position !== i + 1 || !it.name) fail.push(`${where}: breadcrumb ${i + 1} is malformed`)
-          if (!String(it.item).startsWith(`${SITE_URL}/lab`)) fail.push(`${where}: breadcrumb ${i + 1} is ${it.item}, not an absolute Lab URL`)
-        })
-        if (items.at(-1)?.item !== url) fail.push(`${where}: the breadcrumbs end at ${items.at(-1)?.item}, not the page`)
-        if (items[0]?.item !== canonical('/lab')) fail.push(`${where}: the breadcrumbs start at ${items[0]?.item}, not the Lab`)
-      }
+      crumbFails(nodes, where, url, fail)
     }
-    notes.push(`${cards} cards (1200×630 PNG, prerendered) and ${pages} pages checked`)
+
+    // the list pages with no card of their own carry their breadcrumbs too
+    let lists = 0
+    for (const r of ctx.lab.routes.filter((x) => LIST_KINDS.has(x.kind))) {
+      const res = await ctx.get(r.path)
+      if (res.status !== 200) {
+        notYet.push(r.path)
+        continue
+      }
+      lists++
+      crumbFails(ldNodes(res.text, r.path, fail), r.path, canonical(r.path), fail)
+    }
+    notes.push(`${cards} cards (1200×630 PNG, prerendered) and ${pages} pages checked; breadcrumbs on ${lists} more list pages`)
     if (notYet.length) notes.push(`no page yet (PR 9) at ${notYet.join(', ')}: their cards are checked, their tags wait`)
     return { fail, notes }
   },

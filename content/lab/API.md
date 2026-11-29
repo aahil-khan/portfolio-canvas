@@ -112,7 +112,7 @@ in `npm run content:check`, and, from PR 14, on every `/edit` save. It runs over
 | `/lab` | the home | `home` |
 | `/lab/<section>` | a section | `section` |
 | `/lab/<section>/<slug>` | a top-level entry | `entry` |
-| `/lab/<section>/<parent>/<slug>` | a child: a chapter under its series, a note under its study | `entry` |
+| `/lab/<section>/<parent>/<slug>` | a child: a chapter under its series, a note under its study. Its route is `app/lab/[section]/[entry]/[child]`: `entry` is the parent's slug, `child` the child's | `entry` |
 | `/lab/index` | every entry, by year | `index` |
 | `/lab/tags/<tag>` | one tag | `tag` |
 | `/lab/glossary` | every term | `glossary` |
@@ -160,7 +160,14 @@ find things by these attributes, never by class names:
 | `[data-tool-log]`, `[data-num]` | text set in Space Mono |
 | `[data-annot]`, `time[datetime]` | text set in Caveat (with `[data-dot]`, the reading dot) |
 | `[data-demo-marker]` | the "Demo content" marker in the bar, only while demo is on |
-| `a[data-preview="<PreviewTarget>"]` | every link that previews: a plain server-rendered `<a>` with a real `href`. One delegated controller (PR 10) handles hover, focus and taps for the whole page |
+| `a[data-preview="<PreviewTarget>"]` | every link that previews: a plain server-rendered `<a>` with a real `href`. `<PreviewTarget>` is `entry:<id>`, `term:<id>`, `tag:<id>`, `ref:<key>` or `out:<url>` (§1). One delegated controller (PR 10, `components/lab/preview/delegate.ts`) handles hover, focus and taps for the whole page and for the links inside every open preview, which carry it too; an open window's `data-for` repeats its link's target |
+| `[data-needs-js]` | a control that only works with JavaScript (the theme picker, Aa, Sound, Copy link, an instrument's buttons): hidden under `@media (scripting: none)` (`lab.css`) |
+| `[data-no-js]` | what stands in for a `[data-needs-js]` control without JavaScript (the scenario browser's full list): hidden once scripting is enabled (`instruments.css`) |
+| `[data-instrument="<name>"]` | an instrument's frame, in a lead or a figure (PR 11): the figure's own `instrument` (`compare`, `spec-table`, `chart`, `schedule`, `haggle`, `scenarios`, `passk`, `before-after`), or a lead's (`board`, `progress`, `install`, `result`) |
+| `[data-draw="x\|y\|in\|pop"]` | a part of a lead that draws once on first view, from first paint (`instruments.css`, `components/lab/instruments/live.tsx`): `x` and `y` scale from 0 along that axis, `in` fades and rises, `pop` fades and scales up; its `--i` is its place in the 30ms stagger. Only inside `[data-lead]`, never under reduced motion or without JavaScript. A figure in the body carries it and does not draw |
+| `[data-instrument="haggle"]`'s hooks | the transcript's `li[data-who="you\|shop\|end"]` (`end`: the deal line, after a sale); in the agent's log, one `[data-round="<n>"][data-action="accept\|counter\|hold\|agreed"][data-price="<rupees>"]` per offer, as `lib/lab/haggle.ts` decided it; `[data-floor]`, the floor in the agent's context, there only in architecture A |
+| `html[data-door="in\|out\|back"]`, `html[data-door-vt]` | the door (PR 16, `lib/canvas/door.ts`, `door-boot.ts`): `in` on a Lab page entered through the door, `out` while the surface covers the canvas on the way out, `back` while it covers a canvas still restoring; `data-door-vt` (`out` or `back`) while a door transition runs. On the canvas, `[data-door-window]` is the Lab window's body, `a[data-door-link]` each link through the door, `[data-door-veil]` the surface |
+| `html[data-from="desk"]` | a Lab page while `lab.from` (§10) says the reader came from the canvas, written before first paint by the door's boot script in the root layout: Back to the desk shows in the bar |
 
 ## 6. Slot modules
 
@@ -209,7 +216,10 @@ DOM `CustomEvent`s dispatched on `document`, so lanes never import each other.
   (`14`…`22`), `data-aa-font` (`grotesk | serif | system`), `data-aa-leading`
   (`tight | normal | relaxed`), `data-aa-measure` (`narrow | comfortable | wide`) and
   `data-aa-layout` (`side | centred`). `lookBootScript` writes them before first paint; the Lab
-  layout renders it as the first thing in its tree, after the root layout's theme boot script.
+  layout renders it as the first thing in its tree, after the root layout's theme boot script,
+  through `<LookBoot/>` (`components/lab/look-boot.tsx`), a **client component**: `look.ts`
+  imports `lib/motion/reduced.ts`, whose hook cannot load in a Server Component. The inline
+  `<script>` is in the server's HTML either way, and React never runs it again after hydration.
   With JavaScript off none is written, and their absence reads as the defaults. React reads them
   only through `useSyncExternalStore(subscribeLook, getLookSnapshot, getLookServerSnapshot)`. The
   setters are `setLabTheme`, `setAa` and `resetAa`. For one visit, `?theme=<id>` (any of the 20)
@@ -254,7 +264,8 @@ change when it starts sending.
 | `canvas.station`, `canvas.ambience`, `canvas.masterVolume`, `canvas.ambienceVolume`, `canvas.uiVolume` | local | `lib/audio.ts`, `lib/ambience.ts` | the shared Sound menu |
 | `lab.theme` | local | `lib/lab/look.ts` | the Lab's theme, any of the 20 ids; absent means `lab-dark` |
 | `lab.aa` | local | `lib/lab/look.ts` | `{"size":14…22,"font":"grotesk\|serif\|system","leading":"tight\|normal\|relaxed","measure":"narrow\|comfortable\|wide","layout":"side\|centred"}`; a missing or bad field is its default |
-| `lab.from` | session | `lib/canvas/session.ts` (PR 16) | `desk` while the reader came from the canvas |
+| `lab.nameEgg` | local | `lib/lab/name-egg.ts` (PR 12) | `1` once this visitor found the easter egg on his name; the find is also `own-voice` in `canvas.eggs`. Which recording plays next is memory, for the visit |
+| `lab.from` | session | `lib/canvas/session.ts` (PR 16) | `desk` while the reader came from the canvas: written when a link in the canvas's Lab window is followed, read by the door's boot script (`html[data-from]`, §5), cleared once the desk is back |
 | `canvas.admitted` | session | `lib/admission.ts` | `1` once this tab passed the admission gate; never sent |
 
 The first build's `lab.look` and `lab.mode` are gone (27 Nov: one picker with every theme instead
@@ -288,6 +299,11 @@ export default {
 
 A rule no file defines, or one that returns `notBuilt`, is "not built". **`--require` turns "not
 built" into a failure**; without it, "not built" is reported and passes. A rule that throws fails.
+
+An id is defined once. A lane whose checks belong to another lane's rule exports them as functions,
+and that rule calls them: rule 22 (`lists.mjs`) runs `instruments.mjs`'s `leadChecks(ctx)` and
+`haggleChecks(ctx)`, and rule M (`previews.mjs`) runs `lists.mjs`'s `bandMotion(ctx)` and
+`instruments.mjs`'s `leadMotion(ctx)`. `instruments.mjs` defines no rule of its own.
 
 `ctx` gives every rule:
 

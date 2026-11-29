@@ -107,7 +107,7 @@ Lab's foundations PR), so later PRs never touch `package.json` or `package-lock.
 | `motion` | `components/lab/**` | `/lab/**` | `/`, `/canvas`, `/edit` |
 | `@floating-ui/react` | `components/lab/preview/**`, `components/lab/menus/**` | on demand only | `/`, `/canvas`, `/edit` |
 | `unified`, `remark-*`, `rehype-*`, `hast-*`, `mdast-*`, `micromark-*`, `shiki` | `lib/lab/markdown/**`, each file marked `import 'server-only'` | none | **any** client chunk |
-| `open-graph-scraper`, `sharp` | `scripts/` | none | anything in `app/` |
+| `open-graph-scraper`, `sharp` | `scripts/`; `sharp` also from `lib/lab/og/raster.ts` (`server-only`, build time only: `next/og` can't decode WebP, and every Lab card is prerendered) | none | anything in `app/` at request time |
 | `feed` | route handlers (`app/**/route.ts`) | none | any client chunk |
 | editor code | `app/edit`, `components/edit`, `lib/edit`, `app/api/edit` | `/edit` | every other page |
 
