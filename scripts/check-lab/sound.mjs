@@ -825,9 +825,17 @@ async function ruleN(ctx, info, c) {
       if (s.egg !== 'playing') c.fail('N', `${tag}: no playing state (${s.egg})`)
       if (s.moving) c.fail('N', `${tag}: the meter moves under reduced motion`)
       if (new Set(s.barHeights).size < 2) c.fail('N', `${tag}: no still meter under reduced motion (${s.barHeights.join('/')}px)`)
-      // straight to the blow: a press per clip, each handing over to the next
-      for (let i = 1; i < blowAt; i++) await pressName(p, 1, { tap: true, gap: 700 })
+      // on to the blow, a press per clip. No fixed gaps: a press in a clip's quiet start is ignored, so
+      // each waits for the clip before it to end (which lifts the guard), then for its own to start
       await untilDone(p)
+      for (let i = 1; i < blowAt; i++) {
+        await pressName(p, 1, { tap: true, gap: 0 })
+        const want = `${i + 1} / ${total}`
+        await p.waitForFunction((w) => document.querySelector('[data-name-count]')?.textContent.trim() === w, want, { timeout: 4000 }).catch(() => {})
+        s = await st()
+        if (s.count !== want) c.fail('N', `${tag}: the press for recording ${i + 1} shows ${s.egg} "${s.count}"`)
+        await untilDone(p)
+      }
       await pressName(p, 1, { tap: true, gap: 0 })
       await p.waitForSelector('[data-egg-stage]', { timeout: 4000 })
       await sleep(egg.clips[blowAt].blowFrom * 1000 + 700)
