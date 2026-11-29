@@ -109,7 +109,9 @@ const seo = {
     const { copy, sections } = getLab()
     const site = new URL(SITE_URL)
     const bytes = async (p) => {
-      const res = await fetch(ctx.base + p, { redirect: 'manual' })
+      // once more on a dropped keep-alive socket, as ctx.get does (it threw here after Lighthouse's runs)
+      const get = () => fetch(ctx.base + p, { redirect: 'manual' })
+      const res = await get().catch((e) => (e?.message === 'fetch failed' ? get() : Promise.reject(e)))
       return { status: res.status, headers: res.headers, buf: Buffer.from(await res.arrayBuffer()) }
     }
 

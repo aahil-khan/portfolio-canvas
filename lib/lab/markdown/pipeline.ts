@@ -201,6 +201,17 @@ export async function renderBody(md: string, ctx: BodyContext): Promise<ReactNod
 
   const order: string[] = []
   const usedIds = new Map<string, number>()
+  /** Only images after the first wait for the viewport: see `labImage`. */
+  let images = 0
+  /**
+   * A body that opens with an image: among its first three blocks, before any heading. The entry page
+   * renders the lede and a split marker ahead of the body (`components/lab/entry/body.tsx`), so an
+   * essay's opening figure is the third block. There it sits right under the title, the first
+   * screen's largest paint on a phone.
+   */
+  const top = tree.children as LabNode[]
+  const firstImage = top.findIndex((n) => n.type === 'labImage')
+  const opensWithImage = firstImage >= 0 && firstImage < 3 && !top.slice(0, firstImage).some((n) => n.type === 'heading')
   const hrefOf: Record<LinkTarget, (id: string) => string | null> = {
     entry: (id) => ctx.entryHref(id),
     term: (id) => ctx.termHref(id),
@@ -253,7 +264,13 @@ export async function renderBody(md: string, ctx: BodyContext): Promise<ReactNod
     labImage(state: State, node: LabImage) {
       // `data-zoom`: the image viewer (components/lab/viewer) opens it full size. Only an attribute, so
       // with JavaScript off the image is just an image, and nothing about it looks pressable.
-      const img = el('img', { src: node.src, width: node.w, height: node.h, alt: node.alt, loading: 'lazy', decoding: 'async', dataZoom: '' }, [])
+      // The first is never lazy: on a phone an essay's first figure is often on the first screen, its
+      // largest paint, and `loading="lazy"` held it back until layout (Lighthouse, plan PR 17). It
+      // jumps the queue (`fetchpriority="high"`) only when it opens the body, right under the title;
+      // anywhere lower it keeps the browser's normal image priority, behind the CSS and fonts.
+      const first = images++ === 0
+      const load = first ? (opensWithImage ? { fetchPriority: 'high' } : {}) : { loading: 'lazy' }
+      const img = el('img', { src: node.src, width: node.w, height: node.h, alt: node.alt, ...load, decoding: 'async', dataZoom: '' }, [])
       const caption = node.caption ? [el('figcaption', {}, state.all({ type: 'paragraph', children: node.caption as PhrasingContent[] }))] : []
       return el('figure', {}, [img, ...caption])
     },
