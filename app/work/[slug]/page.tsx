@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 
 import { DocBar, DocFoot } from '@/components/site/doc'
 import { Shots } from '@/components/site/shots'
+import { buildFor } from '@/lib/lab/doors'
 import { rich } from '@/lib/rich'
 import { profile, projects, site } from '@/content'
 import { jsonLd, projectLd } from '@/lib/seo/json-ld'
@@ -60,6 +61,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   if (!project) notFound()
 
   const back = { href: '/work', label: site.workPage.allWork }
+  // the Lab's write-up of this project, if a build there links to the same repo or site (and the Lab is public)
+  const lab = buildFor(project.links)
 
   const work = projectLd({
     name: project.name,
@@ -124,6 +127,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                   </a>
                 ))}
               </div>
+            ) : null}
+
+            {lab ? (
+              <p className="doc__lab" data-lab-door>
+                {/* a full page load: the Lab runs its own motion and look */}
+                <a href={lab.href}>
+                  {site.workPage.howBuilt} <span aria-hidden>→</span>
+                </a>
+              </p>
             ) : null}
           </aside>
         </div>

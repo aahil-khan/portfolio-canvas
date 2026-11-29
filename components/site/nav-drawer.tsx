@@ -23,7 +23,7 @@ import { site } from '@/content'
  * block for `position: fixed` descendants. Left in place, the drawer resolved `inset: 0` against
  * the 428×64 bar instead of the viewport and rendered as a small box in the corner.
  */
-export function NavDrawer() {
+export function NavDrawer({ lab = false }: { lab?: boolean }) {
   const [open, setOpen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -65,6 +65,8 @@ export function NavDrawer() {
     { href: '#skills', label: site.nav.skills },
     { href: '#experience', label: site.nav.experience },
     { href: '#work', label: site.nav.work },
+    // the Lab, a route rather than an anchor, in the same place as in the bar; only while it is public
+    ...(lab ? [{ href: '/lab', label: site.nav.lab, route: true }] : []),
     { href: '#contact', label: site.nav.contact },
   ]
 
@@ -111,7 +113,7 @@ export function NavDrawer() {
           >
             <nav aria-label={site.nav.sectionsLabel}>
               {links.map((l) => (
-                <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+                <a key={l.href} href={l.href} className={'route' in l ? 'nav-route' : undefined} onClick={() => setOpen(false)}>
                   {l.label}
                 </a>
               ))}

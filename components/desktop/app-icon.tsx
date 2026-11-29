@@ -148,6 +148,14 @@ const ICONS: Record<string, ReactElement<SVGProps<SVGSVGElement>>> = {
       <path d="M10 13h4" />
     </svg>
   ),
+  // a flask: the Lab, where things are tried
+  lab: (
+    <svg {...S}>
+      <path d="M9 3h6" />
+      <path d="M10 3v6.2L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.2V3" />
+      <path d="M7.2 15h9.6" />
+    </svg>
+  ),
   // arrow out of a box: external links
   external: (
     <svg {...S}>

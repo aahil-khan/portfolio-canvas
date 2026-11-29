@@ -61,6 +61,14 @@ export const INTENT = {
   close: 220,
 } as const
 
+/**
+ * The door between the canvas's Lab window and `/lab` (plan PR 16; DIRECTION "Motion"). The window
+ * grows from its screen rect to the screen in `morph`, then the two pages crossfade in `fade`:
+ * 560ms in all, and Back to the desk plays it in reverse. `app/desktop.css` and `app/lab/lab.css`
+ * hold the same numbers for the View Transition pseudo-elements, which CSS animates.
+ */
+export const DOOR = { morph: 380, fade: 180 } as const
+
 /** Under reduced motion every animation is opacity only, and none runs longer than this. */
 export const REDUCED = { maxDuration: 120 } as const
 

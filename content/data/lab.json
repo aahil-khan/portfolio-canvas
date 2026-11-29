@@ -314,7 +314,16 @@
     "soundMute": "Mute everything",
     "soundMixShow": "Show music, noise and interface levels",
     "soundMixHide": "Hide music, noise and interface levels",
-    "soundCredit": "Radio streams live from public stations; noise is made in your browser"
+    "soundCredit": "Radio streams live from public stations; noise is made in your browser",
+    "doorsWindowPrompt": "The Lab is where I write up what I study, build and try, as full pages.",
+    "doorsWindowMore": "Opening one takes you off the desk to a reading page; the desk stays exactly as you left it.",
+    "doorsWindowFront": "Or start at the Lab’s front page",
+    "doorsWindowAll": "All {n}",
+    "doorsWindowAllLabel": "All {n} in {section}",
+    "doorsWindowWayBack": "Every Lab page has Back to the desk at the top.",
+    "doorsWindowEmpty": "Nothing is written up yet. The front page says what is coming.",
+    "doorsBack": "Back to the desk",
+    "doorsBackHint": "Your windows are where you left them."
   },
   "sections": [],
   "tags": [],

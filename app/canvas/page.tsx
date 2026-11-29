@@ -3,7 +3,10 @@ import type { Metadata } from 'next'
 import { buildCards } from '@/components/apps/build-cards'
 import { Desktop } from '@/components/desktop/desktop'
 import { VisitPing } from '@/components/desktop/visit-ping'
-import { apps, dockLayout, externalApps, mobile, profile, site } from '@/content'
+import { externalApps, mobile, profile, site } from '@/content'
+import { labThemes } from '@/content/themes'
+import { DOOR_VEIL } from '@/lib/canvas/door-boot'
+import { deskApps as apps, deskLayout as dockLayout, labPublic } from '@/lib/lab/doors'
 import { validateContent } from '@/content/validate'
 import { consoleHelloScript } from '@/lib/console-hello'
 import { pageMeta } from '@/lib/seo/meta'
@@ -81,6 +84,20 @@ export default async function Page() {
       <script dangerouslySetInnerHTML={{ __html: consoleHelloScript }} />
       {/* counts the visit through the site's one admission gate, as `/` does */}
       <VisitPing />
+      {/*
+       * The door to the Lab (lib/canvas/door.ts): the surface the Lab window becomes on the way
+       * out, and covers the desk with on the way back until the session is restored. Lab Dark's
+       * ground, the Lab's default, so the crossfade into the Lab is ground to ground. The root
+       * layout's door boot script shows it before first paint when coming back.
+       */}
+      {labPublic ? (
+        <div
+          className="door-veil"
+          aria-hidden
+          {...{ [DOOR_VEIL]: '' }}
+          style={{ ['--door-ground' as string]: labThemes.find((t) => t.id === 'lab-dark')?.tokens.canvas }}
+        />
+      ) : null}
       <Desktop
         cards={await buildCards()}
         dock={dock}

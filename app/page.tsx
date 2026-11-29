@@ -12,6 +12,7 @@ import {
   Skills,
   Work,
 } from '@/components/site/sections'
+import { LabBand } from '@/components/site/lab-band'
 import { Cursor } from '@/components/desktop/cursor'
 import { VisitPing } from '@/components/desktop/visit-ping'
 import { profile } from '@/content'
@@ -84,6 +85,8 @@ export default function Page() {
         <Skills />
         <Experience />
         <Work />
+        {/* renders nothing while the Lab is hidden (lib/lab/doors.ts) */}
+        <LabBand />
         <Credentials />
         <Closer />
         <Foot />

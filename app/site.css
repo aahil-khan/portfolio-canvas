@@ -1932,3 +1932,127 @@ html:has(.site)::-webkit-scrollbar-thumb:hover {
   .site .themepick,
   .site .burger { display: none; }
 }
+
+/* ---------- the doors into the Lab (plan PR 16), each only while the Lab is public ----------
+ *
+ * From the approved PR 3 mockup (prototype/lab-v2b-extras, `site-nav` and `site-band`). */
+
+/* "Lab" in the nav is a route among in-page anchors. The only mark that it leaves the page is the
+   Lab's own outward corner and diagonal, drawn in CSS, which the anchors lack. */
+.site a.nav-route::after {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin-left: 0.3em;
+  vertical-align: 0.12em;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  background: linear-gradient(to bottom left, transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px), currentColor calc(50% + 0.75px), transparent calc(50% + 0.75px));
+}
+
+/* From the Lab, after Work. `/`'s frame and type; the handwritten dates are the Lab's. */
+.site .fromlab__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1.25rem clamp(1.5rem, 4vw, 3rem);
+  align-items: start;
+}
+.site .fromlab__list {
+  list-style: none;
+  margin: 0;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-hard);
+  padding: 0.5rem clamp(1.25rem, 3vw, 1.75rem);
+}
+.site .fromlab__list li + li { border-top: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.site .fromlab__row {
+  display: grid;
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  padding-block: 1rem;
+  align-items: baseline;
+  text-decoration: none;
+  color: var(--ink);
+}
+.site .fromlab__row time {
+  font: 500 1.375rem / 1 var(--font-door-hand), system-ui, sans-serif;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.site .fromlab__row b {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+.site .fromlab__row:hover b { text-decoration-color: var(--ink); }
+.site .fromlab__row span { grid-column: 2; color: var(--ink-subtle); font-size: 0.9375rem; }
+.site .fromlab__side h3 {
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-subtle);
+  font-weight: 500;
+  margin: 0.4rem 0 0.6rem;
+}
+.site .fromlab__secs { list-style: none; margin: 0; padding: 0; }
+.site .fromlab__secs li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 0.7rem;
+  border-top: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.site .fromlab__secs li:last-child { border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.site .fromlab__secs a { font-weight: 500; color: var(--ink); text-decoration: none; }
+.site .fromlab__secs a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.site .fromlab__secs span { color: var(--ink-subtle); font-size: 0.9375rem; white-space: nowrap; }
+.site .fromlab__all { margin-top: 1.4rem; }
+
+/* For AI agents, in the footer's row */
+.site .foot__agents { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .site .fromlab__grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .site .fromlab__row { grid-template-columns: 1fr; }
+  .site .fromlab__row span { grid-column: 1; }
+  .site .fromlab__secs li { min-height: 44px; align-items: center; }
+  .site .fromlab__secs a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* "How it was built", on a project page whose write-up is in the Lab: the side's links, framed
+   with the hard shadow, because it is the one link here that stays on the site */
+.site .doc__lab { margin-top: 1.25rem; }
+.site .doc__lab a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding-inline: 0.9rem;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  box-shadow: 3px 3px 0 0 var(--border);
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+.site .doc__lab a:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 0 var(--border); }
+
+/* With Lab in it the nav holds six links, and just above the drawer's breakpoint they no longer fit
+   at their full padding: the links wrapped to two lines from 821 to about 860px. */
+.site .bar nav a { white-space: nowrap; }
+@media (max-width: 960px) {
+  .site .bar nav a { padding-inline: 0.55rem; }
+}

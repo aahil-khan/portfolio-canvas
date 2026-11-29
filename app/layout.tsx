@@ -4,6 +4,7 @@ import localFont from 'next/font/local'
 import { profile } from '@/content'
 import { DEFAULT_THEME, themeCss } from '@/content/themes'
 import { themeBootScript } from '@/lib/theme'
+import { doorBootScript } from '@/lib/canvas/door-boot'
 import { mobileBootScript } from '@/lib/use-mobile'
 import { SITE_URL } from '@/lib/site'
 import { feedAlternate } from '@/lib/seo/meta'
@@ -62,11 +63,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     /*
-     * suppressHydrationWarning covers this element's own attributes, nothing deeper. Both boot
+     * suppressHydrationWarning covers this element's own attributes, nothing deeper. The boot
      * scripts below deliberately write to <html> before React hydrates — the theme one so a
      * remembered theme never flashes the default, the mobile one so a phone never flashes the
-     * canvas. React then finds attributes the server never sent and reports a mismatch it
-     * cannot patch up. The writes are the point, so the warning is what has to go.
+     * canvas, the door one so Back to the desk and the canvas's returning surface are there
+     * from the first frame. React then finds attributes the server never sent and reports a
+     * mismatch it cannot patch up. The writes are the point, so the warning is what has to go.
      */
     <html
       lang="en"
@@ -80,6 +82,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* runs before first paint, so a remembered theme never flashes the default first */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         <script dangerouslySetInnerHTML={{ __html: mobileBootScript }} />
+        {/* the door between the canvas and the Lab (lib/canvas/door-boot.ts); inert unless lab.from is set */}
+        <script dangerouslySetInnerHTML={{ __html: doorBootScript }} />
       </head>
       <body>{children}</body>
     </html>

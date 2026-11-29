@@ -13,6 +13,7 @@
     "skills": "Skills",
     "experience": "Experience",
     "work": "Work",
+    "lab": "Lab",
     "contact": "Contact",
     "desk": "The desk",
     "sectionsLabel": "Sections",
@@ -68,6 +69,13 @@
     "readMore": "Read the write-up",
     "shotPending": "No screenshot yet"
   },
+  "labBand": {
+    "eyebrow": "From the Lab",
+    "title": "The working, written up",
+    "lede": "Longer pages on what I study, build and try, including the parts that didn’t work.",
+    "sectionsLabel": "Sections",
+    "all": "Everything in the Lab"
+  },
   "credentials": {
     "eyebrow": "The rest of it",
     "title": "Education, awards, writing",
@@ -99,7 +107,8 @@
     "inspiredSurface": "ajvadlaseen.com",
     "inspiredSurfaceUrl": "https://ajvadlaseen.com",
     "inspiredSurfaceFor": "(type, borders, shadows)",
-    "inspiredRest": "Everything else is mine."
+    "inspiredRest": "Everything else is mine.",
+    "agents": "For AI agents"
   },
   "desk": {
     "exit": "The site",
@@ -113,6 +122,7 @@
     "whatItDoes": "What it does",
     "builtWith": "Built with",
     "shots": "Screenshots",
-    "backToWork": "Back to all work"
+    "backToWork": "Back to all work",
+    "howBuilt": "How it was built, in the Lab"
   }
 }

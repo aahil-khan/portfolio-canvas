@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { apps, externalApps } from '@/content/apps'
+import { apps, externalApps, labApp } from '@/content/apps'
 import { projects } from '@/content'
 import { EVENT_NAMES } from '@/lib/events'
 import {
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 }
 
-const LABELS = new Map([...apps, ...externalApps].map((a) => [a.id, a.label]))
+const LABELS = new Map([...apps, labApp, ...externalApps].map((a) => [a.id, a.label]))
 const PROJECT_NAMES = new Map(projects.map((p) => [p.slug, p.name]))
 
 /** `project:konta` → `Konta · project`, so the table reads without decoding ids. */

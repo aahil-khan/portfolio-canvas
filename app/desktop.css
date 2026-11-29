@@ -4133,3 +4133,96 @@ body:has(.cmdk) #cursor {
     animation-duration: 1600ms;
   }
 }
+
+/* ---------- the Lab window and its door (plan PR 16) ----------
+ *
+ * The window is the approved PR 3 mockup's (`canvas-lab`): a section is a label over the canvas's
+ * own rows, and the date is the Lab's hand. The door is lib/canvas/door.ts. */
+.labwin__start { margin: -4px 0 2px !important; }
+.labwin__sec { margin-top: 18px; }
+.labwin__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: var(--bw) solid var(--border);
+  margin-bottom: 4px;
+}
+.labwin__head h3 { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
+.labwin__head a { font-size: 0.8125rem; font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.labwin .item { color: var(--ink); text-decoration: none; }
+.labwin .item:hover .ttl { text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.labwin .item .yr {
+  min-width: 54px;
+  font: 500 1.0625rem / 1 var(--font-door-hand), system-ui, sans-serif;
+  letter-spacing: 0;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.labwin .item .sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.labwin__back {
+  margin: 18px 0 0 !important;
+  padding-top: 14px;
+  border-top: 1.5px solid color-mix(in srgb, var(--ink) 15%, transparent);
+  font-size: 0.875rem;
+}
+
+/*
+ * The surface the window becomes: fixed over everything, outside the transformed world (no
+ * backdrop-filter, nothing to repaint on pan). Shown by `data-door` on <html>: "out" once the
+ * window has grown into it, "back" while the desk restores behind it.
+ */
+.door-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  background: var(--door-ground);
+  pointer-events: none;
+}
+html[data-door='out'] .door-veil,
+html[data-door='back'] .door-veil { display: block; pointer-events: auto; }
+html[data-mobile] .door-veil { display: none; }
+
+/*
+ * The View Transitions. `lab-door` is the window on one side and the surface on the other; the
+ * group carries the rect from one to the other with the one easing (DOOR.morph, 380ms). The rest
+ * of the page is the same before and after, so it holds still rather than crossfading with itself.
+ * The snapshots crossfade on the same curve, so colour and rect settle together. The surface's
+ * snapshot fills its group; the window's keeps its aspect, top-anchored and clipped, so its title
+ * bar leads.
+ */
+html[data-door-vt]::view-transition-old(root),
+html[data-door-vt]::view-transition-new(root) { animation: none; }
+html[data-door-vt]::view-transition-group(lab-door) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: clip;
+}
+html[data-door-vt]::view-transition-old(lab-door),
+html[data-door-vt]::view-transition-new(lab-door) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-door-vt='out']::view-transition-new(lab-door),
+html[data-door-vt='back']::view-transition-old(lab-door) { height: 100%; }
+
+/* Coming back from the Lab: the two pages crossfade, ground to ground (DOOR.fade, 180ms) */
+html[data-door='back']::view-transition-old(root),
+html[data-door='back']::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Reduced motion: no surface and no morph, only the pages' crossfade, at most 120ms */
+@media (prefers-reduced-motion: reduce) {
+  html[data-door='back'] .door-veil { display: none; }
+  html[data-door='back']::view-transition-old(root),
+  html[data-door='back']::view-transition-new(root) { animation-duration: 120ms; }
+}

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { apps, externalApps } from '@/content/apps'
+import { apps, externalApps, labApp } from '@/content/apps'
 import { isBotUA } from '@/lib/ping'
 import { allow, bucketFor, recordOpens } from '@/lib/store'
 
@@ -25,7 +25,8 @@ export const dynamic = 'force-dynamic'
 /** Ids that are not dock cards but are still real, spawned cards worth counting. */
 const SPAWNED = /^(project|job|shot|archive|game):[a-z0-9-]{1,40}$/
 
-const DOCK_IDS = new Set([...apps, ...externalApps].map((a) => a.id))
+// the Lab window counts too once it exists; while the Lab is hidden no client can open it
+const DOCK_IDS = new Set([...apps, labApp, ...externalApps].map((a) => a.id))
 
 /** One person cannot contribute more than this many opens an hour. */
 const MAX_BATCHES_PER_HOUR = 20
