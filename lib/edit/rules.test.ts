@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { validateNameClips, validateSet } from './rules.ts'
+import { sortLabCopy, validateNameClips, validateSet } from './rules.ts'
 import type { ContentSet } from '../../content/schema/index.ts'
 import { fixture } from './test-fixture.ts'
 
@@ -157,6 +157,17 @@ test('validateSet holds the Lab too: the fixture with a Lab set is valid, and a 
   const t = withLab()
   t.lab = { ...(t.lab as object), extra: 1 }
   assert.ok(run(t).some((x) => x.path === 'lab.extra'))
+})
+
+test('the Lab’s copy must be in key order, and sortLabCopy puts it there without changing it', async () => {
+  const { withLab } = await import('./test-fixture.ts')
+  const s = withLab()
+  const lab = s.lab as { copy: Record<string, string> }
+  s.lab = { ...lab, copy: { ...sortLabCopy(lab).copy, aaaAppended: 'Words' } }
+  assert.deepEqual(run(s).map((i) => i.path), ['lab.copy.aaaAppended'])
+  const sorted = sortLabCopy(s.lab as typeof lab)
+  assert.deepEqual(run({ ...s, lab: sorted }), [])
+  assert.deepEqual(sorted, s.lab)
 })
 
 test('the content on disk passes the same rules a save runs (the real Lab set included)', async () => {
