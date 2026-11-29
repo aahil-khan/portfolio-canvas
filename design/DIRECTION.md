@@ -502,10 +502,13 @@ sealed manifest; without them there is no egg at all, nothing hints at one, and 
 The count is `lib/lab/name-egg.ts`; the list, its captions and its effects are the manifest's
 (`lib/lab/egg/manifest.ts`), which reaches a browser only after the tenth press.
 
-- **Counting**: every press on the name (a click, a tap, Enter) counts, and keeps the tooltip open.
-  From the **3rd** a row under the scripts hints: ten 7px pips filling with ink and "7 more…"
-  (`copy.nameEggHint`). Four seconds without a press start the count again, and the hint goes.
-- **The find, on the 10th**: the row lifts into a chip, `--mark` under `--accent-ink`, framed, a 2px
+- **Counting**: every press on the name (a click, a tap, Enter) counts, silently (Aahil, 29 Nov:
+  "don't show anything till the 10th click"). Presses 1–9 are indistinguishable from presses with
+  the egg off: the tooltip behaves as it does there (a tap or a key toggles it), with no row, no
+  change of size, no sound, nothing announced and nothing in the DOM that counts. Four seconds
+  without a press start the count again. The 10th opens the tooltip if that press would have closed
+  it, and from then on every press keeps it open.
+- **The find, on the 10th**: a row appears under the scripts as a chip, `--mark` under `--accent-ink`, framed, a 2px
   offset, a padlock whose shackle swings open once (520ms), and **Easter egg found**: "Aahil, in
   his own voice" (`copy.nameEggFound*`; "unlock" is a banned word, rule 2). It enters over 420ms,
   rising 4px with a slight overshoot; under reduced motion, opacity alone and the shackle at rest
@@ -513,7 +516,10 @@ The count is `lib/lab/name-egg.ts`; the list, its captions and its effects are t
   (`lab.nameEgg`, local storage) and recorded with the canvas's trophies (`own-voice` in
   `canvas.eggs`), so the terminal's `eggs` lists it.
 - **Then**: each press plays the next recording in the list's order (the 11th press plays the
-  first); a press while one plays stops it and plays the next. The row shows **11 / 13**, the
+  first); a press while one plays stops it and plays the next. Two guards (Aahil, 29 Nov: people
+  clicked past ten and landed on the second recording): for **1.5s** after the find, and for the
+  first **600ms** of a recording, a press is ignored, so it neither counts, plays nor moves the next
+  recording on (`FOUND_QUIET_MS`, `CLIP_QUIET_MS`). The row shows **11 / 13**, the
   caption as a subtitle (wrapping, up to three lines; a long clip's follows along in parts at its
   segment times) and the canvas's three-bar meter, moving while it sounds and still under reduced
   motion. A loud clip's caption is set heavier and shakes by at most 1.5px with the level, never
