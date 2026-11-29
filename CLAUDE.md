@@ -65,7 +65,8 @@ wrappers.
 
 | Path | Holds |
 |---|---|
-| `data/*.json` | the editable content — `profile`, `projects`, `experience`, `archive`, `now`, `writing`, `stack`, `site` |
+| `data/*.json` | the editable content — `profile`, `projects`, `experience`, `archive`, `now`, `writing`, `stack`, `site`, `eggs` |
+| `data/eggs.json`, `eggs/` | the portrait egg's secrets: the hidden photo (in `content/eggs/`, never `public/`) and the answers that open it. Only `lib/portrait-egg.ts` (`server-only`) imports them, for `/api/portrait-egg`; `content:check` fails if the photo, its name or an answer reaches `public/`, a client chunk or a prerendered page |
 | `schema/index.ts` | what each field is and means; drives validation and the `/edit` forms |
 | `profile.ts`, `projects.ts`, … | thin wrappers that type the JSON; components import from `@/content` as before |
 | `apps.ts`, `themes.ts`, `tutorial.ts`, `eggs.ts`, `props.ts`, … | still code — not editable in `/edit` |

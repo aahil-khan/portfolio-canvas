@@ -1,6 +1,6 @@
 import { FILES, LAB_STUDY_DIR, type ContentSet, type FileId } from '../../content/schema/index.ts'
 import { GitConflict, type Git, type LogEntry, type TreeEntry } from './github.ts'
-import { blockedByTree, checkPath, isBodyPath } from './paths.ts'
+import { blockedByTree, checkPath, EGGS_DIR, fieldPathOf, isBodyPath, isEggPhoto, isEggPhotoPath, repoPathOf } from './paths.ts'
 import { sortLabCopy, validateSet } from './rules.ts'
 import type { Issue } from './schema.ts'
 import { IMAGE_KINDS, sniff } from './sniff.ts'
@@ -13,7 +13,8 @@ import { IMAGE_KINDS, sniff } from './sniff.ts'
  */
 
 export const TRAILER = 'Edited-via: /edit'
-export const UPLOAD_DIRS = ['work', 'archive', 'pfp', 'logos'] as const
+/** `eggs` is the one private folder: `content/eggs/`, never under `public/` (`paths.ts`). */
+export const UPLOAD_DIRS = ['work', 'archive', 'pfp', 'logos', 'eggs'] as const
 export const MAX_IMAGE = 5 * 1024 * 1024
 export const MAX_PDF = 10 * 1024 * 1024
 /** One Lab body. The longest demo essay is under 30 KB. */
@@ -30,7 +31,10 @@ export interface Loaded {
   bodies: Record<string, { sha: string; text: string }>
   /** The real set's study boards, by entry id. Read for validation; not edited here. */
   studies: Record<string, unknown>
-  /** Every file under public/, as the site references it: `/work/a.webp`. */
+  /**
+   * Every file a file field can name, as the content writes it: each file under public/
+   * (`/work/a.webp`), and the photos in content/eggs/ (`/eggs/a.jpeg`), which no URL serves.
+   */
   publicFiles: string[]
 }
 
@@ -44,7 +48,7 @@ async function snapshot(git: Git) {
   const head = await git.head()
   const entries = await git.tree(head.tree)
   const byPath = new Map<string, TreeEntry>(entries.map((e) => [e.path, e]))
-  const publicFiles = entries.filter((e) => e.type === 'blob' && e.path.startsWith('public/')).map((e) => e.path.slice(6))
+  const publicFiles = entries.flatMap((e) => (e.type === 'blob' ? (fieldPathOf(e.path) ?? []) : []))
   return { head, byPath, publicFiles }
 }
 
@@ -266,10 +270,12 @@ export async function upload(git: Git, bytes: Uint8Array, target: UploadTarget, 
     const re = new RegExp(`^/${target.dir}/${slug}-(\\d+)\\.[a-z]+$`)
     const highest = Math.max(0, ...publicFiles.map((p) => Number(re.exec(p)?.[1] ?? 0)))
     path = `/${target.dir}/${slug}-${highest + 1}.${kind}`
+    // the eggs folder takes a photo and nothing else, by exactly the name paths.ts allows
+    if (target.dir === 'eggs' && !isEggPhoto(path)) return { ok: false, status: 400, message: 'Unknown folder' }
   }
 
   try {
-    const commit = await git.commit(head.commit, head.tree, [{ path: `public${path}`, content: bytes }], withTrailer(message || `Upload ${path}`))
+    const commit = await git.commit(head.commit, head.tree, [{ path: repoPathOf(path), content: bytes }], withTrailer(message || `Upload ${path}`))
     return { ok: true, path, commit }
   } catch (e) {
     if (e instanceof GitConflict) return { ok: false, status: 409, message: CONFLICT }
@@ -278,7 +284,7 @@ export async function upload(git: Git, bytes: Uint8Array, target: UploadTarget, 
 }
 
 export async function history(git: Git, n = 20): Promise<LogEntry[]> {
-  const logs = await Promise.all([git.log('content/data', n), git.log('content/lab', n), git.log('public', n)])
+  const logs = await Promise.all([git.log('content/data', n), git.log('content/lab', n), git.log('public', n), git.log(EGGS_DIR, n)])
   const seen = new Map<string, LogEntry>()
   for (const c of logs.flat()) seen.set(c.sha, c)
   return [...seen.values()].sort((x, y) => y.date.localeCompare(x.date)).slice(0, n)
@@ -290,7 +296,7 @@ export async function revert(git: Git, sha: string): Promise<RevertResult> {
   const d = await git.diff(sha)
   // the editor only ever undoes content; a commit that also touched code is the laptop's to undo
   const undoable = (p: string) =>
-    (p.startsWith('content/data/') && !p.slice(13).includes('/')) || p.startsWith('public/') || checkPath(p, { egg: true }).ok
+    (p.startsWith('content/data/') && !p.slice(13).includes('/')) || p.startsWith('public/') || isEggPhotoPath(p) || checkPath(p, { egg: true }).ok
   if (d.files.some((f) => !undoable(f.path)))
     return { ok: false, status: 409, message: 'This change also touched code, so it can only be undone from the repo, not here.' }
   const { head, byPath, publicFiles } = await snapshot(git)
@@ -323,11 +329,13 @@ export async function revert(git: Git, sha: string): Promise<RevertResult> {
   }
   set.bodies = bodies
   const after = new Set(publicFiles)
-  for (const c of changes)
-    if (c.path.startsWith('public/')) {
-      if (c.content) after.add(c.path.slice(6))
-      else after.delete(c.path.slice(6))
+  for (const c of changes) {
+    const p = fieldPathOf(c.path)
+    if (p) {
+      if (c.content) after.add(p)
+      else after.delete(p)
     }
+  }
   const issues = validateSet(set, (p) => after.has(p))
   if (issues.length)
     return { ok: false, status: 422, issues, message: 'Undoing this would break something that was added since. Edit it by hand instead.' }

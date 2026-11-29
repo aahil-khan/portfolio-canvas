@@ -18,6 +18,7 @@ import { NavDrawer } from '@/components/site/nav-drawer'
 import { Portrait } from '@/components/site/portrait'
 import { ThemeToggle } from '@/components/site/theme-toggle'
 import { labPublic } from '@/lib/lab/doors'
+import { portraitEggOn } from '@/lib/portrait-egg'
 
 /*
  * The front page, as server components.
@@ -167,7 +168,13 @@ export function About() {
 
         <div className="about__grid">
 {/* the photo, plus the egg behind it — see components/site/portrait.tsx */}
-          <Portrait />
+          <Portrait
+            src={profile.portrait}
+            alt={site.about.portraitAlt}
+            pending={site.about.portraitPending}
+            armed={portraitEggOn()}
+            egg={site.portraitEgg}
+          />
 
           <div>
             <p className="about__lede reveal">{profile.intro}</p>

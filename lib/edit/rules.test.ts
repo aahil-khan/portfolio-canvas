@@ -112,10 +112,10 @@ test('front-page copy keeps every key, even blank ones', () => {
   assert.match(messages(s), /^site\.openTo:/m)
 })
 
-test('front-page lists keep at least one entry', () => {
+test('front-page copy never holds the portrait egg\'s answers: they are the server\'s (eggs.json)', () => {
   const s = fixture()
-  ;(s.site as { portraitEgg: { answers: string[] } }).portraitEgg.answers = []
-  assert.match(messages(s), /^site\.portraitEgg\.answers:/m)
+  ;(s.site as { portraitEgg: Record<string, unknown> }).portraitEgg.answers = ['aloo']
+  assert.match(messages(s), /^site\.portraitEgg\.answers: unknown field/m)
 })
 
 test('no headline numbers at all is valid', () => {
@@ -154,5 +154,30 @@ test('the content on disk passes the same rules a save runs (the real Lab set in
   const path = await import('node:path')
   const root = path.resolve(import.meta.dirname, '../..')
   const { validateAll } = await import('./rules.ts')
-  assert.deepEqual(validateAll(readContentSet(root), (p) => existsSync(path.join(root, 'public', p.slice(1)))).issues, [])
+  const { repoPathOf } = await import('./paths.ts')
+  assert.deepEqual(validateAll(readContentSet(root), (p) => existsSync(path.join(root, repoPathOf(p)))).issues, [])
+})
+
+test('the hidden portrait: in content/eggs/ by an upload\'s name, there, and with an answer', () => {
+  const egg = (eggs: object, files = ['/eggs/meme-1.jpeg']) => {
+    const s = fixture()
+    s.eggs = eggs
+    return validateSet(s, (p) => FILES.has(p) || files.includes(p)).map((i) => `${i.path}: ${i.message}`).join('\n')
+  }
+  assert.equal(egg({}), '')
+  assert.equal(egg({ portraitHidden: '/eggs/meme-1.jpeg', portraitAnswers: ['aloo'] }), '')
+  // a public path, a climb out, an SVG, a name the server would never give: refused
+  for (const p of ['/pfp/meme-1.jpeg', '/eggs/../work/p1-1.webp', '/eggs/meme.svg', '/eggs/Meme 1.jpeg', '/eggs/sub/meme-1.jpeg'])
+    assert.match(egg({ portraitHidden: p, portraitAnswers: ['aloo'] }, [p]), /^eggs\.portraitHidden: must be a PNG, JPEG or WebP in content\/eggs\//m, p)
+  assert.match(egg({ portraitHidden: '/eggs/gone-1.jpeg', portraitAnswers: ['aloo'] }), /^eggs\.portraitHidden: file not found in content\/eggs\//m)
+  assert.match(egg({ portraitHidden: '/eggs/meme-1.jpeg' }), /^eggs\.portraitAnswers: the hidden portrait needs at least one accepted answer/m)
+  assert.match(egg({ portraitHidden: '/eggs/meme-1.jpeg', portraitAnswers: ['?!'] }), /^eggs\.portraitAnswers:/m)
+  assert.match(egg({ portraitHidden: '/eggs/meme-1.jpeg', portraitAnswers: [] }), /^eggs\.portraitAnswers:/m)
+})
+
+test('no public field may name the eggs folder, even a file that is there', () => {
+  const s = fixture()
+  ;(s.profile as { profile: Record<string, unknown> }).profile.portrait = '/eggs/meme-1.jpeg'
+  const out = validateSet(s, (p) => FILES.has(p) || p === '/eggs/meme-1.jpeg').map((i) => `${i.path}: ${i.message}`).join('\n')
+  assert.match(out, /^profile\.profile\.portrait: content\/eggs\/ holds the easter eggs' secrets/m)
 })

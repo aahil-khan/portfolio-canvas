@@ -10,7 +10,7 @@ import { siteSchema } from './site.ts'
  * at build, so the two cannot disagree without the build saying so.
  */
 
-export type SiteFileId = 'profile' | 'projects' | 'experience' | 'archive' | 'now' | 'writing' | 'stack' | 'site'
+export type SiteFileId = 'profile' | 'projects' | 'experience' | 'archive' | 'now' | 'writing' | 'stack' | 'site' | 'eggs'
 /**
  * The Lab's real set (API.md, "Where things live"). `labUnfurls` is read for validation and never
  * written: its cards come from `scripts/lab-unfurl.mjs`, which `/edit` cannot run.
@@ -43,6 +43,7 @@ export const SITE_FILES: readonly FileInfo<SiteFileId>[] = [
   { id: 'writing', label: 'Writing', path: 'content/data/writing.json', group: 'site' },
   { id: 'stack', label: 'Stack', path: 'content/data/stack.json', group: 'site' },
   { id: 'site', label: 'Front page', path: 'content/data/site.json', group: 'site' },
+  { id: 'eggs', label: 'Easter eggs', path: 'content/data/eggs.json', group: 'site' },
 ]
 export const LAB_FILES: readonly FileInfo<LabFileId>[] = [
   { id: 'lab', label: 'Lab', path: 'content/data/lab.json', group: 'lab' },
@@ -125,7 +126,6 @@ const profile: Field = {
         deskWelcome: { kind: 'text', label: 'Canvas welcome line', optional: true, help: 'Closing line of the canvas About card only.' },
         links: links(),
         portrait: { kind: 'file', label: 'Portrait', optional: true, accept: 'image', dir: 'pfp', help: '4:5 photo for the front page About section.' },
-        portraitHidden: { kind: 'file', label: 'Hidden portrait', optional: true, accept: 'image', dir: 'pfp', help: 'Revealed by the portrait easter egg.' },
         resumePdf: { kind: 'file', label: 'Résumé PDF', optional: true, accept: 'pdf', dir: '', help: 'Without one, the download links stay hidden.' },
       },
     },
@@ -348,6 +348,36 @@ const stackShelf: Field = {
   },
 }
 
+/*
+ * The easter eggs' secrets, in a file of their own because no page imports it: profile.json and
+ * site.json are bundled into client JavaScript, so a path in them is readable by any crawler
+ * (Brave Search found the last hidden portrait that way). Only `lib/portrait-egg.ts`, on the
+ * server, reads this, and so the answers that open the photo live here too, beside it: the route
+ * checks them (`app/api/portrait-egg`). The egg's other words (question, caption) stay in site.json.
+ */
+const eggs: Field = {
+  kind: 'obj',
+  label: 'Easter eggs',
+  fields: {
+    portraitHidden: {
+      kind: 'file',
+      label: 'Hidden portrait',
+      optional: true,
+      accept: 'image',
+      dir: 'eggs',
+      help: 'The photo the portrait flips to, once the question asked ten taps in gets a right answer. Kept out of public/: no address leads to it.',
+    },
+    portraitAnswers: {
+      kind: 'list',
+      label: 'Accepted answers',
+      optional: true,
+      min: 1,
+      help: 'What opens the hidden portrait. Matching ignores case, punctuation and repeated letters. Checked on the server, never sent to a browser.',
+      of: { kind: 'str', label: 'Answer' },
+    },
+  },
+}
+
 export const SCHEMAS: Record<SiteFileId, Field> = {
   profile,
   projects,
@@ -357,4 +387,5 @@ export const SCHEMAS: Record<SiteFileId, Field> = {
   writing,
   stack: stackShelf,
   site: siteSchema,
+  eggs,
 }

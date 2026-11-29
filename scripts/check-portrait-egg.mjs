@@ -4,7 +4,8 @@
  *
  *   node scripts/check-portrait-egg.mjs        (also run by `npm run content:check`, so by `npm run check`)
  *
- * The photo (`portraitHidden`) and its file name may appear in none of:
+ * The photo (`portraitHidden`), its file name, and the answers that open it (`portraitAnswers`,
+ * which only the route checks) may appear in none of:
  *
  *   - `public/`: no file there holds its bytes or its name, and `public/eggs/` does not exist;
  *   - every build's `static/` (each client chunk, CSS and media file);
@@ -13,7 +14,9 @@
  *
  * "Its bytes" is the file itself, or a 384-byte run from its middle, raw or as base64, so a copy
  * or an inlined data: URL is caught. "Its name" is the file's stem, the part a crawler would have
- * to guess. Brave Search found the photo the last time it was reachable (Aahil, 28 Nov).
+ * to guess. An answer is looked for as a quoted string ("aloo", 'aloo', \"aloo\"), the way a
+ * bundle or a payload would hold it, so a short word in prose does not count. Brave Search found
+ * the photo the last time it was reachable (Aahil, 28 Nov).
  *
  * With no build output it checks `public/` alone and says so. Exits 1 on any finding. Plain
  * JavaScript, so `check-content.ts` (strip-types) and a bare `node` can both run it.
@@ -45,12 +48,14 @@ const repoPathOf = (p) => (p.startsWith('/eggs/') ? `content${p}` : `public${p}`
 
 /** The hidden photo, as the content names it, or null when there is none. */
 function hiddenPhoto(root) {
-  const ref = readJson('content/data/eggs.json')?.portraitHidden ?? readJson('content/data/profile.json')?.profile?.portraitHidden
+  const eggs = readJson('content/data/eggs.json')
+  const ref = eggs?.portraitHidden
   if (typeof ref !== 'string' || !ref) return null
+  const answers = Array.isArray(eggs.portraitAnswers) ? eggs.portraitAnswers.filter((a) => typeof a === 'string' && a.trim()) : []
   const abs = path.join(root, repoPathOf(ref))
   const base = path.posix.basename(ref)
   const stem = base.replace(/\.[^.]+$/, '')
-  return { ref, abs, name: stem.length >= 8 ? stem : base, bytes: fs.existsSync(abs) ? fs.readFileSync(abs) : null }
+  return { ref, abs, answers, name: stem.length >= 8 ? stem : base, bytes: fs.existsSync(abs) ? fs.readFileSync(abs) : null }
 }
 
 export function checkPortraitEgg(root = ROOT) {
@@ -64,6 +69,8 @@ export function checkPortraitEgg(root = ROOT) {
   }
 
   const needles = [{ what: 'its file name', buf: Buffer.from(photo.name) }]
+  for (const a of photo.answers)
+    for (const q of [`"${a}"`, `'${a}'`, `\\"${a}\\"`]) needles.push({ what: 'an accepted answer', buf: Buffer.from(q) })
   let hash = null
   if (photo.bytes) {
     hash = createHash('sha256').update(photo.bytes).digest('hex')

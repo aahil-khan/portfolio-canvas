@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { readContentSet } from '../lib/edit/disk.ts'
+import { repoPathOf } from '../lib/edit/paths.ts'
 import { validateAll } from '../lib/edit/rules.ts'
 import { loadSet } from '../lib/lab/content.ts'
 import { parseBody } from '../lib/lab/markdown/pipeline.ts'
@@ -23,8 +24,6 @@ import { props } from './props'
  * `validateLabSets`. What stays below is the content only code edits: the dock and the desk notes.
  */
 
-const PUBLIC = path.join(process.cwd(), 'public')
-
 let done = false
 
 export function validateContent(): void {
@@ -32,7 +31,7 @@ export function validateContent(): void {
   done = true
   const errors: string[] = []
 
-  const { issues, warnings } = validateAll(readContentSet(process.cwd()), (p) => existsSync(path.join(PUBLIC, p.slice(1))))
+  const { issues, warnings } = validateAll(readContentSet(process.cwd()), (p) => existsSync(path.join(process.cwd(), repoPathOf(p))))
   for (const { path: at, message, file } of issues) errors.push(`${file ?? 'content/data'}: ${at}: ${message}`)
   // a warning (a real link with no unfurl yet) is printed and never fails the build
   for (const w of warnings) console.warn(`Lab content warning: ${w.file}: ${w.path}: ${w.message}`)

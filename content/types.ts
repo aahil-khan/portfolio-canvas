@@ -41,11 +41,6 @@ export interface Profile {
    * change shape when the photo arrives.
    */
   portrait?: string
-  /**
-   * The other one. Revealed by the portrait's easter egg; optional, and the egg simply does not
-   * arm itself when it is absent.
-   */
-  portraitHidden?: string
   /** Path under `public/` to the résumé PDF. Omit and the download links stay hidden. */
   resumePdf?: string
 }

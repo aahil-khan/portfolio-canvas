@@ -1,3 +1,4 @@
+import { EGGS_DIR, EGGS_PREFIX, isEggPhoto } from './paths.ts'
 import { check, type Issue } from './schema.ts'
 import { SCHEMAS, SITE_FILES, type ContentSet } from '../../content/schema/index.ts'
 
@@ -35,7 +36,11 @@ function walkStrings(value: unknown, path: string, visit: (s: string, path: stri
     for (const [k, v] of Object.entries(value)) walkStrings(v, path ? `${path}.${k}` : k, visit)
 }
 
-export function validateSite(set: ContentSet, fileExists: (publicPath: string) => boolean): Issue[] {
+/**
+ * `fileExists` answers for a file field's value as the content writes it: `/work/a.webp` under
+ * `public/`, `/eggs/a.jpeg` under `content/eggs/` (`repoPathOf` in `paths.ts`).
+ */
+export function validateSite(set: ContentSet, fileExists: (fieldPath: string) => boolean): Issue[] {
   const out: Issue[] = []
   for (const { id } of SITE_FILES) out.push(...check(SCHEMAS[id], set[id], id))
 
@@ -81,11 +86,23 @@ export function validateSite(set: ContentSet, fileExists: (publicPath: string) =
     toolNames.add(t.name)
   })
 
+  // a public field never names the eggs folder: a secret shown in the open is no longer one
   const mustExist = (p: unknown, path: string) => {
-    if (typeof p === 'string' && p.startsWith('/') && !fileExists(p))
-      out.push({ path, message: `file not found in public/ → ${p}` })
+    if (typeof p !== 'string' || !p.startsWith('/')) return
+    if (p.startsWith(EGGS_PREFIX)) out.push({ path, message: `${EGGS_DIR}/ holds the easter eggs' secrets, which no page may show → ${p}` })
+    else if (!fileExists(p)) out.push({ path, message: `file not found in public/ → ${p}` })
   }
-  for (const key of ['resumePdf', 'portrait', 'portraitHidden'])
+  // and the hidden portrait lives only there, by a name the server gave it
+  const hidden = obj(set.eggs).portraitHidden
+  if (typeof hidden === 'string' && hidden) {
+    if (!isEggPhoto(hidden))
+      out.push({ path: 'eggs.portraitHidden', message: `must be a PNG, JPEG or WebP in ${EGGS_DIR}/, as an upload names it (${EGGS_PREFIX}name-1.jpeg) → ${hidden}` })
+    else if (!fileExists(hidden)) out.push({ path: 'eggs.portraitHidden', message: `file not found in ${EGGS_DIR}/ → ${hidden}` })
+    // a photo nobody can open would make the question unanswerable
+    if (!strs(obj(set.eggs).portraitAnswers).some((a) => /[a-z]/i.test(a)))
+      out.push({ path: 'eggs.portraitAnswers', message: 'the hidden portrait needs at least one accepted answer with a letter in it' })
+  }
+  for (const key of ['resumePdf', 'portrait'])
     mustExist(profile[key], `profile.profile.${key}`)
   projects.forEach((p, i) => strs(p.images).forEach((f, j) => mustExist(f, `projects[${i}].images[${j}]`)))
   jobs.forEach((jb, i) => strs(jb.images).forEach((f, j) => mustExist(f, `experience.jobs[${i}].images[${j}]`)))

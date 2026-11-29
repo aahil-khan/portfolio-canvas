@@ -57,6 +57,7 @@ export function fixture(): ContentSet {
     writing: [{ slug: 'w1', title: 't', blurb: 'b', year: 2025, readingTime: '1 min', href: 'https://x.dev' }],
     stack: [{ label: 'Languages', tools: [{ name: 'Python', logo: '/logos/py.svg' }] }],
     site: structuredClone(site),
+    eggs: {},
     lab: { public: false, demo: true, copy: structuredClone(labFile.copy), sections: [], tags: [], entries: [] },
     labTerms: [],
     labFigures: {},

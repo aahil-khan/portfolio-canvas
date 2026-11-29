@@ -13,6 +13,7 @@ import path from 'node:path'
 
 import { FILES } from '../content/schema/index.ts'
 import { readContentSet } from '../lib/edit/disk.ts'
+import { repoPathOf } from '../lib/edit/paths.ts'
 import { validateAll } from '../lib/edit/rules.ts'
 import { formatLabIssue, validateLabSets } from '../lib/lab/validate-sets.ts'
 import { checkPortraitEgg } from './check-portrait-egg.mjs'
@@ -28,7 +29,7 @@ try {
 
 // the site and the real Lab set, through the rules every /edit save runs; the demo set, which
 // /edit never writes, through validateLab directly
-const { issues, warnings } = validateAll(set, (p) => existsSync(path.join(root, 'public', p.slice(1))))
+const { issues, warnings } = validateAll(set, (p) => existsSync(path.join(root, repoPathOf(p))))
 for (const w of warnings) console.warn(`  ! ${w.file ?? 'content/data'}: ${w.path}: ${w.message}`)
 const all = validateLabSets({ root, sets: ['demo'] })
 // a real link with no unfurl yet is a warning: printed, never a failure
