@@ -237,6 +237,7 @@ async function main() {
     const results = new Map()
     for (const rule of selected) {
       let out
+      const began = Date.now()
       try {
         if (rule.needs.includes('fixture') && !fixtureBase) out = { notBuilt: args.url ? 'the fixture is only built without --url' : 'the fixture build is unavailable' }
         else out = (await rule.run(ctx)) ?? {}
@@ -244,6 +245,8 @@ async function main() {
         out = { fail: [`threw: ${e.stack || e.message}`] }
       }
       results.set(rule.id, out)
+      // results print at the end; this is the sign of life, and where a slow run's time went
+      log(`  ran ${rule.id} in ${Math.round((Date.now() - began) / 1000)}s (${new Date().toISOString().slice(11, 19)}Z)`)
     }
     await ctx.dispose()
 

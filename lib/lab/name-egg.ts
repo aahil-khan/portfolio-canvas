@@ -2,7 +2,7 @@
  * The easter egg on his name (Aahil, 28 Nov): ten presses on the name find it, and after that each
  * press plays the next of his recordings, in order (the sealed manifest, `lib/lab/egg/manifest.ts`,
  * fetched only after the tenth press). With the egg off (no key, no recordings) presses count for
- * nothing and nothing hints at it. Which clip a press plays, the blow and the finale are the
+ * nothing. Presses 1–9 show nothing either way: nothing hints at the egg before the find. Which clip a press plays, the blow and the finale are the
  * manifest's (`playableIndex`); this file only counts.
  *
  * `press()` is the whole rule, pure, so it is tested without a browser. The rest is the small store
@@ -14,10 +14,12 @@
 
 /** Presses that find it. */
 export const PRESSES = 10
-/** After this many presses the tooltip starts hinting. */
-export const HINT_AFTER = 3
 /** A pause this long between presses starts the count again. */
 export const RESET_MS = 4000
+/** After the find, presses are ignored this long: clicking past the tenth must not skip clip 1. */
+export const FOUND_QUIET_MS = 1500
+/** And this long into a recording, so a double click advances by one. */
+export const CLIP_QUIET_MS = 600
 
 export interface EggState {
   /** Presses so far in this run of presses. */
@@ -27,28 +29,34 @@ export interface EggState {
   found: boolean
   /** The clip the next press plays. */
   next: number
+  /** Presses before this time, ms, are ignored. */
+  quiet: number
 }
 
 export type EggEvent =
   | { kind: 'off' }
   | { kind: 'count'; count: number }
-  | { kind: 'hint'; count: number; left: number }
   | { kind: 'found' }
   | { kind: 'play'; index: number }
+  | { kind: 'ignored' }
 
-export const startState = (found = false, next = 0): EggState => ({ count: 0, last: -Infinity, found, next })
+export const startState = (found = false, next = 0): EggState => ({ count: 0, last: -Infinity, found, next, quiet: 0 })
+
+/** Would a press at `now` be ignored? */
+export const isQuiet = (s: EggState, now: number): boolean => now < s.quiet
 
 /** One press on the name at `now`, with `clips` recordings in the list. */
 export function press(s: EggState, now: number, clips: number): { state: EggState; event: EggEvent } {
   if (clips <= 0) return { state: s, event: { kind: 'off' } }
+  if (isQuiet(s, now)) return { state: s, event: { kind: 'ignored' } }
   if (s.found) {
     const index = ((s.next % clips) + clips) % clips
-    return { state: { ...s, last: now, next: (index + 1) % clips }, event: { kind: 'play', index } }
+    return { state: { ...s, last: now, next: (index + 1) % clips, quiet: now + CLIP_QUIET_MS }, event: { kind: 'play', index } }
   }
   const count = now - s.last > RESET_MS ? 1 : s.count + 1
-  if (count >= PRESSES) return { state: { count: 0, last: now, found: true, next: 0 }, event: { kind: 'found' } }
+  if (count >= PRESSES) return { state: { count: 0, last: now, found: true, next: 0, quiet: now + FOUND_QUIET_MS }, event: { kind: 'found' } }
   const state = { ...s, count, last: now }
-  return { state, event: count >= HINT_AFTER ? { kind: 'hint', count, left: PRESSES - count } : { kind: 'count', count } }
+  return { state, event: { kind: 'count', count } }
 }
 
 // ---------- the store ----------
