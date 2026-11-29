@@ -1,9 +1,8 @@
 import Link from 'next/link'
 
-import { Aa } from '@/components/lab/aa'
+import { LazyAa as Aa, LazyThemePicker as ThemePicker } from '@/components/lab/bar-lazy'
 import { BackToDesk } from '@/components/lab/back-to-desk'
 import { SoundControl } from '@/components/lab/sound'
-import { ThemePicker } from '@/components/lab/theme-picker'
 import { labDemo } from '@/lib/lab/visibility'
 
 /**

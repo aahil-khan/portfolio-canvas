@@ -1,4 +1,4 @@
-import { NameTip } from '@/components/lab/name/name-tip'
+import { LazyNameTip } from '@/components/lab/name/lazy-tip'
 import { getLab } from '@/lib/lab/content'
 import { eggOn } from '@/lib/lab/egg/store'
 
@@ -20,7 +20,7 @@ export function Name({ name }: { name: string }) {
   const [first, ...rest] = name.trim().split(/\s+/)
   return (
     <>
-      <NameTip
+      <LazyNameTip
         word={first}
         egg={eggOn()}
         labels={{

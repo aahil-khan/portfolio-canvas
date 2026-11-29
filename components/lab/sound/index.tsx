@@ -1,4 +1,5 @@
-import { SoundMenu, type SoundLabels } from '@/components/lab/sound/sound-menu'
+import { LazySoundMenu } from '@/components/lab/bar-lazy'
+import type { SoundLabels } from '@/components/lab/sound/sound-menu'
 import { getLab } from '@/lib/lab/content'
 import { fill } from '@/lib/lab/view'
 import { NOISE_IDS, type NoiseId } from '@/lib/noise'
@@ -47,5 +48,5 @@ export function SoundControl() {
     mixHide: copy.soundMixHide,
     credit: copy.soundCredit,
   }
-  return <SoundMenu labels={labels} />
+  return <LazySoundMenu labels={labels} />
 }
