@@ -32,10 +32,11 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: process.env.LAB_FIXTURE === 'kinds' ? {} : { '/**': ['content/lab/fixture/**/*'] },
 
   /*
-   * The name egg's sealed files travel with its two routes, which read them by a computed path the
-   * tracer cannot follow, so they are named here: on Vercel the routes read them from the function's
-   * own bundle. Ciphertext only, server-side only; nothing of it is ever under public/ or in
-   * .next/static (check-lab rule EG).
+   * The name egg's sealed files travel with its two routes, which read them by a computed path, so
+   * they are named here: on Vercel the routes read them from the function's own bundle. Other
+   * server functions carry them too, because the Lab's loaders read `content/` by computed paths and
+   * the tracer takes the folder; that is ciphertext already public in the repo, server-side only.
+   * Nothing of it is ever under public/, in .next/static or in a prerendered page (check-lab rule EG).
    */
   outputFileTracingIncludes: {
     '/api/lab/egg': [process.env.LAB_FIXTURE === 'kinds' ? 'content/lab/fixture/egg/*.bin' : 'content/lab/egg/*.bin'],

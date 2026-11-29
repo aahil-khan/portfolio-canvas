@@ -456,6 +456,8 @@ async function ruleN(ctx, info, c) {
     const reqs = requests(p)
     try {
       const st = () => p.evaluate(NAME_STATE)
+      // hydration can trail networkidle on a loaded machine
+      await p.waitForSelector('button[data-name]', { timeout: 5000 }).catch(() => {})
       let s = await st()
       if (!s.hasName) {
         c.fail('N', `${tag}: the name is not a button once the page has hydrated`)
@@ -612,12 +614,15 @@ async function ruleN(ctx, info, c) {
       if (s.stored.egg === '1') c.fail('N', `${tag}: found after 9 presses`)
       if (reqs.some((u) => u.startsWith(EGG_ROUTE))) c.fail('N', `${tag}: the manifest was fetched before the 10th press`)
       // the tenth: found, obvious, remembered, a trophy, and only now the manifest
+      const manifest = p.waitForResponse((r) => new URL(r.url()).pathname === EGG_ROUTE, { timeout: 5000 }).catch(() => null)
       await pressName(p, 1, { tap: phone })
       s = await st()
       if (s.egg !== 'found' || !/Easter egg found/i.test(s.eggText)) c.fail('N', `${tag}: the 10th press shows ${s.egg} "${s.eggText}" (want the find)`)
       if (s.stored.egg !== '1') c.fail('N', `${tag}: the find is not remembered (lab.nameEgg ${s.stored.egg})`)
       if (!String(s.stored.trophies).includes('own-voice')) c.fail('N', `${tag}: the find is not in the canvas's trophies (canvas.eggs ${s.stored.trophies})`)
-      await p.waitForResponse((r) => new URL(r.url()).pathname === EGG_ROUTE, { timeout: 4000 }).catch(() => c.fail('N', `${tag}: the 10th press did not fetch the manifest`))
+      const got = await manifest
+      if (!got) c.fail('N', `${tag}: the 10th press did not fetch the manifest`)
+      else if (got.status() !== 200) c.fail('N', `${tag}: the manifest answered the page ${got.status()}`)
       if (s.media) c.fail('N', `${tag}: a clip played before the first play`)
       if (!phone) for (const x of await p.evaluate(CONTRAST, '[data-name-tip]')) c.fail('N', `${tag} (found): ${x}`)
       // presses 11–21 play recordings 1–11, in order, through one <audio>; a press mid-clip hands over
@@ -684,14 +689,16 @@ async function ruleN(ctx, info, c) {
       if ((await p.evaluate(() => window.__eggMarker)) !== marker) c.fail('N', `${tag}: Back reloaded or left the page`)
       // the finale: the lone button plays 13, then /lab, whole, the count started again
       b = await runBlow('finale')
+      const landed = p.waitForEvent('framenavigated', { predicate: (f) => f === p.mainFrame(), timeout: 10000 }).catch(() => null)
       await p.locator('[data-egg-play]').click()
       await p.waitForSelector('[data-egg-caption]', { timeout: 4000 }).catch(() => {})
       await sleep(250)
-      const fin = await p.evaluate(() => document.querySelector('[data-egg-caption]')?.textContent.replace(/\s+/g, ' ').trim() ?? '')
+      const fin = await p.evaluate(() => [...(document.querySelector('[data-egg-caption]')?.children ?? [])].map((e) => e.textContent.trim()).join(' '))
       if (fin !== `${total} / ${total} ${egg.clips[12].caption}`) c.fail('N', `${tag}: the finale shows "${fin}"`)
       const finSrc = await p.evaluate(() => new URL(document.querySelector('audio[data-clip]')?.currentSrc ?? '', location.href).pathname)
       if (finSrc !== srcOf(12)) c.fail('N', `${tag}: the lone button played ${finSrc} (want clip 13)`)
-      await p.waitForURL((u) => u.pathname === '/lab' && !u.search, { timeout: 8000 }).catch(() => c.fail('N', `${tag}: the finale did not end on /lab (${p.url()})`))
+      if (!(await landed)) c.fail('N', `${tag}: the finale did not load a page`)
+      else if (new URL(p.url()).pathname !== '/lab') c.fail('N', `${tag}: the finale ended on ${p.url()} (want /lab)`)
       await p.waitForLoadState('networkidle').catch(() => {})
       await sleep(300)
       r = await p.evaluate(RESTORED)

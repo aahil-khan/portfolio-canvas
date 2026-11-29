@@ -4,10 +4,11 @@
  * recordings, last time brave search picked up my meme photo").
  *
  *   EG  `public/audio/name` does not exist, and nothing under `public/` is audio. In every built
- *       output (`.next`, and `.next/fixture` when the fixture was built) neither `static/` (every
+ *       output (`.next`, and every build beside it: `.next/fixture`, a keyed proof build) neither `static/` (every
  *       client chunk) nor the prerendered pages and payloads under `server/app` (HTML, RSC, the
  *       sitemap, feeds, llms.txt, the .md twins) hold any clip's hash, any caption, any part of a
- *       caption, or Ogg audio. The real set's hashes are its sealed files' names, so they are
+ *       caption, or Ogg audio; and both of the egg's routes carry its sealed files in their server
+ *       traces (`*.nft.json`, what each function holds on Vercel). The real set's hashes are its sealed files' names, so they are
  *       checked with or without the key; its captions need the key (LAB_EGG_KEY, or `.env.local`),
  *       and the rule says when it ran without them. The fixture's are opened with its test key.
  *
@@ -93,15 +94,26 @@ const ruleEG = {
     }
 
     const pub = scan(walk(path.join(ROOT, 'public')), 'public/')
-    const dists = ['.next', '.next/fixture'].filter((d) => fs.existsSync(path.join(ROOT, d, 'static')))
+    // `.next`, and every other build beside it (`.next/fixture`, or a proof build made with the real key)
+    const nested = fs.existsSync(path.join(ROOT, '.next')) ? fs.readdirSync(path.join(ROOT, '.next')).map((d) => `.next/${d}`) : []
+    const dists = ['.next', ...nested].filter((d) => fs.existsSync(path.join(ROOT, d, 'static')))
     if (!dists.length) return { notBuilt: 'no build output (.next/static) to scan' }
     for (const d of dists) {
       const stat = scan(walk(path.join(ROOT, d, 'static')), `${d}/static`)
+      const appFiles = walk(path.join(ROOT, d, 'server/app'))
       const pages = scan(
-        walk(path.join(ROOT, d, 'server/app')).filter((f) => /\.(html|rsc|body|meta|json|txt|xml|md)$/.test(f)),
+        appFiles.filter((f) => /\.(html|rsc|body|meta|json|txt|xml|md)$/.test(f) && !f.endsWith('.nft.json')),
         `${d}/server/app`,
       )
-      notes.push(`${d}: ${stat} static files and ${pages} prerendered pages and payloads scanned`)
+      // the server traces (what each function carries on Vercel): the egg's two routes must carry its
+      // sealed files, or they would find nothing there. Other functions carry them too, through the
+      // Lab loaders' computed paths: ciphertext, server-side, and already public in the repo
+      const traces = appFiles.filter((f) => f.endsWith('.nft.json'))
+      const lists = (f) => /content\/lab\/(fixture\/)?egg\/[0-9a-f]{32}\.bin/.test(fs.readFileSync(f, 'utf8'))
+      const eggTraces = traces.filter((f) => /server\/app\/api\/lab\/egg\//.test(f))
+      const carrying = eggTraces.filter(lists).length
+      if (traces.length && carrying < 2) fail.push(`${d}: the egg's routes carry its sealed files in ${carrying} of 2 traces (outputFileTracingIncludes)`)
+      notes.push(`${d}: ${stat} static files and ${pages} prerendered pages and payloads scanned; the egg's 2 routes carry its sealed files in ${carrying} traces`)
     }
     notes.push(`public/: ${pub} files; needles: ${real.ids.length} real hashes${real.captions ? `, ${real.captions.length} real captions and parts` : ''}, ${fixture.ids.length} fixture hashes, ${fixture.captions?.length ?? 0} fixture captions and parts`)
     return { fail, notes }
