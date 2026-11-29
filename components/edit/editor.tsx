@@ -10,6 +10,7 @@ import type { Issue } from '@/lib/edit/schema'
 import { validateSite } from '@/lib/edit/site-rules'
 
 import { Help, ObjFields, type Ctx } from './field'
+import { EggEditor } from './egg'
 import { History } from './history'
 import { bodiesByPath, LabEditor, type LabState } from './lab'
 import { ItemList } from './list'
@@ -31,7 +32,7 @@ type Status =
   | { kind: 'failed' }
   | { kind: 'dev' }
 
-type View = SiteFileId | 'lab' | 'history' | 'skill'
+type View = SiteFileId | 'lab' | 'egg' | 'history' | 'skill'
 
 /** The Lab's bodies: what is on GitHub, by path, and the draft, by entry id. */
 interface Bodies {
@@ -74,6 +75,10 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
 
   /** Whether the Lab has unsaved changes, for `load`, which must not depend on render state. */
   const labDirtyRef = useRef(false)
+  /** Whether the egg panel's draft has unsaved changes (it keeps its own state). */
+  const [eggDirty, setEggDirty] = useState(false)
+  /** Where the egg panel puts its Save, in this footer like every other section's. */
+  const [eggSlot, setEggSlot] = useState<HTMLDivElement | null>(null)
 
   const load = useCallback(async (keepDirty = false) => {
     setLoadError(null)
@@ -217,7 +222,7 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
     )
   if (!sections) return <p className="ed-center">{E.loading}</p>
 
-  const file = view === 'history' || view === 'skill' || view === 'lab' ? null : SITE_FILES.find((f) => f.id === view)!
+  const file = view === 'history' || view === 'skill' || view === 'lab' || view === 'egg' ? null : SITE_FILES.find((f) => f.id === view)!
   const schema = file ? SCHEMAS[file.id] : null
   const under = (id: string) => all.filter((i) => i.path === id || i.path.startsWith(`${id}.`) || i.path.startsWith(`${id}[`))
   const sectionIssues = file ? under(file.id) : view === 'lab' ? [...under('lab'), ...under('labTerms'), ...under('labFigures')] : []
@@ -347,6 +352,10 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
             {E.lab.nav}
             {dirty.has('lab') && <span className="ed-dot" title={E.unsaved} />}
           </button>
+          <button type="button" aria-current={view === 'egg' ? 'page' : undefined} onClick={() => setView('egg')} data-nav-egg>
+            {E.egg.nav}
+            {eggDirty && <span className="ed-dot" title={E.unsaved} />}
+          </button>
           <hr />
           <button type="button" aria-current={view === 'history' ? 'page' : undefined} onClick={() => setView('history')}>
             {E.history}
@@ -368,6 +377,10 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
               {E.lab.nav}
               {dirty.has('lab') ? ' •' : ''}
             </option>
+            <option value="egg">
+              {E.egg.nav}
+              {eggDirty ? ' •' : ''}
+            </option>
             <option value="history">{E.history}</option>
             <option value="skill">{E.skillPage.nav}</option>
           </select>
@@ -377,6 +390,8 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
           ) : view === 'lab' ? (
             labState &&
             labMeta && <LabEditor state={labState} setState={setLabState} meta={labMeta} publicFiles={publicFiles} ctx={ctx} onChecked={setLabChecked} />
+          ) : view === 'egg' ? (
+            <EggEditor onSaved={track} onDirty={setEggDirty} slot={eggSlot} />
           ) : view === 'history' ? (
             <History
               onReverted={(commit) => {
@@ -406,6 +421,7 @@ export function Editor({ login, dev, skill }: { login: string; dev: boolean; ski
       </div>
 
       <footer className="ed-save">
+        {view === 'egg' && <div className="ed-save__in" ref={setEggSlot} />}
         {target && (
           <div className="ed-save__in">
             {sectionIssues.length > 0 ? (

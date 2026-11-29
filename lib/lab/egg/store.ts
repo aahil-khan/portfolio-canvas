@@ -66,3 +66,15 @@ export function clipAudio(id: string): Buffer | null {
   if (!fs.existsSync(file)) return null
   return open(fs.readFileSync(file), key)
 }
+
+/**
+ * A clip's media type, from its first bytes: `npm run egg` writes Ogg Opus, and `/edit` writes
+ * Ogg Opus, or WAV from a browser with no Opus encoder, or MP3 or M4A as uploaded.
+ */
+export function audioType(b: Uint8Array): string {
+  const at = (s: string, i = 0) => [...s].every((c, j) => b[i + j] === c.charCodeAt(0))
+  if (at('RIFF') && at('WAVE', 8)) return 'audio/wav'
+  if (at('ftyp', 4)) return 'audio/mp4'
+  if (at('ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return 'audio/mpeg'
+  return 'audio/ogg'
+}

@@ -145,3 +145,13 @@ test('ranges', () => {
   assert.equal(parseRange('bytes=200-', 100), 'bad')
   assert.equal(parseRange('bytes=0-1,5-6', 100), 'bad')
 })
+
+test('a clip is served with its own type: Ogg from npm run egg, WAV, MP3 or M4A from /edit', async () => {
+  const { audioType } = await import('./store.ts')
+  const b = (s: string, ...pre: number[]) => Uint8Array.from([...pre, ...[...s].map((c) => c.charCodeAt(0))])
+  assert.equal(audioType(b('OggS')), 'audio/ogg')
+  assert.equal(audioType(b('RIFF\0\0\0\0WAVEfmt ')), 'audio/wav')
+  assert.equal(audioType(b('ID3\x04')), 'audio/mpeg')
+  assert.equal(audioType(Uint8Array.from([0xff, 0xfb, 0x90, 0x64])), 'audio/mpeg')
+  assert.equal(audioType(b('\0\0\0\x20ftypM4A ')), 'audio/mp4')
+})
