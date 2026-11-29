@@ -302,12 +302,33 @@ export async function openPage(ctx, routePath, { width = 1440, height, query = '
       thirdParty.push(u)
     }
   })
+  // The host's network changing under Chrome (another task's containers coming and going) fails
+  // whatever was in flight with net::ERR_NETWORK_CHANGED: the machine's doing, not the page's. Such a
+  // load is loaded again, at most twice, with its errors cleared; any other failure is left as it is.
+  let changed = false
+  page.on('requestfailed', (req) => {
+    if (req.failure()?.errorText === 'net::ERR_NETWORK_CHANGED') changed = true
+  })
   let status = null
   try {
-    const res = await page.goto(ctx.base + routePath + (query ? `?${query}` : ''), { waitUntil: 'networkidle' })
-    status = res?.status() ?? null
-    await page.evaluate(() => document.fonts.ready.then(() => true))
-    await page.waitForTimeout(150)
+    for (let tries = 0; ; tries++) {
+      changed = false
+      let res
+      try {
+        res = await page.goto(ctx.base + routePath + (query ? `?${query}` : ''), { waitUntil: 'networkidle' })
+      } catch (e) {
+        if (tries === 2 || !/ERR_NETWORK_CHANGED/.test(e.message)) throw e
+        o.errors.length = 0
+        thirdParty.length = 0
+        continue
+      }
+      status = res?.status() ?? null
+      await page.evaluate(() => document.fonts.ready.then(() => true))
+      await page.waitForTimeout(150)
+      if (!changed || tries === 2) break
+      o.errors.length = 0
+      thirdParty.length = 0
+    }
   } catch (e) {
     await o.close()
     throw e
