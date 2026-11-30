@@ -235,7 +235,7 @@ export function PreviewWindow({
   const label = full ? win.words : card!.label
   const bar: ReactNode = full ? (
     <>
-      <span className="lab-pv-bar-title">{head ? fill(c.winEntry, { kind: head.kind }) : win.words}</span>
+      <span className="lab-pv-bar-title">{head ? head.kind : win.words}</span>
       {head ? <time dateTime={head.date}>{head.dateText}</time> : null}
     </>
   ) : (

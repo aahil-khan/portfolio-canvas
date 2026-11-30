@@ -4079,10 +4079,4 @@ button.item:focus-visible .ttl::after {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.labwin__back {
-  margin: 18px 0 0 !important;
-  padding-top: 14px;
-  border-top: 1.5px solid color-mix(in srgb, var(--ink) 15%, transparent);
-  font-size: 0.875rem;
-}
 

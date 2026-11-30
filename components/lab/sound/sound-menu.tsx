@@ -67,7 +67,6 @@ export interface SoundLabels {
   mute: string
   mixShow: string
   mixHide: string
-  credit: string
 }
 
 /** The Sound menu's sources. Tracks joins them once Aahil approves a list (plan, open question 3). */
@@ -84,7 +83,7 @@ const SCROLL_CLOSE = 24
  * size (292 × 417, rule S), in the Lab's window frame. Interface sounds, Ambience, then the sources
  * behind a small segmented row (Radio, the canvas's six stations, with shuffle and the playing
  * meter; Noise, five textures made in the browser), the mixer (Master with Mute, then Music, Noise
- * and Interface folded away), and a credit.
+ * and Interface folded away).
  *
  * It owns no sound. Every state is `lib/audio.ts`'s or `lib/ambience.ts`'s, stored under the
  * canvas's keys, so a choice made here holds on the desk and back. Nothing plays until the reader
@@ -382,8 +381,6 @@ export function SoundMenu({ labels }: { labels: SoundLabels }) {
                 </div>
               </div>
             </div>
-
-            <p className="lab-sound-credit">{labels.credit}</p>
           </m.div>
         )}
       </AnimatePresence>

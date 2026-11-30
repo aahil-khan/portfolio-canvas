@@ -12,7 +12,7 @@ Open-source libraries, each under the licence it names. The desk at [/canvas](/c
 
 ## Sound
 
-Every interface cue is synthesised in the browser with Web Audio, as it plays. There are no audio files. The radio streams internet stations from their own servers, each named in the Sound menu.
+Every interface cue is synthesised in the browser with Web Audio, as it plays. There are no audio files. The radio streams internet stations from their own servers.
 
 ## Counting
 
@@ -24,6 +24,6 @@ Pages are counted by the site's own counter: no cookies, no stored addresses, an
 
 ## How to cite
 
-Name the page, its address and the day you read it. Plain-text versions for software are on [For AI agents](/agents).
+Name the page, its address and the day you read it.
 
 ::figure{of="cite"}

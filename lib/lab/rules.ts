@@ -82,11 +82,16 @@ export const PRIVACY: readonly RegExp[] = [
   /bolna/i, /cekura/i, /increff/i, /intern(?!al)/i, /interview/i, /role evidence/i, /starting point/i,
   /why it matters for the role/i, /what you.ll show/i, /\bT4[3-7]\b/, /phase 5/i, /recruit/i,
 ]
-/** Phrases a reader should never meet (the mockup check's rule 2). */
+/**
+ * Phrases a reader should never meet (the mockup check's rule 2). The last row is filler: a line
+ * that explains the interface, says where something comes from, or tells the reader to read on
+ * (Aahil, 30 Nov: "remove bullshit like 'A study · read it here' the read it here part").
+ */
 export const BANNED: readonly string[] = [
   'welcome to', 'dive', 'journey', 'unlock', 'seamless', 'explore', 'in this post', "let's", 'let’s', 'passionate',
   'showcase', 'delve', 'robust', 'cutting-edge', 'game-changer', 'stay tuned', 'coming soon', 'without opening a repo',
   'the place where people',
+  'read it here', 'made in your browser', 'hover or tap', 'underlined words',
 ]
 /** Tracker output that must not leak into prose: logged hours, estimates. */
 export const TRACKER: readonly RegExp[] = [/\d+(\.\d+)?\s?h(ours)?\s+(logged|planned|spent)/i, /est\.?\s?hrs/i]
@@ -104,6 +109,8 @@ const isDate = (s: unknown): s is string => typeof s === 'string' && DATE.test(s
 const isPublicPath = (v: string) => /^\/\S+$/.test(v) && !v.split('/').includes('..')
 const bannedRe = (p: string) => new RegExp(`(^|[^a-z])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i')
 const BANNED_RE = BANNED.map((p) => [p, bannedRe(p)] as const)
+/** The first banned phrase in `text`, if any. For text outside the Lab's sets: `/agents` and `/colophon`. */
+export const bannedIn = (text: string): string | undefined => BANNED_RE.find(([, re]) => re.test(text))?.[0]
 
 /** Drops `null` values the schema vocabulary has no word for, and fields checked separately. */
 function forSchema(v: Record<string, unknown>, drop: readonly string[] = []): Record<string, unknown> {
@@ -351,7 +358,8 @@ export function validateLab(
 
   // ---------- privacy (1), banned phrases (2) ----------
   const files: [string, string][] = [
-    ['copy', JSON.stringify(lab.copy)],
+    // key by key, so an issue names the line (`copy.soundCredit`), not the whole table
+    ...Object.entries(lab.copy).map(([k, v]): [string, string] => [`copy.${k}`, v]),
     ['sections', JSON.stringify(lab.sections)],
     ['tags', JSON.stringify(lab.tags)],
     ['terms', JSON.stringify(lab.terms)],

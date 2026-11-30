@@ -49,14 +49,7 @@ export default function LabHome() {
             <h2 id="lab-new-title" className="lab-lblock-title">
               {copy.newTitle}
             </h2>
-            <div className="lab-new-grid">
-              {(['What', 'Read', 'Start'] as const).map((k) => (
-                <div key={k}>
-                  <h3 className="lab-new-h">{copy[`new${k}H`]}</h3>
-                  <p>{copy[`new${k}`]}</p>
-                </div>
-              ))}
-            </div>
+            <p className="lab-new-what">{copy.newWhat}</p>
           </section>
 
           <section className="lab-lblock" aria-labelledby="lab-sections-title">

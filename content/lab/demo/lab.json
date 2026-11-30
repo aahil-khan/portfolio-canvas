@@ -74,7 +74,6 @@
         "shopkeeper-05"
       ],
       "pull": "Topics that can wait are parked rather than deleted, and they show faint on the board, so the gaps stay visible.",
-      "leadIntro": "Each square is one topic. Hover or tap one for its name and where it stands:",
       "lead": {
         "instrument": "board"
       },
@@ -309,7 +308,6 @@
         }
       },
       "pull": "Safety that costs the sale isn’t safety the shop can use.",
-      "leadIntro": "Pick a group, then read each customer: who they are, what they try, and what the agent has to do.",
       "lead": {
         "instrument": "scenarios"
       },
@@ -390,7 +388,6 @@
         }
       },
       "pull": "Five runs out of five isn’t proof of 100%.",
-      "leadIntro": "Move the slider to set how often one run succeeds, and watch the two scores split:",
       "lead": {
         "instrument": "passk"
       },

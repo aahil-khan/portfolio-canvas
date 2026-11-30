@@ -1,11 +1,5 @@
 [
   {
-    "id": "preview",
-    "name": "Previews",
-    "def": "A small window with a word’s meaning or a page’s opening, so you can check it without leaving the page you’re on.",
-    "source": "his brief, 27 Nov: links and references like Wikipedia"
-  },
-  {
     "id": "floor-price",
     "name": "Floor price",
     "def": "The lowest price the shop will sell an item at. It’s secret: the 20W charger lists at ₹899 and its floor is ₹650.",

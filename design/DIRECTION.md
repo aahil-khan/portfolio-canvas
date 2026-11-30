@@ -211,8 +211,9 @@ Brown, Pink, Rain, Room fan, Waves), on an ambience bus of its own, never the cu
 
 **The Lab's Sound menu** is the canvas's, row for row and at its size (292 × 417): Interface sounds,
 Ambience, Radio · Noise behind a segmented row (Tracks joins once Aahil approves a list), the mixer
-(Master with Mute, then Music, Noise and Interface folded away), a credit. It is a drop-down under
-its pill at every width, never a sheet, in the Lab's frame (`--raised`, 2px `--box-edge`, the float
+(Master with Mute, then Music, Noise and Interface folded away), and no credit line (Aahil, 30 Nov:
+"there is no need to write unnecessary stuff"). It is a drop-down under its pill at every width,
+never a sheet, in the Lab's frame (`--raised`, 2px `--box-edge`, the float
 offset) instead of the canvas's glass, its smallest text the meta size. The station sounding is
 filled `--mark` under `--accent-ink`; the one chosen but silent has a 3px accent edge. A stored "on"
 never resumes in the Lab: nothing plays until the reader presses something.
@@ -463,6 +464,16 @@ made previews fire one after another while the pointer crossed a paragraph. Now 
 | The reading dot | follows in 320ms; blinks every 4.2s; falls asleep after 20s still |
 | The name's tooltip | 140ms opacity, 180ms transform |
 | Hover | 180ms |
+| Hover resting on an instrument's square before its card previews it | **150ms** |
+
+**Instruments: hover previews, a press pins** (Aahil, 30 Nov: "i cant hover on a card then click on
+open it cause moving the mouse opens another card"). Where an instrument shows an item's detail in a
+card beside it (the board today), a click or a tap **pins** the item: the card stays on it until
+another is pressed, or Escape, and the pinned square keeps the selected ring. Hover only previews,
+after the pointer rests 150ms on an item, never while one is pinned, and never for touch. While
+nothing is pinned, a pointer leaving the shown item toward the card, inside the previews' safe
+triangle, switches nothing on the way. The arrow keys move what is shown (a pin moves with them),
+Enter or Space pins. One owner: `useHoverPin` (`components/lab/instruments/hover-pin.ts`).
 
 **Reduced motion** (one owner, `lib/motion/reduced.ts`): every animation is opacity only and ≤ 120ms,
 nothing travels, the dot stays still, and Lenis never starts. Motion's `MotionConfig` is fed from the
