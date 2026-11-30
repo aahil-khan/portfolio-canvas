@@ -85,10 +85,13 @@ const SCROLL_CLOSE = 24
  * meter; Noise, five textures made in the browser), the mixer (Master with Mute, then Music, Noise
  * and Interface folded away).
  *
+ * Radio and Noise are one or the other (`lib/ambience.ts`): a pick in either list stops the other.
+ * The segmented row carries the playing meter on the source that sounds, and the menu opens on it.
+ *
  * It owns no sound. Every state is `lib/audio.ts`'s or `lib/ambience.ts`'s, stored under the
  * canvas's keys, so a choice made here holds on the desk and back. Nothing plays until the reader
  * presses something: a stored "on" is never resumed (rule 23). The menu lives in the bar, outside
- * the routed page, so a station and a noise play on across soft navigations (rule 25).
+ * the routed page, so a station or a noise plays on across soft navigations (rule 25).
  *
  * It is also where the Lab's interface cues are heard: `lab:cue` events, and `peek` for a preview
  * opened by a tap, a click or focus, never a hover (API.md §7). No hover sounds, anywhere.
@@ -163,6 +166,8 @@ export function SoundMenu({ labels }: { labels: SoundLabels }) {
 
   const radioOn = amb.playing || amb.loading
   const ambienceOn = radioOn || !!amb.noise
+  /** The source that sounds, or is connecting: one at most. */
+  const sounding: Source | null = amb.noise ? 'noise' : radioOn ? 'radio' : null
   const active = mix.enabled || ambienceOn
   const playingNames = [amb.playing ? amb.station.label : null, amb.noise ? labels.noises[amb.noise].label : null].filter(Boolean)
   const status = amb.error
@@ -188,6 +193,8 @@ export function SoundMenu({ labels }: { labels: SoundLabels }) {
         aria-label={labels.label}
         onClick={(e) => {
           setByKeyboard(e.detail === 0)
+          // opening, the menu shows the source that plays
+          if (!open && sounding) setSource(sounding)
           setOpen((o) => !o)
         }}
       >
@@ -273,6 +280,7 @@ export function SoundMenu({ labels }: { labels: SoundLabels }) {
                       aria-selected={source === s}
                       tabIndex={source === s ? 0 : -1}
                       data-sound-tab={s}
+                      data-playing={sounding === s || undefined}
                       onClick={() => setSource(s)}
                       onKeyDown={(e) => {
                         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
@@ -282,6 +290,7 @@ export function SoundMenu({ labels }: { labels: SoundLabels }) {
                       }}
                     >
                       {labels[s]}
+                      {sounding === s ? <Meter label={labels.now} /> : null}
                     </button>
                   ))}
                 </div>

@@ -82,4 +82,5 @@ test('shareUrls encode the canonical URL', () => {
   assert.ok(s.x.includes('url=https%3A%2F%2Faahil-khan.xyz%2Flab%2Fa%20b'))
   assert.ok(s.x.includes('text=T%20%26%20U'))
   assert.ok(s.linkedin.startsWith('https://www.linkedin.com/sharing/share-offsite/?url=https%3A'))
+  assert.equal(s.email, 'mailto:?subject=T%20%26%20U&body=https%3A%2F%2Faahil-khan.xyz%2Flab%2Fa%20b')
 })

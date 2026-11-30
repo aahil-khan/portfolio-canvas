@@ -152,15 +152,16 @@ find things by these attributes, never by class names:
 | `[data-lead]` | exactly one per entry: the lead |
 | `[data-rail]` | the rail: from 1200px in the Side panel layout a column beside the text, there from the first screen; below 1200px, or Centred, a block after the text |
 | `[data-rail-in]` | the rail's sticky box, no taller than the room under the bar; it never scrolls as one block |
-| `[data-rail-section]`, `[data-rail-list]` | one rail section (`toc`, `share`, `backlinks`, `related`, `tags`) and its list, which scrolls on its own when longer than its share |
+| `[data-rail-section]`, `[data-rail-list]` | one rail section (`toc`, `share`, `backlinks`, `related`, `tags`) and its list, which scrolls on its own when longer than its share. `toc` never scrolls and has no `[data-rail-list]`: every heading shows in full, and the other sections give way |
 | `[data-toc]` | On this page |
-| `[data-share="end"\|"rail"]` | Share: one row of `button[data-share-copy]`, `a[data-share-x]`, `a[data-share-linkedin]`, and `button[data-share-native]` only where `navigator.share` exists. No menu |
+| `[data-share="rail"]` | Share, in the rail only (none after the text): one row of icon controls, `button[data-share-copy]`, `a[data-share-x]`, `a[data-share-linkedin]`, `a[data-share-email]` (`mailto:`), and `button[data-share-native]` only where `navigator.share` exists. Each has an `aria-label` and a `[data-tip]` tooltip saying it. No menu |
 | `button[data-theme-open]` → `[data-theme-panel]` | the theme picker: `button[data-theme-option="<id>"][aria-pressed]` for each of the 20, in a Light and a Dark group, each with a `[data-swatch]` |
 | `button[data-aa]` → `[data-aa-panel]` | the reader settings: `[data-aa-row="size\|font\|leading\|measure\|layout"]`, `button[data-aa-option="<key>:<value>"]`, `[data-aa-smaller]`, `[data-aa-larger]`, `[data-aa-reset]`. Either panel is a popover, or a sheet at ≤ 760px with `button[data-panel-close]` |
 | `[data-tool-log]`, `[data-num]` | text set in Space Mono |
 | `[data-annot]`, `time[datetime]` | text set in Caveat (with `[data-dot]`, the reading dot) |
 | `[data-demo-marker]` | the "Demo content" marker in the bar, only while demo is on |
 | `a[data-preview="<PreviewTarget>"]` | every link that previews: a plain server-rendered `<a>` with a real `href`. `<PreviewTarget>` is `entry:<id>`, `term:<id>`, `tag:<id>`, `ref:<key>` or `out:<url>` (§1). One delegated controller (PR 10, `components/lab/preview/delegate.ts`) handles hover, focus and taps for the whole page and for the links inside every open preview, which carry it too; an open window's `data-for` repeats its link's target |
+| `a[target="_blank"][rel~="noopener"]` | every link to another origin on a Lab page, in a preview card, and on `/agents` and `/colophon` (`rel="noopener noreferrer"`, from `lib/new-tab.ts`); a link here never carries `target` (30 Nov) |
 | `[data-needs-js]` | a control that only works with JavaScript (the theme picker, Aa, Sound, Copy link, an instrument's buttons): hidden under `@media (scripting: none)` (`lab.css`) |
 | `[data-no-js]` | what stands in for a `[data-needs-js]` control without JavaScript (the scenario browser's full list): hidden once scripting is enabled (`instruments.css`) |
 | `[data-instrument="<name>"]` | an instrument's frame, in a lead or a figure (PR 11): the figure's own `instrument` (`compare`, `spec-table`, `chart`, `schedule`, `haggle`, `scenarios`, `passk`, `before-after`), or a lead's (`board`, `progress`, `install`, `result`) |
@@ -226,8 +227,9 @@ DOM `CustomEvent`s dispatched on `document`, so lanes never import each other.
   overrides the stored theme without saving it; the check opens pages that way, and sets reader
   settings through `lab.aa`.
 - **`lib/motion/tokens.ts`**: `EASE` (`cubic-bezier(0.16, 1, 0.3, 1)`), `EASE_BEZIER` for Motion,
-  `SITE`, `LAB` (every Lab duration and distance from NEXT shortcut 3), `INTENT` (300 / 90 / 600 /
-  220), `REDUCED.maxDuration` (120), and `sec()` (ms → s). Components never type a duration.
+  `SITE`, `LAB` (every Lab duration and distance from NEXT shortcut 3), `INTENT` (500 /
+  220: every open, then the close; no faster follow-up), `REDUCED.maxDuration` (120), and `sec()`
+  (ms → s). Components never type a duration.
 - **`lib/motion/reduced.ts`**: the one owner of reduced motion. `REDUCED_QUERY`, `MOTION_QUERY`,
   `prefersReducedMotion()` (effects and handlers only; `true` on the server),
   `subscribeReducedMotion()`, and `useReducedMotion()` (render, with a fixed server snapshot of
@@ -248,7 +250,7 @@ DOM `CustomEvent`s dispatched on `document`, so lanes never import each other.
 | `name_say`, `agents_view`, `back_to_desk` | none |
 | `player_start` | `source` (`station \| noise \| track`) |
 | `player_minutes` | `minutes` (`1 \| 5 \| 15 \| 30 \| 60`) |
-| `share` | `path`, `via` (`native \| copy \| x \| linkedin`) |
+| `share` | `path`, `via` (`native \| copy \| x \| linkedin \| email`) |
 | `md_view` | `path` |
 
 PR 1 ships `track()` as a typed no-op; PR 4 implements it behind the site's one admission gate. No

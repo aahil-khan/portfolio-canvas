@@ -16,7 +16,9 @@
  *        in the fixture build (`LAB_FIXTURE=kinds`) each kind's entry has the lead its chain reaches
  *        (`resolveLead`), on the first screen at 390 and 1440, the experiment showing its value and
  *        the build its install line; in the default build the board and the scenario list are each
- *        one tab stop moved by the arrow keys.
+ *        one tab stop moved by the arrow keys, and the board's hover never steals its card: hover A,
+ *        cross B to the card's link within 300ms (and again slowly), the card still shows A; a click
+ *        pins B against hover until Escape.
  *   haggleChecks  The haggle runs the spec: `lib/lab/haggle.ts` passes persona cards A1, A9, A10, B1 and B13
  *        (the unit test's table), and the page's toy, driven by A1's and B13's offers, answers
  *        exactly as the module does, fires `lab:cue` `counter` and `deal`, and shows the floor only
@@ -38,6 +40,8 @@ const DRAW = { duration: 450, stagger: 30, cap: 16 }
 const ENTER = { duration: 180, opacity: 120, rise: 6 }
 const PAGE = { duration: 240, rise: 8 }
 const REDUCED_MAX = 120
+/** DIRECTION, "Instruments: hover previews, a press pins": hover resting this long previews a square (`INTENT.dwell`). */
+const DWELL = 150
 const JOBS = 3
 
 /** Entry routes whose page holds an instrument, by name: found from the served HTML. */
@@ -383,7 +387,127 @@ export async function leadChecks(ctx) {
         await o.close()
       }
     }
+
+  // hover never steals the board's card on the way to it, and a click holds it
+  const board = (await instrumentPages(ctx)).get('board')
+  if (board) {
+    const o = await openPage(ctx, board.path, { width: 1440 })
+    try {
+      const h = await boardHover(o.page)
+      if (h.skip) c.note('', `${board.path}: board hover not checked (${h.skip})`)
+      for (const m of h.fail ?? []) c.fail('', `${board.path}: ${m}`)
+      for (const m of h.notes ?? []) c.note('', `${board.path}: ${m}`)
+      if (h.ok) c.note('', `${board.path}: board hover held ${h.a} across ${h.b} to the card (fast ${h.ms}; slow ${h.slowMs}); a click held ${h.b}`)
+    } catch (err) {
+      c.fail('', `${board.path}: board hover threw ${err.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
   return { fail, notes }
+}
+
+/**
+ * The board's hover and pin (DIRECTION, "Instruments: hover previews, a press pins"): hover square A
+ * until the card shows it, move across square B to the card's link within 300ms, and the card still
+ * shows A; the same, slowly (pauses under the dwell), through the safe triangle (`cross` says how a
+ * loaded machine's timing is read); then a click on B
+ * shows B, and hovering A after that leaves B; Escape lets hover preview again.
+ */
+export async function boardHover(page) {
+  const grid = '[data-instrument="board"] [role="grid"]'
+  await page.waitForSelector(`${grid}[tabindex="0"][aria-activedescendant]`, { timeout: 15000 })
+  const shown = () =>
+    page.evaluate((grid) => {
+      const g = document.querySelector(grid)
+      const id = g.getAttribute('aria-activedescendant')
+      const topic = g.closest('[data-instrument="board"]').querySelector('.lab-board-topic')?.textContent ?? ''
+      return { id, topic, link: !!g.closest('[data-instrument="board"]').querySelector('.lab-board-note') }
+    }, grid)
+  const geo = await page.evaluate((grid) => {
+    const g = document.querySelector(grid)
+    const c = (el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, right: r.right }
+    }
+    const card = g.closest('[data-instrument="board"]').querySelector('.lab-board-card').getBoundingClientRect()
+    return {
+      rows: [...g.querySelectorAll('[role="row"]')].map((r) => [...r.querySelectorAll('[role="gridcell"]')].map((s) => ({ id: s.id, label: s.getAttribute('aria-label'), ...c(s) }))),
+      card: { left: card.left, right: card.right, top: card.top, bottom: card.bottom },
+    }
+  }, grid)
+  if (!(geo.card.left > Math.max(...geo.rows.flat().map((s) => s.right)))) return { skip: 'the card is not beside the board at 1440' }
+  const rest = async (p) => {
+    await page.mouse.move(p.x, p.y)
+    await sleep(400)
+  }
+  // A: a square with a square to its right in its row, whose card has the link
+  let a, b
+  for (const row of geo.rows)
+    for (let i = 0; i < row.length - 1 && !a; i++) {
+      await rest(row[i])
+      const s = await shown()
+      if (s.id === row[i].id && s.link) [a, b] = [row[i], row[row.length - 1]]
+    }
+  if (!a) return { fail: ['no square shows the card with its link on hover (hovering a square does not preview it)'] }
+  const linkAt = async () =>
+    page.evaluate((grid) => {
+      const r = document.querySelector(grid).closest('[data-instrument="board"]').querySelector('.lab-board-note').getBoundingClientRect()
+      return { x: r.left + Math.min(12, r.width / 2), y: r.top + r.height / 2 }
+    }, grid)
+  const fail = []
+  const notes = []
+  const line = (p, q, step) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / step))
+    return Array.from({ length: n }, (_, k) => ({ x: p.x + ((q.x - p.x) * (k + 1)) / n, y: p.y + ((q.y - p.y) * (k + 1)) / n }))
+  }
+  // From A, across B, to the card's link, with `pause` between moves; the card must still show A.
+  // The page's own clock times it: a switch fails when the move took ≤ 300ms or never rested the
+  // dwell between two moves. A slower machine's switch after such a rest is a preview the rule
+  // allows, so that run is noted as inconclusive rather than failed; a card that held is a pass.
+  const cross = async (tag, step, pause) => {
+    await rest(a)
+    const at = await shown()
+    const link = await linkAt()
+    await page.evaluate(() => {
+      window.__boardMoves = []
+      document.addEventListener('pointermove', (e) => window.__boardMoves.push(e.timeStamp), { passive: true })
+    })
+    for (const p of [...line(a, b, step), ...line(b, link, step)]) {
+      await page.mouse.move(p.x, p.y)
+      if (pause) await sleep(pause)
+    }
+    const { t, gap } = await page.evaluate(() => {
+      const m = window.__boardMoves
+      return { t: Math.round(m[m.length - 1] - m[0]), gap: Math.round(Math.max(0, ...m.map((v, i) => (i ? v - m[i - 1] : 0)))) }
+    })
+    await sleep(400)
+    const now = await shown()
+    if (now.id !== at.id) {
+      const said = `${tag}: hovering ${a.label}, then moving across ${b.label} to the card's link in ${t}ms (longest gap ${gap}ms), switched the card to "${now.topic}"`
+      if (t <= 300 || gap < DWELL) fail.push(said)
+      else notes.push(`inconclusive, ${said}: a ${gap}ms gap is a rest the dwell (${DWELL}ms) allows`)
+    }
+    return `${t}ms, longest gap ${gap}ms`
+  }
+  // the fast move, as a hand flicks to the link: within 300ms
+  const ms = await cross('fast', 120, 0)
+  // the slow move, through the safe triangle: 10px steps 60ms apart, so the pointer spends well
+  // over the dwell on each square it crosses, in pauses shorter than it
+  const slowMs = await cross('slow', 10, 60)
+  // a click pins B; hovering A afterwards leaves B
+  await page.mouse.click(b.x, b.y)
+  await sleep(100)
+  if ((await shown()).id !== b.id) fail.push(`a click on ${b.label} did not show it`)
+  if (!(await page.evaluate((id) => document.getElementById(id)?.hasAttribute('data-pinned'), b.id))) fail.push(`a click on ${b.label} did not pin it ([data-pinned])`)
+  await rest(a)
+  if ((await shown()).id !== b.id) fail.push(`with ${b.label} pinned, hovering ${a.label} switched the card`)
+  // Escape lets go; hover previews again
+  await page.keyboard.press('Escape')
+  await page.mouse.move(geo.card.right + 40, geo.card.top)
+  await rest(a)
+  if ((await shown()).id !== a.id) fail.push(`after Escape, hovering ${a.label} did not preview it`)
+  return fail.length ? { fail, notes } : { ok: true, a: a.label, b: b.label, ms, slowMs, notes }
 }
 
 // ---------------------------------------------------------------------------------------------

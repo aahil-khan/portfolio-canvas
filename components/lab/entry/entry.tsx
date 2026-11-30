@@ -19,6 +19,7 @@ import type { Entry } from '@/lib/lab/types'
 import { plainInline } from '@/lib/lab/text'
 import { viewerCopy } from '@/lib/lab/viewer'
 import { bareillyToday, formatDay, kindWords, pad2, resolveLead } from '@/lib/lab/view'
+import { newTab } from '@/lib/new-tab'
 
 /** Inline Markdown (a key line, an opening) rendered the way bodies are, links and all. */
 async function inline(md: string, e: Entry) {
@@ -40,8 +41,8 @@ const isOut = (e: Entry) => !e.draft && e.published !== null
 /**
  * One entry page, any kind (API.md §5): the head (the chapter picker or the study line, the title,
  * the meta), the lead, the reading column (lede, body with its pull-quote, a study's or series'
- * own entries, "What I'd do now", the end marker, References, Share), the rail, and previous/next
- * within a series or a study. Server-rendered and complete with JavaScript off.
+ * own entries, "What I'd do now", the end marker, References), the rail (Share is there, never
+ * after the text), and previous/next within a series or a study. Server-rendered and complete with JavaScript off.
  */
 export async function EntryPage({ entry: e }: { entry: Entry }) {
   const lab = getLab()
@@ -85,6 +86,7 @@ export async function EntryPage({ entry: e }: { entry: Entry }) {
     copied: copy.shareCopied,
     x: copy.shareX,
     linkedin: copy.shareLinkedin,
+    email: copy.shareEmail,
   }
 
   const body = e.pull ? withPull(text.body, <Pull key="lab-pull" text={e.pull} />, e.pull) : text.body
@@ -165,12 +167,12 @@ export async function EntryPage({ entry: e }: { entry: Entry }) {
                 </>
               ) : null}
               {e.repo ? (
-                <a href={e.repo} data-preview={`out:${e.repo}`}>
+                <a href={e.repo} data-preview={`out:${e.repo}`} {...newTab(e.repo)}>
                   {copy.tryRepo}
                 </a>
               ) : null}
               {e.live ? (
-                <a href={e.live} data-preview={`out:${e.live}`}>
+                <a href={e.live} data-preview={`out:${e.live}`} {...newTab(e.live)}>
                   {copy.tryLive}
                 </a>
               ) : null}
@@ -219,32 +221,32 @@ export async function EntryPage({ entry: e }: { entry: Entry }) {
           <div data-body-end="" />
 
           <References title={copy.refsTitle} order={text.refOrder} refs={e.refs ?? {}} />
-          <Share where="end" url={url} title={e.title} path={path} labels={shareLabels} />
         </div>
       </ColumnTransition>
 
       <Rail label={copy.railLabel} toc={text.toc}>
         <Toc title={copy.tocTitle} toc={text.toc} />
-        <Share where="rail" url={url} title={e.title} path={path} labels={shareLabels} />
-        <div className="lab-rail-sec" data-backlinks data-rail-section="backlinks">
-          <h2 className="end-h">{copy.backlinks.replace(/:$/, '')}</h2>
-          {back.length ? (
+        <Share url={url} title={e.title} path={path} labels={shareLabels} />
+        {/* a section with nothing in it is not drawn at all, heading included */}
+        {back.length ? (
+          <div className="lab-rail-sec" data-backlinks data-rail-section="backlinks">
+            <h2 className="end-h lab-rail-h">{copy.backlinks.replace(/:$/, '')}</h2>
             <RailList>
               <ul className="lab-end-list">{back.map(item)}</ul>
             </RailList>
-          ) : (
-            <p className="meta">{copy.backlinksNone}</p>
-          )}
-        </div>
-        <div className="lab-rail-sec" data-related data-rail-section="related">
-          <h2 className="end-h">{copy.relatedTitle}</h2>
-          <RailList>
-            <ul className="lab-end-list">{rel.map(item)}</ul>
-          </RailList>
-        </div>
+          </div>
+        ) : null}
+        {rel.length ? (
+          <div className="lab-rail-sec" data-related data-rail-section="related">
+            <h2 className="end-h lab-rail-h">{copy.relatedTitle}</h2>
+            <RailList>
+              <ul className="lab-end-list">{rel.map(item)}</ul>
+            </RailList>
+          </div>
+        ) : null}
         {e.tags?.length ? (
           <div className="lab-rail-sec" data-tags data-rail-section="tags">
-            <h2 className="end-h">{copy.tagsTitle}</h2>
+            <h2 className="end-h lab-rail-h">{copy.tagsTitle}</h2>
             <RailList>
               <ul className="lab-tag-list">
                 {e.tags.map((g) => (

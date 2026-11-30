@@ -28,7 +28,8 @@
  *                                its own [data-rail-list]); below 1200px or Centred, a block after the text
  *   [data-toc]                   On this page: `a[href^="#s-"]`, `aria-current="location"`;
  *                                [data-toc-bar] the sliding accent bar
- *   [data-backlinks], [data-related]   inside the rail; Related has ≥1 `a`
+ *   [data-backlinks], [data-related]   inside the rail; Related has ≥1 `a`; Links to this page only
+ *                                when something links here (≥1 `a`), never an empty section
  *   [data-tool-log], [data-num]  Space Mono;   [data-annot], time[datetime], [data-dot]  Caveat
  *   [data-demo-marker]           the demo marker, in the bar
  *   a[data-preview]              links that preview
@@ -39,8 +40,9 @@
  *   [data-trail]                 full-width, computed transform scaleX(p)
  *   [data-reading-dot]           the dot; `data-in-footer` once it hopped into the footer
  *   main[data-lab-main]          the page's main
- *   [data-share="end"|"rail"]    a row: button[data-share-copy], a[data-share-x], a[data-share-linkedin],
- *                                and button[data-share-native] only where navigator.share exists
+ *   [data-share="rail"]          in the rail only, a row of icons: button[data-share-copy], a[data-share-x],
+ *                                a[data-share-linkedin], a[data-share-email], and button[data-share-native]
+ *                                only where navigator.share exists
  *   details[data-picker]         chapters: summary + [data-picker-panel]
  *   footer[data-footer]          [data-clock], [data-build]
  *   [data-ending], [data-refs] (li[id^="ref-"]), [data-pull], aside[data-side]
@@ -638,7 +640,7 @@ function MEASURE(opts) {
     out.centre = { left: Math.round(left), right: Math.round(vw - right) }
   } else out.centre = { missing: [!column && '[data-column]', !rail && '[data-rail]'].filter(Boolean) }
 
-  // R: Related and Links to this page end every entry
+  // R: Related ends every entry, and Links to this page every entry something links to
   const end = document.querySelector('[data-body-end]')
   const endTop = end ? end.getBoundingClientRect().top : null
   out.related = {
@@ -646,6 +648,7 @@ function MEASURE(opts) {
     related: !!rail?.querySelector('[data-related]'),
     relatedLinks: rail?.querySelectorAll('[data-related] a[href]').length ?? 0,
     backlinks: !!rail?.querySelector('[data-backlinks]'),
+    backlinkLinks: rail?.querySelectorAll('[data-backlinks] a[href]').length ?? 0,
     afterBody: rail && endTop != null ? rail.getBoundingClientRect().top >= endTop - 1 || opts.wide : null,
   }
 
@@ -868,7 +871,7 @@ async function runPass(ctx) {
         else {
           if (!r.related) c.fail('R', `${tagOf(route, w.width)}: no [data-related] in the rail`)
           else if (!r.relatedLinks) c.fail('R', `${tagOf(route, w.width)}: Related is empty`)
-          if (!r.backlinks) c.fail('R', `${tagOf(route, w.width)}: no [data-backlinks] (Links to this page) in the rail`)
+          if (r.backlinks && !r.backlinkLinks) c.fail('R', `${tagOf(route, w.width)}: Links to this page ([data-backlinks]) is drawn with nothing in it`)
           if (r.afterBody === false) c.fail('R', `${tagOf(route, w.width)}: the rail's block starts before [data-body-end]`)
         }
       }
@@ -1564,7 +1567,7 @@ export default [
   runFrames,
   fromPass('U', 'Every inline link is underlined, the underline ≥ 3:1 against its ground'),
   fromPass('D', 'A handwritten date never splits across lines, and renders in Caveat (loaded, swapped in, never optional)'),
-  fromPass('R', 'Related and Links to this page end every entry; Related is never empty', { entryOnly: true }),
+  fromPass('R', 'Related ends every entry and is never empty; Links to this page shows only with something in it', { entryOnly: true }),
   runReduced,
   fromPass('21', 'Health: zero console and page errors; no third-party request on load', {
     extra: async (ctx, info, c) => {

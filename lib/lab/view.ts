@@ -117,10 +117,11 @@ export function dotX(p: number, width: number, minX: number, size = 22, edge = 8
 }
 
 /** The canonical URL a share sends: absolute on the site's origin, no trailing slash. */
-export function shareUrls(url: string, title: string): { x: string; linkedin: string } {
+export function shareUrls(url: string, title: string): { x: string; linkedin: string; email: string } {
   const u = encodeURIComponent(url)
   return {
     x: `https://x.com/intent/post?url=${u}&text=${encodeURIComponent(title)}`,
     linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`,
+    email: `mailto:?subject=${encodeURIComponent(title)}&body=${u}`,
   }
 }
