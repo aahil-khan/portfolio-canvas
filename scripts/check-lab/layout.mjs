@@ -39,8 +39,9 @@
  *   [data-trail]                 full-width, computed transform scaleX(p)
  *   [data-reading-dot]           the dot; `data-in-footer` once it hopped into the footer
  *   main[data-lab-main]          the page's main
- *   [data-share="end"|"rail"]    a row: button[data-share-copy], a[data-share-x], a[data-share-linkedin],
- *                                and button[data-share-native] only where navigator.share exists
+ *   [data-share="rail"]          in the rail only, a row of icons: button[data-share-copy], a[data-share-x],
+ *                                a[data-share-linkedin], a[data-share-email], and button[data-share-native]
+ *                                only where navigator.share exists
  *   details[data-picker]         chapters: summary + [data-picker-panel]
  *   footer[data-footer]          [data-clock], [data-build]
  *   [data-ending], [data-refs] (li[id^="ref-"]), [data-pull], aside[data-side]

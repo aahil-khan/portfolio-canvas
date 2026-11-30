@@ -723,20 +723,66 @@ html:not([data-look='paper']) .lab-window-bar { box-shadow: 0 1px 0 0 var(--hair
 .lab-refs .ref-title { font-weight: 500; }
 .lab-refs .ref-line { display: block; color: var(--ink-muted); }
 
-/* Share: the actions themselves, in a row, at the end and in the rail (no menu) */
-.lab-share { position: relative; }
-.lab-share-end { margin-top: 40px; padding-top: 18px; box-shadow: 0 calc(-1 * var(--rule-w)) 0 0 var(--line); }
-.lab-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Share: one row of icon buttons, in the rail only (from 1200px, Side panel), no menu. Its heading
+   is an icon too, named for assistive tech. Each control is 32px (44px on a coarse pointer) and
+   shows its full name in a tooltip under it on hover and keyboard focus. JavaScript off: no
+   clipboard, but X, LinkedIn and email are plain links and still work. */
 .lab-copy-word { display: inline-grid; }
 .lab-copy-word > span { grid-area: 1 / 1; transition: opacity 140ms var(--lab-ease); }
 .lab-copy-word > span[aria-hidden='true'] { opacity: 0; }
-/* JavaScript off: no clipboard, but X and LinkedIn are plain links and still work */
+.lab-share { position: relative; }
+.lab-share-h { display: inline-grid; place-items: center; width: 20px; color: var(--ink-muted); margin: 0; }
+.lab-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lab .lab-share-btn {
+  position: relative;
+  justify-content: center;
+  width: 32px; height: 32px; min-height: 32px; padding: 0;
+}
+@media (pointer: coarse) {
+  .lab .lab-share-btn { width: 44px; height: 44px; min-height: 44px; }
+}
+.lab-share-btn svg { display: block; }
+/* two states in one cell, crossfading in 140ms: the copy icon and its tooltip's words */
+.lab-swap { display: inline-grid; place-items: center; }
+.lab-swap > span { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 140ms var(--lab-ease); }
+.lab-swap > span[aria-hidden='true'] { opacity: 0; }
+.lab-tip {
+  position: absolute; z-index: 5; top: calc(100% + 8px); left: 50%;
+  translate: -50% 4px;
+  padding: 5px 9px;
+  border: var(--lab-edge) solid var(--box-edge);
+  border-radius: var(--radius-chip);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 0 var(--shadow-ink);
+  font: 500 var(--lab-fs-meta) / 1.2 var(--lab-sans);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0; visibility: hidden;
+  transition: opacity var(--lab-t-out) var(--lab-ease), translate var(--lab-t-out) var(--lab-ease), visibility 0s var(--lab-t-out);
+}
+/* the first control's tooltip starts at its left edge, so the rail's box never clips it */
+.lab-share-btn:first-child .lab-tip { left: -2px; translate: 0 4px; }
+.lab-share-btn:hover .lab-tip,
+.lab-share-btn:focus-visible .lab-tip,
+.lab-share-btn[data-copied] .lab-tip {
+  opacity: 1; visibility: visible; translate: -50% 0;
+  transition: opacity var(--lab-t-in) var(--lab-ease), translate var(--lab-t-in) var(--lab-ease), visibility 0s;
+}
+.lab-share-btn:first-child:hover .lab-tip,
+.lab-share-btn:first-child:focus-visible .lab-tip,
+.lab-share-btn:first-child[data-copied] .lab-tip { translate: 0 0; }
+/* a hover waits a moment before naming the control, as a preview does; focus and "Link copied" don't */
+@media (hover: hover) {
+  .lab-share-btn:hover:not(:focus-visible):not([data-copied]) .lab-tip { transition-delay: 300ms; }
+}
 
 /* ---------- the rail ----------
-   Below 1200px, and in the Centred layout, a block after the text without On this page or its
-   copy of Share. From 1200px in the Side panel layout (the default), a column beside the text,
-   there from the first screen. It never scrolls as one block: each section keeps its heading
-   and scrolls its own list, and the sections share the height under the bar. */
+   Below 1200px, and in the Centred layout, a block after the text without On this page or
+   Share. From 1200px in the Side panel layout (the default), a compact column beside the text,
+   there from the first screen. It never scrolls as one block: On this page shows every heading,
+   always; Share is one row; the other sections share the rest of the height under the bar, each
+   keeping its heading and scrolling its own list, down to the heading alone. */
 .lab-rail {
   margin-top: 40px; padding-top: 18px;
   box-shadow: 0 calc(-1 * var(--rule-w)) 0 0 var(--line);
@@ -801,17 +847,33 @@ html:not([data-look='paper']) .lab-window-bar { box-shadow: 0 1px 0 0 var(--hair
   html:not([data-aa-layout='centred']) .lab-rail-in {
     position: sticky; top: calc(var(--lab-bar-h) + 24px);
     height: min(calc(100vh - var(--lab-bar-h) - 48px), 100%);
-    /* each section gets its content's height while all fit; past that the room is shared out
-       evenly, and a long list scrolls inside its own section */
-    grid-auto-rows: minmax(0, max-content);
+    /* On this page (first, when there) and Share (next) take their whole height, always. The
+       sections after them get their content's height while all fit; past that the room left is
+       shared out evenly, a long list scrolling inside its own section, and never below the
+       section's heading (--lab-rail-head) */
+    --lab-rail-head: calc(var(--lab-fs-meta) * 1.3 + 7px);
+    grid-template-rows: max-content;
+    grid-auto-rows: minmax(var(--lab-rail-head), max-content);
     align-content: start;
-    gap: 24px;
+    gap: 18px;
     overflow: hidden;
     padding: 2px 6px 6px 2px;
   }
+  html:not([data-aa-layout='centred']) .lab-rail-in:has(> [data-toc]) { grid-template-rows: max-content max-content; }
   html:not([data-aa-layout='centred']) .lab-rail .lab-rail-wide { display: flex; }
   html:not([data-aa-layout='centred']) .lab-rail-sec { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   html:not([data-aa-layout='centred']) .lab-rail-sec > .end-h { flex: none; }
+  /* compact: list headings stay words, at the meta size (its floor) with less air; lists tighten */
+  html:not([data-aa-layout='centred']) .lab-rail .lab-rail-h { line-height: 1.3; letter-spacing: 0.05em; margin-bottom: 6px; }
+  html:not([data-aa-layout='centred']) .lab-rail .lab-end-list { gap: 6px; line-height: 1.35; }
+  html:not([data-aa-layout='centred']) .lab-rail .lab-end-list .meta { margin-top: 0; }
+  html:not([data-aa-layout='centred']) .lab-rail .lab-tag-list { gap: 2px 12px; }
+  /* On this page: never a scroller, never faded, never clipped; its focus rings may overhang */
+  html:not([data-aa-layout='centred']) .lab-toc { overflow: visible; }
+  html:not([data-aa-layout='centred']) .lab-toc ol { gap: 0; line-height: 1.35; }
+  html:not([data-aa-layout='centred']) .lab-toc a { padding: 3px 0 3px 10px; }
+  /* Share: one row, its icon heading beside the buttons; tooltips may hang below it */
+  html:not([data-aa-layout='centred']) .lab-share { flex-direction: row; align-items: center; gap: 8px; overflow: visible; z-index: 2; }
   html:not([data-aa-layout='centred']) .lab-rail-list {
     flex: 0 1 auto;
     overflow-y: auto; overscroll-behavior: contain;

@@ -6,15 +6,17 @@ import type { TocItem } from '@/components/lab/entry/body'
 import { prefersReducedMotion } from '@/lib/motion/reduced'
 
 /**
- * The rail (decision 6, revised 27 Nov; DIRECTION "Layout"). From 1200px in the Side panel layout it
- * is a column beside the text, centred with it and there from the first screen: one sticky box as
- * tall as the room under the bar, whose sections (On this page, Share, Links to this page, Related,
- * Tags) each keep their heading and scroll their own list when it is long (CSS). Below 1200px, and
- * in the Centred layout, it is a block after the text, without On this page or its copy of Share.
+ * The rail (decision 6, revised 27 and 30 Nov; DIRECTION "Layout"). From 1200px in the Side panel
+ * layout it is a column beside the text, centred with it and there from the first screen: one sticky
+ * box as tall as the room under the bar. On this page always shows every heading in full and never
+ * scrolls; Share is one row of icons; the rest (Links to this page, Related, Tags) share what room is
+ * left, each keeping its heading and scrolling its own list when it is long, down to its heading
+ * alone (CSS). Below 1200px, and in the Centred layout, it is a block after the text, without On
+ * this page or Share.
  *
  * On this page marks the heading being read (`aria-current="location"`): the last heading to pass a
  * line just under the bar, found by an IntersectionObserver on the headings. Its accent bar slides
- * between them in 180ms, and its list scrolls to keep the marked heading in view.
+ * between them in 180ms.
  */
 export function Rail({ label, toc, children }: { label: string; toc: TocItem[]; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null)
@@ -70,14 +72,6 @@ export function Rail({ label, toc, children }: { label: string; toc: TocItem[]; 
           bar.style.transform = `translateY(${a.offsetTop}px)`
         }
       }
-      // keep the marked heading in view inside its own list, never by scrolling the page
-      const list = a?.closest<HTMLElement>('[data-rail-list]')
-      if (a && list && list.scrollHeight > list.clientHeight) {
-        const lr = list.getBoundingClientRect()
-        const ar = a.getBoundingClientRect()
-        if (ar.top < lr.top) list.scrollTop -= lr.top - ar.top + 8
-        else if (ar.bottom > lr.bottom) list.scrollTop += ar.bottom - lr.bottom + 8
-      }
     }
     // Observers say when a heading crosses the reading line (one watches below it, one the strip above
     // it); rects are read then, never per scroll frame. A jump far enough to carry a heading past the
@@ -118,26 +112,28 @@ export function Rail({ label, toc, children }: { label: string; toc: TocItem[]; 
   )
 }
 
-/** On this page: the entry's headings, when it has two or more. Desktop only (CSS). */
+/**
+ * On this page: the entry's headings, when it has two or more. Desktop only (CSS). Never a scrolling
+ * list: every heading shows in full, and the rail's other sections give way to it (Aahil, 30 Nov:
+ * "on this page section should never be put under a scroll bar").
+ */
 export function Toc({ title, toc }: { title: string; toc: TocItem[] }) {
   if (toc.length < 2) return null
   return (
     <nav className="lab-toc lab-rail-wide lab-rail-sec" data-toc data-rail-section="toc" aria-labelledby="lab-toc-h">
-      <h2 className="end-h" id="lab-toc-h">
+      <h2 className="end-h lab-rail-h" id="lab-toc-h">
         {title}
       </h2>
-      <RailList>
-        <div className="lab-toc-track">
-          <span className="lab-toc-bar" data-toc-bar aria-hidden="true" />
-          <ol>
-            {toc.map((t) => (
-              <li key={t.id}>
-                <a href={`#${t.id}`}>{t.text}</a>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </RailList>
+      <div className="lab-toc-track">
+        <span className="lab-toc-bar" data-toc-bar aria-hidden="true" />
+        <ol>
+          {toc.map((t) => (
+            <li key={t.id}>
+              <a href={`#${t.id}`}>{t.text}</a>
+            </li>
+          ))}
+        </ol>
+      </div>
     </nav>
   )
 }
