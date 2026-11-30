@@ -152,9 +152,9 @@ find things by these attributes, never by class names:
 | `[data-lead]` | exactly one per entry: the lead |
 | `[data-rail]` | the rail: from 1200px in the Side panel layout a column beside the text, there from the first screen; below 1200px, or Centred, a block after the text |
 | `[data-rail-in]` | the rail's sticky box, no taller than the room under the bar; it never scrolls as one block |
-| `[data-rail-section]`, `[data-rail-list]` | one rail section (`toc`, `share`, `backlinks`, `related`, `tags`) and its list, which scrolls on its own when longer than its share |
+| `[data-rail-section]`, `[data-rail-list]` | one rail section (`toc`, `share`, `backlinks`, `related`, `tags`) and its list, which scrolls on its own when longer than its share. `toc` never scrolls and has no `[data-rail-list]`: every heading shows in full, and the other sections give way |
 | `[data-toc]` | On this page |
-| `[data-share="end"\|"rail"]` | Share: one row of `button[data-share-copy]`, `a[data-share-x]`, `a[data-share-linkedin]`, and `button[data-share-native]` only where `navigator.share` exists. No menu |
+| `[data-share="rail"]` | Share, in the rail only (none after the text): one row of icon controls, `button[data-share-copy]`, `a[data-share-x]`, `a[data-share-linkedin]`, `a[data-share-email]` (`mailto:`), and `button[data-share-native]` only where `navigator.share` exists. Each has an `aria-label` and a `[data-tip]` tooltip saying it. No menu |
 | `button[data-theme-open]` → `[data-theme-panel]` | the theme picker: `button[data-theme-option="<id>"][aria-pressed]` for each of the 20, in a Light and a Dark group, each with a `[data-swatch]` |
 | `button[data-aa]` → `[data-aa-panel]` | the reader settings: `[data-aa-row="size\|font\|leading\|measure\|layout"]`, `button[data-aa-option="<key>:<value>"]`, `[data-aa-smaller]`, `[data-aa-larger]`, `[data-aa-reset]`. Either panel is a popover, or a sheet at ≤ 760px with `button[data-panel-close]` |
 | `[data-tool-log]`, `[data-num]` | text set in Space Mono |
@@ -248,7 +248,7 @@ DOM `CustomEvent`s dispatched on `document`, so lanes never import each other.
 | `name_say`, `agents_view`, `back_to_desk` | none |
 | `player_start` | `source` (`station \| noise \| track`) |
 | `player_minutes` | `minutes` (`1 \| 5 \| 15 \| 30 \| 60`) |
-| `share` | `path`, `via` (`native \| copy \| x \| linkedin`) |
+| `share` | `path`, `via` (`native \| copy \| x \| linkedin \| email`) |
 | `md_view` | `path` |
 
 PR 1 ships `track()` as a typed no-op; PR 4 implements it behind the site's one admission gate. No
