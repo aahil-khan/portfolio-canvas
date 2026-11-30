@@ -15,7 +15,7 @@ const PREVIEW = 'a[data-preview]'
  * intent on a preview link, and only then loads the controller (`controller.tsx`), which brings
  * Floating UI, the windows and their CSS (plan PR 10: "loaded on first intent, not on page load").
  * What happens while it loads is recorded with its timestamps and replayed, so a first hover still
- * opens at 300ms from when it began. A first tap on touch is taken here and then (`preventDefault`,
+ * opens at 500ms from when it began. A first tap on touch is taken here and then (`preventDefault`,
  * which PR 6's `SoftNav` respects), so it opens a sheet and does not navigate.
  */
 export function PreviewRoot() {

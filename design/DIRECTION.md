@@ -432,17 +432,21 @@ Previews follow decisions 10 and 11.
 | Stack | at most 3, cascading to the right; Esc closes the top one only |
 | Phone sheet | pinned to the bottom, one surface: it draws only its top edge (`--lab-edge` solid, plus the mockup's `0 −12px 32px −20px` ink-35% lift, the one blurred shadow, because the sheet is the screen's own edge), at most 55vh for a card and **92vh** for a whole entry, a 44px Close, the tapped words scrolled clear |
 | Unfurl card | image (640×336 WebP), favicon (32px), domain, a two-line title, a three-line description; text only when a site has no image |
+| Links out | every link to another origin, in a card or on a Lab page (bodies, references, repo and live links, the glossary, Share), and on `/agents` and `/colophon`, opens in a new tab: `target="_blank" rel="noopener noreferrer"` (Aahil, 30 Nov). Links here stay in the tab. One rule, `lib/new-tab.ts` |
 
 ### Motion and hover timing
 
 One easing, `cubic-bezier(0.16, 1, 0.3, 1)`. Durations are milliseconds. From NEXT shortcuts 2 and
 3; `lib/motion/tokens.ts` is the code copy (`LAB`, `INTENT`).
 
+The hover delay (revised 30 Nov). Aahil: "the hover over link should open preview if hovered for 0.5
+seconds not instantly". Shortcut 2's 300ms first open, with the next at 90ms within a 600ms grace,
+made previews fire one after another while the pointer crossed a paragraph. Now every preview waits
+500ms of rest on its link, the second as much as the first.
+
 | What | Value |
 |---|---|
-| Hover before a first preview opens | **300ms** |
-| Hover before the next opens, within the grace | **90ms** |
-| The grace after a preview was open | **600ms** |
+| Hover (or keyboard focus) before a preview opens | **500ms**, every time: no faster follow-up while a preview is open. Moving off sooner opens nothing. A tap or a click opens at once |
 | Leaving before a preview closes | **220ms**, cancelled by any re-entry, and never while the pointer moves through the safe triangle toward the window |
 | Placement | re-runs on resize and when the window's own content grows |
 | A window entering | 180ms; rises 6px and scales from 0.98 at the link's corner; opacity over the first 120ms. A cascaded window enters from the side it steps to |

@@ -94,10 +94,13 @@ test('raw HTML renders as text, inline and as a block', () => {
   assert.doesNotMatch(h, /<script|<b>/)
 })
 
-test('links out carry data-preview="out:<url>"; autolinks too', () => {
+test('links out carry data-preview="out:<url>" and open in a new tab; autolinks too', () => {
   const h = html('[Tool](https://example.org) and https://example.com/x')
-  assert.match(h, /<a href="https:\/\/example.org" data-preview="out:https:\/\/example.org">Tool<\/a>/)
-  assert.match(h, /<a href="https:\/\/example.com\/x" data-preview="out:https:\/\/example.com\/x">/)
+  assert.match(h, /<a href="https:\/\/example.org" data-preview="out:https:\/\/example.org" target="_blank" rel="noopener noreferrer">Tool<\/a>/)
+  assert.match(h, /<a href="https:\/\/example.com\/x" data-preview="out:https:\/\/example.com\/x" target="_blank" rel="noopener noreferrer">/)
+  // a page here, a heading and mail stay in the tab
+  const here = html('[a](/lab) [b](#s-x) [c](mailto:a@b.c)')
+  assert.doesNotMatch(here, /target=|rel=/)
 })
 
 test('headings get the mockup’s slug ids; a body has no h1', () => {

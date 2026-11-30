@@ -5,15 +5,20 @@
  *
  *   P   every internal link, term, tag and citation on every route carries a `data-preview` that
  *       names what its href names, and every citation has its References line; one of each kind,
- *       hovered, opens the right card or window with the right words; `/lab/previews.json` answers
- *       (noindex while hidden); `lab:preview-open` fires with the right `via` (hover, focus, tap).
+ *       hovered, opens the right card or window with the right words, after 500ms ± 40 of hover
+ *       (`INTENT.open`, never the old 90ms follow-up); `/lab/previews.json` answers (noindex while
+ *       hidden); `lab:preview-open` fires with the right `via` (hover, focus, tap). Every link to
+ *       another origin, on every route, on `/agents` and `/colophon`, in every card, window and
+ *       sheet it opens, has `target="_blank"` and a `rel` with `noopener`; a link here has no
+ *       target (Aahil, 30 Nov: "external links should always open in new tabs").
  *   W   a whole-entry window holds the whole entry (paragraphs equal the page's); the wheel inside
  *       never scrolls the page, and over the title bar scrolls the body; a stack of 3 cascades
  *       right and stops at 3; Esc closes the top only; a press in a lower window closes those above;
  *       ids are prefixed `w<n>-` and none repeats; no console or page error.
  *   W2  never over its link, at every width, for links near every edge; 360 / 460 wide, entries at
- *       most `min(60vh, 500px)`; a first open at 300ms ± 40, the next at 90 ± 40 within the grace;
- *       a close at 220 ± 40, cancelled by re-entry; the safe triangle holds; re-placement on resize
+ *       most `min(60vh, 500px)`; every open at 500ms ± 40: a first, the next while one is open, and
+ *       one just after a close (no faster follow-up); a hover left after 300ms opens nothing; a close
+ *       at 220 ± 40, cancelled by re-entry; the safe triangle holds; re-placement on resize
  *       and on growth; the phone sheet (≤ 55vh card, ≤ 92vh entry, 44px Close, the tapped words in
  *       view, a second tap follows the link).
  *   Z   unfurl cards: image, favicon, domain, two-line title, three-line description, a text card
@@ -33,6 +38,10 @@ import { builtRoutes, capped, collector, fifthChapter, openPage, pool, sleep, ta
 const IDS = ['P', 'W', 'W2', 'Z', 'M']
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
 const TOL = 40
+/** The hover delay, `INTENT.open` (DIRECTION "Motion and hover timing", revised 30 Nov). */
+const OPEN = 500
+/** An open window, card or sheet. */
+const OPEN_WIN = '[data-preview-window][data-state="open"]'
 
 // ---------------------------------------------------------------------------------------------
 // In-page instrumentation, installed before the page's scripts
@@ -271,6 +280,40 @@ function AUDIT() {
   return out
 }
 
+/**
+ * Links out open in a new tab (Aahil, 30 Nov): every `a[href]` to another origin in `scope` (the
+ * whole document when null) has `target="_blank"` and a `rel` with `noopener`; every one to a page
+ * here has no target, so it stays in the tab.
+ */
+function NEWTAB(scope) {
+  const out = { bad: [], out: 0, here: 0 }
+  const roots = scope ? [...document.querySelectorAll(scope)] : [document]
+  for (const root of roots) {
+    for (const a of root.querySelectorAll('a[href]')) {
+      let u
+      try {
+        u = new URL(a.href, location.href)
+      } catch {
+        continue
+      }
+      if (!/^https?:$/.test(u.protocol)) continue
+      const words = (a.textContent.trim() || a.getAttribute('aria-label') || '').replace(/\s+/g, ' ').slice(0, 40)
+      const href = a.getAttribute('href')
+      const target = a.getAttribute('target')
+      if (u.origin !== location.origin) {
+        out.out++
+        const rel = (a.getAttribute('rel') ?? '').toLowerCase().split(/\s+/)
+        if (target !== '_blank') out.bad.push(`the link out "${words}" (${href}) has ${target ? `target="${target}"` : 'no target'}, not target="_blank"`)
+        if (!rel.includes('noopener')) out.bad.push(`the link out "${words}" (${href}) has rel="${a.getAttribute('rel') ?? ''}", without noopener`)
+      } else {
+        out.here++
+        if (target && target !== '_self') out.bad.push(`the link here "${words}" (${href}) opens in target="${target}"`)
+      }
+    }
+  }
+  return out
+}
+
 // ---------------------------------------------------------------------------------------------
 // The run: everything once, shared by the five rules
 // ---------------------------------------------------------------------------------------------
@@ -314,6 +357,7 @@ async function runAll(ctx) {
   // ---------- P: the static audit, every route ----------
   const seen = { entry: 0, term: 0, tag: 0, ref: 0, out: 0 }
   const outsSeen = new Set()
+  const tabs = { out: 0, here: 0 }
   await pool(info.routes, 4, async (route) => {
     const o = await openPage(ctx, route.path, { width: 1440 })
     try {
@@ -330,10 +374,33 @@ async function runAll(ctx) {
         }
       }
       for (const u of a.outs) outsSeen.add(u)
+      const nt = await o.page.evaluate(NEWTAB, null)
+      for (const b of nt.bad) c.fail('P', `${route.path}: ${b}`)
+      tabs.out += nt.out
+      tabs.here += nt.here
     } finally {
       await o.close()
     }
   })
+  // the two site pages the Lab's footer links to, whose credits and prose link out
+  for (const path of ['/agents', '/colophon']) {
+    const o = await openPage(ctx, path, { width: 1440 })
+    try {
+      if (o.status !== 200) {
+        c.fail('P', `${path}: answered ${o.status}`)
+        continue
+      }
+      const nt = await o.page.evaluate(NEWTAB, null)
+      for (const b of nt.bad) c.fail('P', `${path}: ${b}`)
+      if (path === '/colophon' && !nt.out) c.fail('P', '/colophon: no link out to check (its credits link to each font and library)')
+      tabs.out += nt.out
+      tabs.here += nt.here
+    } finally {
+      await o.close()
+    }
+  }
+  c.note('P', `links out in a new tab: ${tabs.out} on ${info.routes.length} routes, /agents and /colophon; ${tabs.here} links here, none with a target`)
+  if (!tabs.out) c.fail('P', 'no route has a single link out to check for target="_blank"')
   c.note('P', `links that preview, across ${info.routes.length} routes: ${Object.entries(seen).map(([k, n]) => `${n} ${k}`).join(', ')}`)
   for (const k of ['entry', 'term', 'ref', 'out']) if (!seen[k]) c.fail('P', `no route has a single ${k} link to preview`)
 
@@ -364,8 +431,10 @@ async function runAll(ctx) {
       await sleep(700)
     }
 
-    // P: one of each kind, with its words
+    // P: one of each kind, with its words, each after 500ms of hover. Each follows the last one's
+    // close by under 600ms, where the old 90ms follow-up fired: none may open sooner
     for (const kind of ['term', 'tag', 'ref', 'out', 'entry']) {
+      const t0 = await p.evaluate(() => performance.now())
       const h = await hover(p, `a[data-preview^="${kind}:"]`, 0)
       if (h.err) {
         if (kind !== 'tag') c.fail('P', `${tag1440}: ${h.err}`)
@@ -374,6 +443,19 @@ async function runAll(ctx) {
       }
       const w = h.win
       const id = h.link.key.slice(kind.length + 1)
+      const ms = await p.evaluate(({ t0, key }) => {
+        const pv = window.__pv
+        const e = pv.enters.find((x) => x.t >= t0 && x.key === key)
+        const open = e && pv.events.find((x) => x.t >= e.t)
+        return open ? open.t - e.t : null
+      }, { t0, key: h.link.key })
+      if (ms === null) c.fail('P', `${tag1440}: no lab:preview-open to time for ${h.link.key}`)
+      else if (Math.abs(ms - OPEN) > TOL) c.fail('P', `${tag1440}: hovering ${h.link.key} opened its ${kind} card in ${Math.round(ms)}ms, not ${OPEN} ± ${TOL}`)
+      else c.note('P', `${kind}: opened after ${Math.round(ms)}ms of hover`)
+      // what the card or window links to: out in a new tab, here in the tab
+      const nt = await p.evaluate(NEWTAB, OPEN_WIN)
+      for (const b of nt.bad) c.fail('P', `${tag1440}: the ${kind} card for ${h.link.key}: ${b}`)
+      if (kind === 'out' && !nt.out) c.fail('P', `${tag1440}: the card for ${h.link.key} has no link out (its Visit link)`)
       if (w.kind !== kind) c.fail('P', `${tag1440}: ${h.link.key} opened a ${w.kind} window`)
       if (kind === 'term' && data?.terms[id] && !w.text.includes(data.terms[id].def.slice(0, 30))) c.fail('P', `${tag1440}: the card for ${h.link.key} does not hold its definition`)
       if (kind === 'tag' && data?.tags[id] && !w.text.includes(data.tags[id].title)) c.fail('P', `${tag1440}: the card for ${h.link.key} does not name its tag`)
@@ -529,10 +611,11 @@ async function runAll(ctx) {
       await closeAll(p)
     }
 
-    // W2: timing. A first open (no grace) at 300, the next within the grace at 90, a close at 220
+    // W2: timing. Every open at 500: a first, the next while one is open, one just after a close;
+    // a hover left early opens nothing; a close at 220
     {
-      // a first open needs the grace over: nothing open, and the last close 700ms gone (page time,
-      // so a slow machine's late close still counts from when it happened)
+      // a first open: nothing open, and the last close 700ms gone (page time, so a slow machine's
+      // late close still counts from when it happened)
       await closeAll(p)
       try {
         await p.waitForFunction(() => {
@@ -557,9 +640,9 @@ async function runAll(ctx) {
         return open ? { ms: open.t - e.t, enters: pv.enters.filter((x) => x.t >= t0 && x.key === key).length, sinceClose: closed ? Math.round(e.t - closed.t) : null } : null
       }, { t0, key: t1.link?.key ?? '' })
       if (t1.err || m === null) c.fail('W2', `${tag1440}: no first open to time${t1.err ? ` (${t1.err})` : ''}`)
-      else if (Math.abs(m.ms - 300) > TOL) c.fail('W2', `${tag1440}: a first open took ${Math.round(m.ms)}ms, not 300 ± ${TOL} (${m.enters} pointerover on it; the last close ${m.sinceClose ?? '–'}ms before)`)
+      else if (Math.abs(m.ms - OPEN) > TOL) c.fail('W2', `${tag1440}: a first open took ${Math.round(m.ms)}ms, not ${OPEN} ± ${TOL} (${m.enters} pointerover on it; the last close ${m.sinceClose ?? '–'}ms before)`)
       else c.note('W2', `first open ${Math.round(m.ms)}ms`)
-      // the next link, with the first still open: 90ms
+      // the next link, with the first still open: 500ms too (no faster follow-up)
       // a term on the screen that the open card doesn't cover, or else the next one, scrolled to
       let t2 = await hover(p, 'a[data-preview^="term:"]', 1, 'free', 0, null, 12)
       if (t2.err && !t2.link) t2 = await hover(p, 'a[data-preview^="term:"]', 1)
@@ -581,8 +664,8 @@ async function runAll(ctx) {
         return ev ? ev.t - e.t : null
       })
       if (t2.err || g === null) c.fail('W2', `${tag1440}: no second open to time${t2.err ? ` (${t2.err})` : ''}`)
-      else if (Math.abs(g - 90) > TOL) c.fail('W2', `${tag1440}: the next open, a window being open, took ${Math.round(g)}ms, not 90 ± ${TOL}`)
-      else c.note('W2', `next open in the grace ${Math.round(g)}ms`)
+      else if (Math.abs(g - OPEN) > TOL) c.fail('W2', `${tag1440}: the next open, a window being open, took ${Math.round(g)}ms, not ${OPEN} ± ${TOL}`)
+      else c.note('W2', `next open, a window being open, ${Math.round(g)}ms`)
       // the close: off to the bar's empty middle, straight up (out of the triangle)
       const bar = await p.evaluate(() => {
         const b = document.querySelector('header[data-bar]').getBoundingClientRect()
@@ -600,7 +683,7 @@ async function runAll(ctx) {
       if (cl === null) c.fail('W2', `${tag1440}: the card never closed after the pointer left`)
       else if (Math.abs(cl - 220) > TOL) c.fail('W2', `${tag1440}: closing took ${Math.round(cl)}ms, not 220 ± ${TOL}`)
       else c.note('W2', `close ${Math.round(cl)}ms`)
-      // within 600ms of that close, the next opens at 90 again
+      // just after that close, the next waits the whole 500ms too
       if (next) {
         await sleep(120)
         await p.mouse.move(next.x, next.y)
@@ -611,7 +694,7 @@ async function runAll(ctx) {
           const ev = window.__pv.events.find((x) => x.t >= e.t)
           return ev ? { open: ev.t - e.t, sinceClose: closed ? e.t - closed.t : null } : null
         })
-        if (!g2 || Math.abs(g2.open - 90) > TOL) c.fail('W2', `${tag1440}: ${g2 ? Math.round(g2.sinceClose) + 'ms' : 'just'} after a close the next open took ${g2 ? Math.round(g2.open) + 'ms' : 'forever'}, not 90 ± ${TOL}`)
+        if (!g2 || Math.abs(g2.open - OPEN) > TOL) c.fail('W2', `${tag1440}: ${g2 ? Math.round(g2.sinceClose) + 'ms' : 'just'} after a close the next open took ${g2 ? Math.round(g2.open) + 'ms' : 'forever'}, not ${OPEN} ± ${TOL}`)
         else c.note('W2', `${Math.round(g2.sinceClose)}ms after a close, the next open ${Math.round(g2.open)}ms`)
         await settled(p, 0)
       }
@@ -624,6 +707,20 @@ async function runAll(ctx) {
         await sleep(500)
         if ((await count(p)) !== 1) c.fail('W2', `${tag1440}: coming back onto the card 110ms after leaving did not keep it open`)
       }
+      await closeAll(p)
+
+      // a hover left before 500ms opens nothing: 300ms on a term, then off to the bar's middle
+      const early = await aim(p, 'a[data-preview^="term:"]', 0, 'free')
+      if (early) {
+        const before = await p.evaluate(() => window.__pv.events.length)
+        await p.mouse.move(early.x, early.y)
+        await sleep(300)
+        await p.mouse.move(bar.x, bar.y)
+        await sleep(OPEN + 300)
+        const after = await p.evaluate(() => window.__pv.events.length)
+        if (after !== before || (await count(p))) c.fail('W2', `${tag1440}: a hover left after 300ms opened ${early.key} anyway`)
+        else c.note('W2', 'a hover left after 300ms opened nothing')
+      } else c.fail('W2', `${tag1440}: no term on the screen to hover briefly`)
       await closeAll(p)
     }
 
@@ -798,6 +895,22 @@ async function runAll(ctx) {
           if (!(await waitCount(p, 0))) c.fail('W2', `${tag}: the sheet's Close left it open`)
         }
       } else c.fail('W2', `${tag}: no term to tap`)
+
+      // a link out's sheet, opened by a tap: its Visit link opens in a new tab (P)
+      const outl = (await aim(p, 'main [data-column] a[data-preview^="out:"]', 0, 'middle')) ?? (await aim(p, 'main a[data-preview^="out:"]', 0, 'middle'))
+      if (outl) {
+        await sleep(300)
+        await p.touchscreen.tap(outl.x, outl.y)
+        if (!(await waitCount(p, 1)) || !(await settled(p, 0))) c.fail('P', `${tag}: a tap on ${outl.key} opened no sheet`)
+        else {
+          const nt = await p.evaluate(NEWTAB, OPEN_WIN)
+          for (const b of nt.bad) c.fail('P', `${tag}: the sheet for ${outl.key}: ${b}`)
+          if (!nt.out) c.fail('P', `${tag}: the sheet for ${outl.key} has no link out (its Visit link)`)
+          else c.note('P', `${tag}: the sheet for a link out: ${nt.out} link(s) out, each in a new tab`)
+          await p.locator(`${OPEN_WIN} [data-pv-close]`).tap()
+          await waitCount(p, 0)
+        }
+      } else c.note('P', `${tag}: no link out to tap on this page`)
 
       // a whole entry: tap, check, then a second tap follows the link
       const ent = await aim(p, 'main a[data-preview^="entry:"]', 0, 'middle')
@@ -1051,9 +1164,9 @@ const rule = (id, title, needs = ['server', 'browser']) => ({
 })
 
 const rules = [
-  rule('P', 'Every internal link, term, tag and citation previews (and has its References line); each kind opens the right card; lab:preview-open carries the right via'),
+  rule('P', 'Every internal link, term, tag and citation previews (and has its References line); each kind opens the right card after 500ms of hover; lab:preview-open carries the right via; every link out opens in a new tab'),
   rule('W', 'Whole-entry windows: every paragraph, contained wheel, a stack of 3 cascading, Esc closes the top, a press closes those above, prefixed ids'),
-  rule('W2', 'Never over the link at any width or edge; 360/460 and min(60vh, 500px); 300 / 90 / 220ms; the safe triangle; re-placement; the phone sheet'),
+  rule('W2', 'Never over the link at any width or edge; 360/460 and min(60vh, 500px); every open at 500ms, a close at 220; the safe triangle; re-placement; the phone sheet'),
   rule('Z', 'Unfurl cards: image, favicon, domain, 2-line title, 3-line description; a text card; the quiet card; zero cross-origin requests'),
   // spelled out with its id, so lists.mjs (PR 9) sees rule M is defined here and leaves bandMotion
   // to it rather than running it again under H1

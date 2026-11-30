@@ -1,4 +1,5 @@
 import type { Ref } from '@/lib/lab/types'
+import { newTab } from '@/lib/new-tab'
 
 /** References, numbered by first use, each with the id its citation jumps to (`#ref-<key>`). */
 export function References({ title, order, refs }: { title: string; order: string[]; refs: Record<string, Ref> }) {
@@ -15,7 +16,7 @@ export function References({ title, order, refs }: { title: string; order: strin
           return (
             <li key={k} id={`ref-${k}`}>
               {r.url ? (
-                <a className="ref-title" href={r.url} data-preview={`out:${r.url}`}>
+                <a className="ref-title" href={r.url} data-preview={`out:${r.url}`} {...newTab(r.url)}>
                   {r.title}
                 </a>
               ) : (
