@@ -47,6 +47,10 @@ const listeners = new Set<() => void>()
 
 let ctx: AudioContext | null = null
 let bus: GainNode | null = null
+/** The Lab's cues: `LAB_MAKEUP`, into `bus`. */
+let labBus: GainNode | null = null
+/** Where the cue being played sends its voices: `bus`, or `labBus` for a Lab cue. */
+let out: GainNode | null = null
 let uiVolume = 0.7
 let masterVolume = 0.8
 
@@ -65,6 +69,20 @@ let masterVolume = 0.8
  * balance BETWEEN cues, which is already right and should not be disturbed to fix the mix.
  */
 const UI_MAKEUP = 2.5
+
+/**
+ * Make-up gain for the Lab's four cues (`LAB_CUES`), on a bus of their own between their voices and
+ * the interface bus, so the desk's cues and the cue table stay as they are.
+ *
+ * The Lab's cues were voiced to sit under the desk's (none above 0.04), and they did, by about 9dB:
+ * at the default levels they reached the speakers at 0.04 (−28 dBFS) where the desk's `open`
+ * reaches 0.11 (−19 dBFS), short notes between 220 and 800Hz, so under any station they were not
+ * there at all (Aahil, 30 Nov: "interface sounds arent working"). Every part of the path worked;
+ * they were too quiet to hear. 2.25 (+7dB) brings the loudest of them, `counter`, level with the
+ * desk's `open`, and the rest just under it. Tune here, not in the cue table, for the same reason
+ * as `UI_MAKEUP`.
+ */
+const LAB_MAKEUP = 2.25
 let volLoaded = false
 /* Cached object so useSyncExternalStore sees a stable reference until a level actually moves. */
 let volumes = { ui: uiVolume, master: masterVolume }
@@ -137,6 +155,11 @@ function audio(): { ctx: AudioContext; bus: GainNode } {
   lfo.start()
   wobble = depth
 
+  const lab = ctx.createGain()
+  lab.gain.value = LAB_MAKEUP
+  lab.connect(master)
+  labBus = lab
+
   bus = master
   return { ctx, bus }
 }
@@ -156,7 +179,7 @@ interface Voice {
 }
 
 function voice(v: Voice): void {
-  const { ctx: c, bus: out } = audio()
+  const { ctx: c, bus } = audio()
   const t = c.currentTime + (v.at ?? 0)
   const osc = c.createOscillator()
   const g = c.createGain()
@@ -172,14 +195,14 @@ function voice(v: Voice): void {
   g.gain.exponentialRampToValueAtTime(0.0001, t + v.dur)
 
   if (wobble) wobble.connect(osc.detune)
-  osc.connect(g).connect(out)
+  osc.connect(g).connect(out ?? bus)
   osc.start(t)
   osc.stop(t + v.dur + 0.03)
 }
 
 /** Filtered noise burst — gives ticks and swooshes a texture oscillators can't. */
 function noise(dur: number, gain: number, from: number, to: number, at = 0): void {
-  const { ctx: c, bus: out } = audio()
+  const { ctx: c, bus } = audio()
   const t = c.currentTime + at
   const frames = Math.ceil(c.sampleRate * dur)
   const buf = c.createBuffer(1, frames, c.sampleRate)
@@ -197,7 +220,7 @@ function noise(dur: number, gain: number, from: number, to: number, at = 0): voi
   g.gain.setValueAtTime(gain, t)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
 
-  src.connect(bp).connect(g).connect(out)
+  src.connect(bp).connect(g).connect(out ?? bus)
   src.start(t)
   src.stop(t + dur)
 }
@@ -375,9 +398,14 @@ export function setMasterVolume(v: number): void {
 export function play(cue: Cue): void {
   if (!enabled || muted) return
   loadVolumes()
-  const { ctx: c } = audio()
+  const { ctx: c, bus } = audio()
   if (c.state === 'suspended') void c.resume()
-  CUES[cue]()
+  out = (LAB_CUES as readonly string[]).includes(cue) ? labBus : bus
+  try {
+    CUES[cue]()
+  } finally {
+    out = null
+  }
 }
 
 export function isSoundOn(): boolean {

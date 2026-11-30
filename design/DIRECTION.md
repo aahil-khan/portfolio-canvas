@@ -199,15 +199,28 @@ and his recordings. A press on his name that plays a recording is the one sound 
 default does not block (Aahil, 28 Nov); Mute always does, and the tooltip then says it is muted.
 Mute holds for the visit across the Lab's soft navigations and is not stored.
 
-**The Lab's cues** (`peek`, `turn`, `counter`, `deal`) sit under the desk's: none peaks above 0.04,
-inside the 0.08 ceiling, through the same chain and make-up gain. `peek` plays for a preview opened
-by a tap, a click or focus, `turn` for a page turned from the chapter picker, `counter` and `deal`
-for the instruments (API.md §7). **No hover sounds in the Lab.**
+**The Lab's cues** (`peek`, `turn`, `counter`, `deal`) are voiced under the desk's in the cue table:
+none peaks above 0.04, inside the 0.08 ceiling, through the same chain and make-up gain. `peek` plays
+for a preview opened by a tap, a click or focus, `turn` for a page turned from the chapter picker,
+`counter` and `deal` for the instruments (API.md §7). **No hover sounds in the Lab.**
+
+They then take a make-up gain of their own, **2.25** (`LAB_MAKEUP` in `lib/audio.ts`, +7 dB), on a
+bus between their voices and the interface bus (Aahil, 30 Nov: "interface sounds arent working").
+Without it they reached the speakers at about −28 dBFS, 9 dB under the desk's `open` (−19 dBFS):
+the path worked end to end, but under a station they were not there at all. Measured at the speakers
+at the default levels (Interface 70, Master 80): `peek` −21.2, `turn` −20.9, `counter` −19.5, `deal`
+−20.3 dBFS, the loudest level with the desk's `open` and none above it. `check:lab` rule S holds a
+click-opened preview's cue to ≥ 0.06 (−24.4 dBFS) at the speakers.
 
 **Noise** (the Lab's Sound menu → Noise): five textures synthesised in the browser (`lib/noise.ts`:
 Brown, Pink, Rain, Room fan, Waves), on an ambience bus of its own, never the cue bus: texture →
 0.8s fade → the Noise level → a limiter (−12 dB, 8:1) → Master and Mute. Each peaks at or under
-0.22 at full level, under the 0.25 ceiling. A station and a noise may play together.
+0.22 at full level, under the 0.25 ceiling.
+
+**Radio or noise, one at a time** (Aahil, 30 Nov: "there is no option to only run either radio or
+noise"). Starting a station fades out a noise playing over its 0.8s; starting a noise stops the
+station, which pauses as it always has (a stream has no fade of its own). The segmented row carries
+the playing meter on the source that sounds, and the menu opens on that source.
 
 **The Lab's Sound menu** is the canvas's, row for row and at its size (292 × 417): Interface sounds,
 Ambience, Radio · Noise behind a segmented row (Tracks joins once Aahil approves a list), the mixer
