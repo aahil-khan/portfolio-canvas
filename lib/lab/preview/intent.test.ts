@@ -46,60 +46,87 @@ function rig(rects: Record<number, Rect> = {}) {
   return { machine, log, opened, to, get now() { return now } }
 }
 
-test('a first open waits 300ms of hover; leaving before that opens nothing', () => {
+/** The one hover delay, 500ms. */
+const O = INTENT.open
+/** The close delay, 220ms. */
+const C = INTENT.close
+
+test('every hover waits 500ms; leaving before that opens nothing', () => {
+  assert.equal(O, 500)
   const r = rig()
   r.machine.enter('a', 0, 'hover')
-  r.to(299)
+  r.to(O - 1)
   assert.deepEqual(r.log, [])
-  r.to(300)
-  assert.deepEqual(r.log, ['300 open a@0 hover'])
+  r.to(O)
+  assert.deepEqual(r.log, [`${O} open a@0 hover`])
 
   const q = rig()
   q.machine.enter('a', 0, 'hover')
-  q.to(200)
+  q.to(O - 100)
   q.machine.leave('a', { x: 0, y: 0 })
   q.machine.at(-1, { x: 50, y: 50 })
-  q.to(1000)
+  q.to(5000)
   assert.deepEqual(q.log, [])
 })
 
-test('the next link opens at 90ms while a window is open, and within 600ms of one closing', () => {
+test('no faster follow-up: the next link waits 500ms while a window is open, and just after one closed', () => {
   const r = rig()
   r.machine.enter('a', 0, 'hover')
-  r.to(300)
+  r.to(O)
+  // straight onto the next link, a still open
   r.machine.leave('a', null)
   r.machine.at(-1, null)
   r.machine.enter('b', 0, 'hover')
-  r.to(390)
-  assert.deepEqual(r.log, ['300 open a@0 hover', '390 close 0', '390 open b@0 hover'])
-  assert.equal(r.machine.delayAt(r.now), INTENT.openInGrace)
+  r.to(O + C) // a closes after the pointer left it; b is still waiting
+  assert.deepEqual(r.log, [`${O} open a@0 hover`, `${O + C} close 0`])
+  r.to(O + O - 1)
+  assert.equal(r.opened.length, 0)
+  r.to(O + O)
+  assert.equal(r.log.at(-1), `${O + O} open b@0 hover`)
 
-  // b closes 220ms after the pointer leaves it; a link entered 599ms later still opens at 90ms
+  // b closes; a link entered a moment later waits the whole 500ms too
   r.machine.leave('b', null)
   r.machine.at(-1, null)
-  r.to(390 + 220)
-  assert.equal(r.log.at(-1), '610 close 0')
-  r.to(610 + 599)
+  r.to(O + O + C)
+  assert.equal(r.log.at(-1), `${O + O + C} close 0`)
+  const t = r.now + 50
+  r.to(t)
   r.machine.enter('c', 0, 'hover')
-  r.to(610 + 599 + 89)
+  r.to(t + O - 1)
   assert.equal(r.opened.length, 0)
-  r.to(610 + 599 + 90)
-  assert.equal(r.log.at(-1), `${610 + 599 + 90} open c@0 hover`)
+  r.to(t + O)
+  assert.equal(r.log.at(-1), `${t + O} open c@0 hover`)
+})
 
-  // past the grace, it is 300ms again
-  r.machine.closeAll()
-  const t = r.now
-  r.to(t + 601)
-  assert.equal(r.machine.delayAt(r.now), INTENT.open)
+test('moving across a paragraph of links, resting on none for 500ms, opens nothing', () => {
+  const r = rig()
+  let t = 0
+  for (const k of ['a', 'b', 'c', 'd', 'e', 'f']) {
+    r.machine.enter(k, 0, 'hover', t)
+    t += 120
+    r.to(t)
+    r.machine.leave(k, { x: t, y: 0 })
+    r.machine.at(-1, { x: t, y: 0 })
+  }
+  r.to(t + 2000)
+  assert.deepEqual(r.log, [])
+})
+
+test('a tap or a click opens at once', () => {
+  const r = rig()
+  r.machine.press('a', 0, 'tap')
+  assert.deepEqual(r.log, ['0 open a@0 tap'])
+  r.machine.press('b', 0, 'click')
+  assert.deepEqual(r.log.at(-1), '0 open b@0 click')
 })
 
 test('closing takes 220ms, and re-entry cancels it', () => {
   const r = rig()
   r.machine.enter('a', 0, 'hover')
-  r.to(300)
+  r.to(O)
   r.machine.leave('a', null)
   r.machine.at(-1, null)
-  r.to(500)
+  r.to(O + 200)
   r.machine.at(0, null) // onto the window
   r.to(2000)
   assert.equal(r.opened.length, 1)
@@ -112,10 +139,10 @@ test('closing takes 220ms, and re-entry cancels it', () => {
   // back onto the link itself also cancels
   const q = rig()
   q.machine.enter('a', 0, 'hover')
-  q.to(300)
+  q.to(O)
   q.machine.leave('a', null)
   q.machine.at(-1, null)
-  q.to(400)
+  q.to(O + 100)
   q.machine.enter('a', 0, 'hover')
   q.machine.at(0, null)
   q.to(5000)
@@ -127,11 +154,11 @@ test('moving through the safe triangle keeps the window; stopping in it closes 2
   const win: Rect = { left: 100, top: 108, right: 560, bottom: 500 }
   const r = rig({ 0: win })
   r.machine.enter('a', 0, 'hover')
-  r.to(300)
+  r.to(O)
   r.machine.leave('a', { x: 120, y: 100 })
   // the diagonal toward the window's far corner, one move every 100ms, over 2s of slow travel
   for (let i = 1; i <= 20; i++) {
-    r.to(300 + i * 100)
+    r.to(O + i * 100)
     // y stays above the window's top until the last step: still in the gap, never on the window
     r.machine.at(-1, { x: 120 + i * 2, y: 100 + i * 0.35 })
   }
@@ -143,13 +170,12 @@ test('moving through the safe triangle keeps the window; stopping in it closes 2
   // a move out of the triangle (back up and away) lets it close
   const q = rig({ 0: win })
   q.machine.enter('a', 0, 'hover')
-  q.to(300)
+  q.to(O)
   q.machine.leave('a', { x: 120, y: 100 })
   q.machine.at(-1, { x: 121, y: 101 })
-  q.to(350)
+  q.to(O + 50)
   q.machine.at(-1, { x: 120, y: 40 })
-  q.to(350 + 219)
-  q.to(301 + 220 + 50)
+  q.to(O + 50 + C + 1)
   assert.equal(q.opened.length, 0)
 })
 
@@ -175,17 +201,17 @@ test('the triangle geometry', () => {
 test('a stack of three: a link inside window i opens i + 1; no fourth; Esc closes the top only', () => {
   const r = rig()
   r.machine.enter('a', 0, 'hover')
-  r.to(300)
+  r.to(O)
   r.machine.at(0, null)
   r.machine.enter('b', 1, 'hover')
-  r.to(390)
+  r.to(2 * O)
   r.machine.at(1, null)
   r.machine.enter('c', 2, 'hover')
-  r.to(480)
+  r.to(3 * O)
   r.machine.at(2, null)
   assert.deepEqual(r.opened.map((o) => `${o.trigger}@${o.level}`), ['a@0', 'b@1', 'c@2'])
   r.machine.enter('d', MAX_STACK, 'hover')
-  r.to(2000)
+  r.to(10 * O)
   assert.equal(r.opened.length, 3)
 
   assert.equal(r.machine.escape()?.trigger, 'c')
@@ -215,7 +241,7 @@ test('hovering the page leaves tap-, click- and focus-opened windows alone', () 
 
   const q = rig()
   q.machine.enter('a', 0, 'focus')
-  q.to(300)
+  q.to(O)
   q.machine.at(-1, null)
   q.to(5000)
   assert.equal(q.opened.length, 1)
@@ -229,9 +255,9 @@ test('hovering the page leaves tap-, click- and focus-opened windows alone', () 
 test('focus coming back into the stack cancels a focus close', () => {
   const r = rig()
   r.machine.enter('a', 0, 'focus')
-  r.to(300)
+  r.to(O)
   r.machine.blur()
-  r.to(400)
+  r.to(O + 100)
   r.machine.focusKept()
   r.to(5000)
   assert.equal(r.opened.length, 1)
@@ -241,11 +267,11 @@ test('a hover-opened window above a pinned one closes alone when the pointer goe
   const r = rig()
   r.machine.press('a', 0, 'click')
   r.machine.enter('b', 1, 'hover')
-  r.to(90)
+  r.to(O)
   assert.equal(r.opened.length, 2)
   r.machine.leave('b', null)
   r.machine.at(0, null)
-  r.to(90 + 220)
+  r.to(O + C)
   assert.deepEqual(r.opened.map((o) => o.trigger), ['a'])
 })
 
@@ -262,19 +288,23 @@ test('links crossed on the way through the triangle do not open', () => {
   const win: Rect = { left: 100, top: 108, right: 560, bottom: 500 }
   const r = rig({ 0: win })
   r.machine.enter('a', 0, 'hover')
-  r.to(300)
+  r.to(O)
   r.machine.leave('a', { x: 120, y: 100 })
-  // over another link on the way, inside the triangle, for longer than the grace delay
+  // over another link on the way, inside the triangle, still moving, for longer than the delay
   r.machine.at(-1, { x: 140, y: 104 })
   r.machine.enter('b', 0, 'hover')
-  r.to(300 + 200)
-  r.machine.at(-1, { x: 141, y: 105 })
-  r.to(300 + 400)
+  for (let i = 1; i <= 7; i++) {
+    r.to(O + i * 100)
+    r.machine.at(-1, { x: 140 + i, y: 104 + i * 0.2 })
+  }
   assert.deepEqual(r.opened.map((o) => o.trigger), ['a'])
-  // off the triangle, the same link opens as usual
+  // off the triangle, the same link opens as usual, after its own 500ms
+  const t = r.now
   r.machine.at(-1, { x: 140, y: 20 })
   r.machine.enter('b', 0, 'hover')
-  r.to(300 + 400 + 90)
+  r.to(t + O - 1)
+  assert.notDeepEqual(r.opened.map((o) => o.trigger), ['b'])
+  r.to(t + O)
   assert.deepEqual(r.opened.map((o) => o.trigger), ['b'])
 })
 
@@ -282,12 +312,12 @@ test('focus landing on a link keeps that link’s own pending open', () => {
   const r = rig()
   r.machine.enter('a', 0, 'focus')
   r.machine.blur('a')
-  r.to(300)
+  r.to(O)
   assert.deepEqual(r.opened.map((o) => o.trigger), ['a'])
   const q = rig()
   q.machine.enter('a', 0, 'focus')
   q.machine.blur()
-  q.to(1000)
+  q.to(3 * O)
   assert.equal(q.opened.length, 0)
 })
 
@@ -297,56 +327,58 @@ test('a link the triangle held back opens once its window closes, if the pointer
   const win: Rect = { left: 100, top: 108, right: 560, bottom: 500 }
   const r = rig({ 0: win })
   r.machine.enter('a', 0, 'hover')
-  r.to(300)
+  r.to(O)
   r.machine.leave('a', { x: 300, y: 60 })
   r.machine.at(-1, { x: 300, y: 60 })
   r.machine.enter('b', 0, 'hover')
-  r.to(300 + 219)
+  r.to(O + C - 1)
   assert.deepEqual(r.opened.map((o) => o.trigger), ['a'])
-  r.to(300 + 220) // a closes; b, still under the pointer, opens on the grace's delay
+  r.to(O + C) // a closes; b, still under the pointer, opens after the usual 500ms
   assert.equal(r.opened.length, 0)
-  r.to(300 + 220 + 89)
+  r.to(O + C + O - 1)
   assert.equal(r.opened.length, 0)
-  r.to(300 + 220 + 90)
+  r.to(O + C + O)
   assert.deepEqual(r.opened.map((o) => o.trigger), ['b'])
 
   // leaving the held link first: nothing opens
   const q = rig({ 0: win })
   q.machine.enter('a', 0, 'hover')
-  q.to(300)
+  q.to(O)
   q.machine.leave('a', { x: 300, y: 60 })
   q.machine.at(-1, { x: 300, y: 60 })
   q.machine.enter('b', 0, 'hover')
-  q.to(400)
+  q.to(O + 100)
   q.machine.leave('b', { x: 300, y: 62 })
-  q.to(2000)
+  q.to(5 * O)
   assert.equal(q.opened.length, 0)
 
   // Esc forgets it too
   const e = rig({ 0: win })
   e.machine.enter('a', 0, 'hover')
-  e.to(300)
+  e.to(O)
   e.machine.leave('a', { x: 300, y: 60 })
   e.machine.at(-1, { x: 300, y: 60 })
   e.machine.enter('b', 0, 'hover')
   e.machine.escape()
-  e.to(2000)
+  e.to(5 * O)
   assert.equal(e.opened.length, 0)
 })
 
-test('a held link opens as soon as the hand leaves the triangle while still on it', () => {
+test('a held link starts its 500ms as soon as the hand leaves the triangle while still on it', () => {
   const win: Rect = { left: 100, top: 108, right: 560, bottom: 500 }
   const r = rig({ 0: win })
   r.machine.enter('a', 0, 'hover')
-  r.to(300)
+  r.to(O)
   r.machine.leave('a', { x: 120, y: 100 })
   r.machine.at(-1, { x: 140, y: 104 })
   r.machine.enter('b', 0, 'hover')
-  r.to(350)
+  r.to(O + 50)
   r.machine.at(-1, { x: 60, y: 104 }) // still on b, which runs left out of the triangle
-  r.to(350 + 89)
-  assert.deepEqual(r.opened.map((o) => o.trigger), ['a'])
-  r.to(350 + 90)
+  r.to(O + 50 + C) // a closes on its own account
+  assert.equal(r.opened.length, 0)
+  r.to(O + 50 + O - 1)
+  assert.equal(r.opened.length, 0)
+  r.to(O + 50 + O)
   assert.deepEqual(r.opened.map((o) => o.trigger), ['b'])
 })
 
@@ -358,7 +390,7 @@ test('the bridge counts only when the hand left through the edge facing the wind
   assert.ok(!inSafeTriangle({ x: 400, y: 92 }, { x: 160, y: 89 }, under))
 })
 
-test('an open the host refuses leaves nothing open, so the next is a first open again', () => {
+test('an open the host refuses leaves nothing open, and the next waits its 500ms', () => {
   let now = 0
   const timers: { at: number; fn: () => void }[] = []
   const m = new Intent<string>({
@@ -370,8 +402,9 @@ test('an open the host refuses leaves nothing open, so the next is a first open 
     rectOf: () => null,
   })
   m.enter('gone', 0, 'hover')
-  now = 300
+  now = O
   timers.shift()!.fn()
   assert.equal(m.opened.length, 0)
-  assert.equal(m.delayAt(now), INTENT.open)
+  m.enter('next', 0, 'hover')
+  assert.equal(timers.shift()?.at, now + O)
 })

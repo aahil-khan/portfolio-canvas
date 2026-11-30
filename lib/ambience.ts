@@ -5,7 +5,9 @@ import { FADE, startNoise, type NoiseHandle, type NoiseId } from '@/lib/noise'
 
 /**
  * Background ambience: two sources, a station (continuous chill/lofi radio) and, in the Lab, a
- * noise (`lib/noise.ts`, synthesised). Either can play alone, or both together.
+ * noise (`lib/noise.ts`, synthesised). One or the other, never both (Aahil, 30 Nov: "there is no
+ * option to only run either radio or noise"): starting a station fades out any noise, and starting
+ * a noise stops the station.
  *
  * Played through a plain `<audio>` element rather than Web Audio. That is deliberate: an
  * `<audio>` element can play a cross-origin stream with no CORS headers at all, whereas routing
@@ -133,7 +135,14 @@ const SERVER: AmbienceState = {
 }
 export const getAmbienceServerSnapshot = (): AmbienceState => SERVER
 
+/*
+ * Which call to `playAmbience` is current. A stop, or a newer start, moves it on, so a `play()`
+ * that a stop interrupted (its promise rejects with an AbortError) is not reported as an error.
+ */
+let attempt = 0
+
 export function stopAmbience(): void {
+  attempt += 1
   element().pause()
   set({ playing: false, loading: false })
   try {
@@ -141,8 +150,15 @@ export function stopAmbience(): void {
   } catch {}
 }
 
+/** Stops the station, if one plays or is connecting, without making the element when none does. */
+function stopRadio(): void {
+  if (el && (state.playing || state.loading || !el.paused)) stopAmbience()
+}
+
 export async function playAmbience(station = state.station): Promise<void> {
+  stopNoise()
   const a = element()
+  const me = ++attempt
   set({ station, loading: true, error: null })
   try {
     localStorage.setItem(KEY_STATION, station.id)
@@ -154,6 +170,8 @@ export async function playAmbience(station = state.station): Promise<void> {
   try {
     await a.play()
   } catch {
+    // stopped before it started (a noise was picked, or the switch turned off): not an error
+    if (me !== attempt) return
     // autoplay policy, or the station is down — either way, say so rather than failing silently
     set({ playing: false, loading: false, error: 'Could not start playback' })
   }
@@ -275,9 +293,10 @@ function fadeOut(v: NonNullable<typeof voice>): void {
   }, FADE * 1000 + 60)
 }
 
-/** Plays a noise, fading in, in place of any other noise. A station, if one plays, carries on. */
+/** Plays a noise, fading in, in place of any other noise, and stops the station if one plays. */
 export function playNoise(id: NoiseId): void {
   if (voice?.id === id) return
+  stopRadio()
   const { level } = noiseBus()
   const c = audioContext()
   if (voice) fadeOut(voice)

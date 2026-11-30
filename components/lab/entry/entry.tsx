@@ -19,6 +19,7 @@ import type { Entry } from '@/lib/lab/types'
 import { plainInline } from '@/lib/lab/text'
 import { viewerCopy } from '@/lib/lab/viewer'
 import { bareillyToday, formatDay, kindWords, pad2, resolveLead } from '@/lib/lab/view'
+import { newTab } from '@/lib/new-tab'
 
 /** Inline Markdown (a key line, an opening) rendered the way bodies are, links and all. */
 async function inline(md: string, e: Entry) {
@@ -166,12 +167,12 @@ export async function EntryPage({ entry: e }: { entry: Entry }) {
                 </>
               ) : null}
               {e.repo ? (
-                <a href={e.repo} data-preview={`out:${e.repo}`}>
+                <a href={e.repo} data-preview={`out:${e.repo}`} {...newTab(e.repo)}>
                   {copy.tryRepo}
                 </a>
               ) : null}
               {e.live ? (
-                <a href={e.live} data-preview={`out:${e.live}`}>
+                <a href={e.live} data-preview={`out:${e.live}`} {...newTab(e.live)}>
                   {copy.tryLive}
                 </a>
               ) : null}

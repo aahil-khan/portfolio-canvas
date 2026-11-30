@@ -7,6 +7,7 @@ import { lettersOf } from '@/lib/lab/lists'
 import { labBreadcrumbLd, labMetadata } from '@/lib/lab/seo'
 import { jsonLd } from '@/lib/seo/json-ld'
 import { fill } from '@/lib/lab/view'
+import { NEW_TAB } from '@/lib/new-tab'
 
 export function generateMetadata() {
   const { copy } = getLab()
@@ -27,7 +28,7 @@ export default function GlossaryPage() {
     if (!link) return null
     if (/^https:\/\//.test(link))
       return (
-        <a href={link} data-preview={`out:${link}`}>
+        <a href={link} data-preview={`out:${link}`} {...NEW_TAB}>
           {copy.cardSource}
         </a>
       )

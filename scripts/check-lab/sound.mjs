@@ -24,15 +24,18 @@
  *       Plus: never over the name, on screen at 390, Escape, pointer leave, keyboard and touch.
  *   S   the Lab's menu measures the canvas's 292 × 417 (±10%) at 1440 and 390, opening it reflows
  *       nothing, it holds the canvas's six stations, keeps the frame, and its text holds 4.5:1; the
- *       canvas's own menu still measures 292 × 417.
+ *       canvas's own menu still measures 292 × 417. One source at a time (30 Nov): a noise picked
+ *       over a station stops it, a station over a noise fades it out, and the segmented row marks
+ *       the one playing. A cue is heard: a click-opened preview's cue goes through the interface
+ *       cue bus and reaches the speakers at ≥ 0.06, metered on the audio thread.
  *   20  no AudioContext and no media on load, on every Lab route; the Lab's cue peaks ≤ 0.08; a
  *       hover-opened preview, and hovering anything, plays nothing.
  *   23  a stored "on" (interface, ambience, station) never resumes, not even on the first gesture.
  *   24  the open menu never covers the reading column where the rail stands beside it (1440, 1920),
  *       and a press outside closes it at every width; on a phone a pick, a scroll, Esc and a tap
  *       outside each close it; on a desktop a pick does not.
- *   25  a station plus a noise survive three soft navigations: the same `<audio>`, still playing,
- *       the same AudioContext, one of it, the noise still sounding.
+ *   25  a station, then a noise in its place, each survive three soft navigations: the same
+ *       `<audio>`, still playing; the same AudioContext, one of it, the noise still sounding.
  *   26  each noise peaks ≤ 0.25 at full level, through a limiter (−12 dB, 8:1), fades in and out
  *       over ≥ 0.5s, and nothing of it is routed through the interface cue bus.
  *
@@ -132,12 +135,47 @@ const AR = 'اءحل'
 function instrument() {
   const A = (window.__audio = { contexts: 0, ctxs: [], media: 0, mediaSrc: [], gains: [], connects: [], ramps: [], comps: [], taps: new Map() })
   const tagged = new WeakSet()
+  /*
+   * A peak meter on the audio thread, on everything that reaches the speakers: `__meter.reset()`,
+   * then `await __meter.read()`. The analyser tap below is read by polling the main thread, which
+   * misses a 100ms cue whenever the page is busy (a preview opening), so short sounds are metered
+   * here instead. Its module loads when the page makes its AudioContext; what reaches the speakers
+   * before then is wired in once it has.
+   */
+  const PEAK_SRC = `registerProcessor('check-peak', class extends AudioWorkletProcessor {
+    constructor() { super(); this.m = 0; this.port.onmessage = (e) => { if (e.data === 'read') this.port.postMessage(this.m); else this.m = 0 } }
+    process(ins) { for (const ch of ins[0] || []) for (let i = 0; i < ch.length; i++) { const a = Math.abs(ch[i]); if (a > this.m) this.m = a } return true }
+  })`
+  const peakUrl = URL.createObjectURL(new Blob([PEAK_SRC], { type: 'text/javascript' }))
+  const M = (window.__meter = {
+    node: null,
+    pending: [],
+    reset() {
+      M.node?.port.postMessage('reset')
+    },
+    /** The loudest sample since the last reset; -1 when there is no meter yet. */
+    read: () =>
+      new Promise((res) => {
+        if (!M.node) return res(-1)
+        M.node.port.onmessage = (e) => res(e.data)
+        M.node.port.postMessage('read')
+      }),
+  })
   const Ctx = window.AudioContext
   window.AudioContext = class extends Ctx {
     constructor(...a) {
       super(...a)
       A.contexts += 1
       A.ctxs.push(this)
+      this.audioWorklet.addModule(peakUrl).then(() => {
+        const n = new AudioWorkletNode(this, 'check-peak')
+        const sink = createGain.call(this)
+        sink.gain.value = 0
+        connect.call(n, sink)
+        connect.call(sink, this.destination)
+        M.node = n
+        for (const x of M.pending.splice(0)) connect.call(x, n)
+      })
     }
   }
   const createGain = BaseAudioContext.prototype.createGain
@@ -176,6 +214,8 @@ function instrument() {
     if (!tapping) A.connects.push({ from: this, to: target })
     const out = connect.apply(this, arguments)
     if (!tapping && target instanceof AudioDestinationNode) {
+      if (M.node && M.node.context === this.context) connect.call(this, M.node)
+      else M.pending.push(this)
       tapping = true
       try {
         let tap = A.taps.get(this.context)
@@ -244,7 +284,7 @@ function silentWav(seconds = 6, rate = 8000) {
   b.writeUInt32LE(n * 2, 40)
   return b
 }
-const SILENCE = silentWav()
+const SILENCE = silentWav(30) // long enough that a station outlasts any rule; a stream never ends
 
 async function stubStations(ctx, context) {
   const origin = new URL(ctx.base).origin
@@ -923,6 +963,144 @@ async function ruleS(ctx, info, c, entry) {
       }
     }
   }
+  await oneSource(ctx, c, entry)
+  await cueReaches(ctx, c, entry)
+}
+
+/** The station's `<audio>` and what the menu says is playing, in one read. */
+function SOURCES_STATE() {
+  const el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
+  const tab = (s) => document.querySelector(`[data-sound-tab="${s}"]`)
+  return {
+    radio: el ? !el.paused && !el.muted && el.volume > 0 : false,
+    stations: [...document.querySelectorAll('[data-station][aria-pressed="true"]')].map((b) => b.dataset.station),
+    noises: [...document.querySelectorAll('[data-noise][aria-pressed="true"]')].map((b) => b.dataset.noise),
+    playingTabs: ['radio', 'noise'].filter((s) => tab(s)?.hasAttribute('data-playing')),
+    shownTab: ['radio', 'noise'].find((s) => tab(s)?.getAttribute('aria-selected') === 'true') ?? null,
+  }
+}
+
+/**
+ * S, one source at a time (Aahil, 30 Nov: "there is no option to only run either radio or noise"):
+ * a noise picked while a station plays stops the station, a station picked while a noise plays
+ * fades the noise out, and the segmented row marks the one playing and opens on it. The stubbed
+ * stations are silence, so whatever the speakers carry is the noise.
+ */
+async function oneSource(ctx, c, entry) {
+  const tag = `${entry.path} @1440 one source`
+  const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument] })
+  const p = o.page
+  try {
+    await stubStations(ctx, o.context)
+    await openMenu(p)
+    await p.click('[data-station="lofi"]')
+    await p.waitForFunction(() => document.querySelector('[data-station="lofi"]')?.hasAttribute('data-live'), null, { timeout: 8000 }).catch(() => {})
+    const r0 = await p.evaluate(SOURCES_STATE)
+    if (!r0.radio) c.fail('S', `${tag}: the stubbed station did not start`)
+    if (r0.playingTabs.join() !== 'radio') c.fail('S', `${tag}: with a station playing the segmented row marks ${r0.playingTabs.join(' · ') || 'nothing'} (want Radio)`)
+    // radio, then a noise: only the noise
+    await p.click('[data-sound-tab="noise"]')
+    await p.click('[data-noise="rain"]')
+    await sleep(1200)
+    const r1 = await p.evaluate(SOURCES_STATE)
+    const n1 = await p.evaluate(() => window.__peak(800))
+    if (r1.radio) c.fail('S', `${tag}: radio, then a noise: the station still plays under it`)
+    if (r1.stations.length) c.fail('S', `${tag}: radio, then a noise: the menu still shows ${r1.stations.join()} playing`)
+    if (r1.noises.join() !== 'rain') c.fail('S', `${tag}: radio, then a noise: the menu shows ${r1.noises.join() || 'no noise'} playing (want rain)`)
+    if (n1.state === 'running' && !(n1.peak > 0)) c.fail('S', `${tag}: radio, then a noise: the noise is silent`)
+    if (r1.playingTabs.join() !== 'noise') c.fail('S', `${tag}: with a noise playing the segmented row marks ${r1.playingTabs.join(' · ') || 'nothing'} (want Noise)`)
+    const status1 = await p.evaluate(() => document.querySelector('[data-sound-status]')?.textContent.trim())
+    // closed and opened again, the menu opens on what plays
+    await p.click('[data-sound-tab="radio"]')
+    await p.keyboard.press('Escape')
+    await sleep(300)
+    await openMenu(p)
+    const r1b = await p.evaluate(SOURCES_STATE)
+    if (r1b.shownTab !== 'noise') c.fail('S', `${tag}: with a noise playing the menu opens on ${r1b.shownTab} (want Noise)`)
+    // a noise, then radio: only the radio, the noise faded out
+    await p.click('[data-sound-tab="radio"]')
+    await p.click('[data-station="chillhop"]')
+    await p.waitForFunction(() => document.querySelector('[data-station="chillhop"]')?.hasAttribute('data-live'), null, { timeout: 8000 }).catch(() => {})
+    await sleep(1400) // the noise's 0.8s fade, and the analyser's window
+    const r2 = await p.evaluate(SOURCES_STATE)
+    const n2 = await p.evaluate(() => window.__peak(800))
+    if (!r2.radio) c.fail('S', `${tag}: a noise, then radio: the station did not play`)
+    if (r2.noises.length) c.fail('S', `${tag}: a noise, then radio: the menu still shows ${r2.noises.join()} playing`)
+    if (n2.peak > 0.0001) c.fail('S', `${tag}: a noise, then radio: the noise still sounds (peak ${n2.peak.toFixed(4)})`)
+    if (r2.playingTabs.join() !== 'radio') c.fail('S', `${tag}: with the station back the segmented row marks ${r2.playingTabs.join(' · ') || 'nothing'} (want Radio)`)
+    const status2 = await p.evaluate(() => document.querySelector('[data-sound-status]')?.textContent.trim())
+    c.note('S', `one source: radio → rain "${status1}", rain → chillhop "${status2}", noise after ${n2.peak.toFixed(4)}`)
+    if (o.errors.length) c.fail('S', `${tag}: ${o.errors[0].slice(0, 160)}`)
+  } catch (e) {
+    c.fail('S', `${tag}: threw ${e.message.split('\n')[0]}`)
+  } finally {
+    await o.close()
+  }
+}
+
+/**
+ * The floor a Lab cue must reach at the speakers, at the default levels (Interface 70, Master 80).
+ * The desk's `open` reaches about 0.11 (−19 dBFS); a Lab cue at 0.04 (−28 dBFS), where they were
+ * voiced until 30 Nov, was lost under a station ("interface sounds arent working"). 0.06 is
+ * −24.4 dBFS.
+ */
+const CUE_FLOOR = 0.06
+
+/**
+ * S, the cues are heard: with Interface sounds on, a preview opened by a click (a device without
+ * hover, where a click opens it) puts a cue through the interface cue bus that reaches the
+ * speakers above `CUE_FLOOR`, metered on the audio thread. Nothing else plays, so the meter
+ * carries the cue alone.
+ */
+async function cueReaches(ctx, c, entry) {
+  const tag = `${entry.path} @1440 no hover, cue`
+  const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument], contextOptions: { hasTouch: true } })
+  const p = o.page
+  try {
+    const hover = await p.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)
+    if (hover) c.fail('S', `${tag}: the page still reports hover, so a click would not open a preview`)
+    await openMenu(p)
+    await p.click('[data-sound-ui]')
+    await p.keyboard.press('Escape')
+    await sleep(900)
+    // the cue bus: what one cue's voices connect into
+    await p.evaluate(() => {
+      const A = window.__audio
+      const from = A.connects.length
+      document.dispatchEvent(new CustomEvent('lab:cue', { detail: { name: 'counter' } }))
+      window.__cueTargets = new Set(A.connects.slice(from).map((x) => x.to).filter((t) => t instanceof AudioNode && !(t instanceof AudioDestinationNode)))
+    })
+    await sleep(900)
+    const link = p.locator('main a[data-preview]').first()
+    if (!(await link.count())) {
+      c.fail('S', `${tag}: no preview link on the page`)
+      return
+    }
+    await link.scrollIntoViewIfNeeded()
+    await sleep(300)
+    await p.evaluate(() => {
+      window.__meter.reset()
+      window.__mark = window.__audio.connects.length
+    })
+    await link.click()
+    await sleep(700)
+    const r = await p.evaluate(async () => ({
+      peak: await window.__meter.read(),
+      via: document.querySelector('[data-preview-window]')?.getAttribute('data-via') ?? null,
+      throughBus: window.__audio.connects.slice(window.__mark).some((x) => window.__cueTargets.has(x.to)),
+      state: window.__audio.ctxs[0]?.state ?? 'none',
+    }))
+    if (r.via !== 'click') c.fail('S', `${tag}: the click opened ${r.via ? `a preview by ${r.via}` : 'no preview'}`)
+    if (!r.throughBus) c.fail('S', `${tag}: the click-opened preview put nothing through the interface cue bus`)
+    if (r.peak < 0) c.fail('S', `${tag}: no meter on the AudioContext (${r.state})`)
+    else if (!(r.peak >= CUE_FLOOR)) c.fail('S', `${tag}: the preview's cue reaches the speakers at ${r.peak.toFixed(4)} (${(20 * Math.log10(r.peak || 1e-9)).toFixed(1)} dBFS), under the ${CUE_FLOOR} floor`)
+    c.note('S', `click-opened preview: cue peak ${r.peak.toFixed(4)} (${(20 * Math.log10(r.peak || 1e-9)).toFixed(1)} dBFS) at the speakers, via ${r.via}, ${r.state}`)
+    if (o.errors.length) c.fail('S', `${tag}: ${o.errors[0].slice(0, 160)}`)
+  } catch (e) {
+    c.fail('S', `${tag}: threw ${e.message.split('\n')[0]}`)
+  } finally {
+    await o.close()
+  }
 }
 
 async function rule20and23(ctx, info, c) {
@@ -1092,6 +1270,48 @@ async function rule24(ctx, info, c, entry) {
   }
 }
 
+/** Three soft navigations from wherever the page is: the bar's Lab link, a row on the home, the bar's again. */
+async function hop3(p, c, tag) {
+  const hops = [
+    ['the bar\'s Lab link', 'header[data-bar] a[href="/lab"]'],
+    ['a row on the home', 'main a[href^="/lab/"]'],
+    ['the bar\'s Lab link', 'header[data-bar] a[href="/lab"]'],
+  ]
+  let last = new URL(p.url()).pathname
+  for (const [what, sel] of hops) {
+    const link = p.locator(sel).first()
+    if (!(await link.count())) {
+      c.fail('25', `${tag}: no ${what} (${sel}) to navigate by`)
+      return
+    }
+    await link.click()
+    await p.waitForFunction((from) => location.pathname !== from, last, { timeout: 8000 }).catch(() => {})
+    await sleep(500)
+    last = new URL(p.url()).pathname
+  }
+}
+
+/** The station's element, the AudioContext and what reaches the speakers, after navigating. */
+async function AFTER_HOPS() {
+  const el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
+  const { peak, state } = await window.__peak(1200)
+  return {
+    soft: window.__marker === 1,
+    same: el === window.__el,
+    playing: el ? !el.paused : false,
+    ctx: window.__audio.ctxs[0] === window.__ctx,
+    contexts: window.__audio.contexts,
+    peak,
+    state,
+    path: location.pathname,
+  }
+}
+
+/**
+ * 25: whichever source plays survives three soft navigations. Radio and noise take turns (rule S,
+ * one source), so each goes round on its own: the station, the same `<audio>` still playing; then
+ * a noise in its place, the same AudioContext, one of it, still sounding.
+ */
 async function rule25(ctx, info, c, entry) {
   const tag = `${entry.path} @1440`
   const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument] })
@@ -1101,59 +1321,43 @@ async function rule25(ctx, info, c, entry) {
     await openMenu(p)
     await p.click('[data-station="lofi"]')
     await p.waitForFunction(() => document.querySelector('[data-station="lofi"]')?.hasAttribute('data-live'), null, { timeout: 8000 }).catch(() => {})
+    await p.keyboard.press('Escape')
+    await sleep(600)
+    const start = await p.evaluate(() => {
+      window.__marker = 1
+      window.__el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
+      return { el: !!window.__el, playing: window.__el ? !window.__el.paused : false }
+    })
+    if (!start.el || !start.playing) c.fail('25', `${tag}: the stubbed station did not start (element ${start.el}, playing ${start.playing})`)
+    const path0 = new URL(p.url()).pathname
+    // the station, round three pages
+    await hop3(p, c, `${tag} station`)
+    const s = await p.evaluate(AFTER_HOPS)
+    if (!s.soft) c.fail('25', `${tag}: a navigation reloaded the page`)
+    if (!s.same || !s.playing) c.fail('25', `${tag}: the station did not survive three soft navigations (same <audio> ${s.same}, playing ${s.playing})`)
+    await openMenu(p)
+    const lofi = await p.evaluate(() => document.querySelector('[data-station="lofi"]')?.getAttribute('aria-pressed'))
+    if (lofi !== 'true') c.fail('25', `${tag}: the menu no longer shows the station playing after navigating`)
+    // then a noise in its place, round three more
     await p.click('[data-sound-tab="noise"]')
     await p.click('[data-noise="rain"]')
     await p.keyboard.press('Escape')
     await sleep(1200)
-    const start = await p.evaluate(() => {
-      window.__marker = 1
-      window.__el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
+    await p.evaluate(() => {
       window.__ctx = window.__audio.ctxs[0]
-      return { el: !!window.__el, playing: window.__el ? !window.__el.paused : false, contexts: window.__audio.contexts }
     })
-    if (!start.el || !start.playing) c.fail('25', `${tag}: the stubbed station did not start (element ${start.el}, playing ${start.playing})`)
-    const path0 = new URL(p.url()).pathname
-    const hops = [
-      ['the bar\'s Lab link', 'header[data-bar] a[href="/lab"]'],
-      ['a row on the home', 'main a[href^="/lab/"]'],
-      ['the bar\'s Lab link', 'header[data-bar] a[href="/lab"]'],
-    ]
-    let last = path0
-    for (const [what, sel] of hops) {
-      const link = p.locator(sel).first()
-      if (!(await link.count())) {
-        c.fail('25', `${tag}: no ${what} (${sel}) to navigate by`)
-        break
-      }
-      await link.click()
-      await p.waitForFunction((from) => location.pathname !== from, last, { timeout: 8000 }).catch(() => {})
-      await sleep(500)
-      last = new URL(p.url()).pathname
-    }
-    const s = await p.evaluate(async () => {
-      const el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
-      const { peak, state } = await window.__peak(1200)
-      return {
-        soft: window.__marker === 1,
-        same: el === window.__el,
-        playing: el ? !el.paused : false,
-        ctx: window.__audio.ctxs[0] === window.__ctx,
-        contexts: window.__audio.contexts,
-        peak,
-        state,
-        path: location.pathname,
-      }
-    })
-    if (!s.soft) c.fail('25', `${tag}: a navigation reloaded the page`)
-    if (!s.same || !s.playing) c.fail('25', `${tag}: the station did not survive three soft navigations (same <audio> ${s.same}, playing ${s.playing})`)
-    if (!s.ctx || s.contexts !== 1) c.fail('25', `${tag}: the AudioContext changed (${s.contexts} made)`)
-    if (s.state === 'running' && !(s.peak > 0)) c.fail('25', `${tag}: the noise went silent after navigating`)
+    await hop3(p, c, `${tag} noise`)
+    const n = await p.evaluate(AFTER_HOPS)
+    if (!n.soft) c.fail('25', `${tag}: a navigation reloaded the page`)
+    if (n.playing) c.fail('25', `${tag}: the station came back with the noise`)
+    if (!n.ctx || n.contexts !== 1) c.fail('25', `${tag}: the AudioContext changed (${n.contexts} made)`)
+    if (n.state === 'running' && !(n.peak > 0)) c.fail('25', `${tag}: the noise went silent after navigating`)
     await openMenu(p)
     await p.click('[data-sound-tab="noise"]')
     const rain = await p.evaluate(() => document.querySelector('[data-noise="rain"]')?.getAttribute('aria-pressed'))
     if (rain !== 'true') c.fail('25', `${tag}: the menu no longer shows the noise playing after navigating`)
-    c.note('25', `${path0} → ${s.path}, three soft navigations; noise peak ${s.peak.toFixed(3)} (${s.state})`)
-    // Mute silences both, and unmutes back
+    c.note('25', `${path0} → ${s.path} → ${n.path}, three soft navigations each; noise peak ${n.peak.toFixed(3)} (${n.state})`)
+    // Mute silences it, the station's element with it, and unmutes back
     await p.click('[data-sound-mute]')
     const muted = await p.evaluate(() => {
       const el = [...document.querySelectorAll('audio')].find((a) => !a.hasAttribute('data-clip'))
@@ -1281,10 +1485,10 @@ const rule = (id, title, more = []) => ({
 const rules = [
   rule('20', 'No AudioContext and no media on load; the Lab\'s cues peak ≤ 0.08; no hover sound'),
   rule('N', 'The name: आहिल · اءحل, no button; no key, no egg, routes 404; with the fixture\'s 13 sealed clips, 10 presses find it (nothing shows before, as with no key) and only then fetch the manifest, 1–11 play in order through one <audio> with noindex headers, the blow leaves one control, Escape and Back restore, the finale ends on a whole /lab; Mute says so; reduced motion fades', ['fixture']),
-  rule('S', 'The Sound menu is the canvas\'s 292 × 417 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged'),
+  rule('S', 'The Sound menu is the canvas\'s 292 × 417 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged; radio or noise, one at a time; a click-opened preview\'s cue is heard (≥ 0.06 at the speakers)'),
   rule('23', 'A stored "on" never resumes, not even on the first gesture'),
   rule('24', 'The menu never covers the column beside the rail; closes outside, and on a phone on a pick, a scroll, Esc and a tap outside'),
-  rule('25', 'A station and a noise survive three soft navigations: the same <audio>, the same AudioContext'),
+  rule('25', 'A station, then a noise in its place, each survive three soft navigations: the same <audio>, the same AudioContext'),
   rule('26', 'Noise: peaks ≤ 0.25, a limiter (−12 dB, 8:1), fades ≥ 0.5s, never through the cue bus'),
 ]
 export default rules

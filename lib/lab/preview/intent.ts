@@ -4,9 +4,9 @@
  * the pointer and focus are doing, with timestamps, and it says when to open and close. The clock
  * and the timers are injected, so the tests drive it with a fake clock.
  *
- *   - A first open waits `INTENT.open` (300ms) of hover or focus.
- *   - While a window is open, or within `INTENT.grace` (600ms) of one closing, the next opens after
- *     `INTENT.openInGrace` (90ms).
+ *   - Every open waits `INTENT.open` (500ms) of hover or focus, a first one and the next alike:
+ *     there is no faster follow-up while a window is open (Aahil, 30 Nov). Leaving first opens
+ *     nothing. A tap or a click opens at once (`press`).
  *   - Leaving closes the hover-opened windows above where the pointer now is after `INTENT.close`
  *     (220ms). Any re-entry cancels it, and so does every move inside the safe triangle: the
  *     triangle from where the pointer left a link to the near corners of the window that link
@@ -54,8 +54,6 @@ export interface IntentHost<T> {
 
 export interface IntentTiming {
   open: number
-  openInGrace: number
-  grace: number
   close: number
 }
 
@@ -113,8 +111,6 @@ export class Intent<T> {
    * ends up opening it.
    */
   private blocked: { trigger: T; level: number } | null = null
-  /** When the stack last became empty, for the grace. */
-  private emptiedAt = -Infinity
   private readonly host: IntentHost<T>
   private readonly timing: IntentTiming
 
@@ -126,11 +122,6 @@ export class Intent<T> {
   /** The open windows, bottom first. */
   get opened(): readonly Opened<T>[] {
     return this.stack
-  }
-
-  /** The delay a hover or focus started at `t` waits before opening. */
-  delayAt(t: number): number {
-    return this.stack.length || t - this.emptiedAt <= this.timing.grace ? this.timing.openInGrace : this.timing.open
   }
 
   /** The pointer (or focus) arrived on `trigger`, a link at `level` (0 on the page, i + 1 inside window i). */
@@ -152,7 +143,7 @@ export class Intent<T> {
     }
     if (this.pending && this.pending.trigger === trigger && this.pending.level === level) return
     this.cancelPending()
-    const at = t + this.delayAt(t)
+    const at = t + this.timing.open
     const handle = this.host.schedule(() => {
       this.pending = null
       this.openNow(trigger, level, via)
@@ -250,7 +241,6 @@ export class Intent<T> {
     if (this.safe && this.safe.level >= level) this.safe = null
     this.stack.length = level
     if (!this.stack.length) {
-      this.emptiedAt = this.host.now()
       this.host.cancel(this.focusClosing)
       this.focusClosing = null
     }
@@ -272,7 +262,7 @@ export class Intent<T> {
     this.safe = null
     const o = { trigger, level, via }
     this.stack.push(o)
-    // the host may refuse (its link has left the page): then nothing is open, and no grace follows
+    // the host may refuse (its link has left the page): then nothing is open
     if (this.host.open(o) === false) this.stack.pop()
   }
 
@@ -298,7 +288,7 @@ export class Intent<T> {
     this.closing = { level, at, handle }
   }
 
-  /** The link the triangle held back opens now, on the usual delay (the grace's, by now). */
+  /** The link the triangle held back opens now, on the usual delay. */
   private unblock(t: number): void {
     const b = this.blocked
     if (!b) return

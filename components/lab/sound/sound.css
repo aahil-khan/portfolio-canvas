@@ -83,6 +83,9 @@
 }
 .lab-sound-seg button:hover, .lab-sound-shuffle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); transition-duration: var(--lab-t-in); }
 .lab-sound-seg button[aria-selected='true'] { background: var(--ink); color: var(--raised); }
+/* the source that sounds carries the playing meter: one at most, since radio and noise take turns */
+.lab-sound-seg button { display: inline-flex; align-items: center; gap: 6px; }
+.lab-sound-seg .lab-eq { height: 10px; }
 .lab-sound-shuffle { border: var(--rule-w) solid var(--line); }
 
 .lab-sound-list { display: flex; flex-direction: column; gap: 1px; }
@@ -165,7 +168,6 @@
 }
 .lab-fader input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 999px; background: var(--raised); border: 2px solid var(--box-edge); }
 
-.lab-sound-menu .lab-sound-credit { margin: 6px 0 2px; padding: 0 10px; color: var(--ink-muted); }
 
 .lab-sound-menu :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 

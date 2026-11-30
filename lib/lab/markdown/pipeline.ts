@@ -16,6 +16,7 @@ import remarkParse from 'remark-parse'
 import remarkRehype, { type Options as RehypeOptions } from 'remark-rehype'
 import { unified, type Processor } from 'unified'
 
+import { NEW_TAB } from '../../new-tab.ts'
 import type { Ref } from '../types.ts'
 import { labBlocks, type LabFigure, type LabImage, type LabSide } from './directives.ts'
 import { labInline, type LabLink, type LabMark, type LabRef, type LinkTarget } from './links.ts'
@@ -237,8 +238,10 @@ export async function renderBody(md: string, ctx: BodyContext): Promise<ReactNod
       // bodies commit straight to main: a link goes to the web, a page here, or a heading. A path
       // never starts `//` or `/\`, which browsers read as another host
       if (!/^(?:https?:\/\/|mailto:|\/(?![/\\])|#)/i.test(node.url)) throw new Error(`the link "${node.url}" is not http(s), mailto, a /path or a #heading`)
+      // a link out previews, and opens in a new tab (Aahil, 30 Nov); a page here stays in the tab
       const out = /^https?:\/\//.test(node.url)
-      return el('a', { href: node.url, ...(node.title ? { title: node.title } : {}), ...(out ? { dataPreview: `out:${node.url}` } : {}) }, state.all(node))
+      const away = out ? { dataPreview: `out:${node.url}`, target: NEW_TAB.target, rel: NEW_TAB.rel.split(' ') } : {}
+      return el('a', { href: node.url, ...(node.title ? { title: node.title } : {}), ...away }, state.all(node))
     },
     heading(state: State, node: Heading) {
       if (node.depth === 1) throw new Error('a body starts at ## : the entry’s title is the page’s only h1')

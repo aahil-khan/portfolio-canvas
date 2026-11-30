@@ -161,6 +161,7 @@ find things by these attributes, never by class names:
 | `[data-annot]`, `time[datetime]` | text set in Caveat (with `[data-dot]`, the reading dot) |
 | `[data-demo-marker]` | the "Demo content" marker in the bar, only while demo is on |
 | `a[data-preview="<PreviewTarget>"]` | every link that previews: a plain server-rendered `<a>` with a real `href`. `<PreviewTarget>` is `entry:<id>`, `term:<id>`, `tag:<id>`, `ref:<key>` or `out:<url>` (§1). One delegated controller (PR 10, `components/lab/preview/delegate.ts`) handles hover, focus and taps for the whole page and for the links inside every open preview, which carry it too; an open window's `data-for` repeats its link's target |
+| `a[target="_blank"][rel~="noopener"]` | every link to another origin on a Lab page, in a preview card, and on `/agents` and `/colophon` (`rel="noopener noreferrer"`, from `lib/new-tab.ts`); a link here never carries `target` (30 Nov) |
 | `[data-needs-js]` | a control that only works with JavaScript (the theme picker, Aa, Sound, Copy link, an instrument's buttons): hidden under `@media (scripting: none)` (`lab.css`) |
 | `[data-no-js]` | what stands in for a `[data-needs-js]` control without JavaScript (the scenario browser's full list): hidden once scripting is enabled (`instruments.css`) |
 | `[data-instrument="<name>"]` | an instrument's frame, in a lead or a figure (PR 11): the figure's own `instrument` (`compare`, `spec-table`, `chart`, `schedule`, `haggle`, `scenarios`, `passk`, `before-after`), or a lead's (`board`, `progress`, `install`, `result`) |
@@ -226,8 +227,9 @@ DOM `CustomEvent`s dispatched on `document`, so lanes never import each other.
   overrides the stored theme without saving it; the check opens pages that way, and sets reader
   settings through `lab.aa`.
 - **`lib/motion/tokens.ts`**: `EASE` (`cubic-bezier(0.16, 1, 0.3, 1)`), `EASE_BEZIER` for Motion,
-  `SITE`, `LAB` (every Lab duration and distance from NEXT shortcut 3), `INTENT` (300 / 90 / 600 /
-  220), `REDUCED.maxDuration` (120), and `sec()` (ms → s). Components never type a duration.
+  `SITE`, `LAB` (every Lab duration and distance from NEXT shortcut 3), `INTENT` (500 /
+  220: every open, then the close; no faster follow-up), `REDUCED.maxDuration` (120), and `sec()`
+  (ms → s). Components never type a duration.
 - **`lib/motion/reduced.ts`**: the one owner of reduced motion. `REDUCED_QUERY`, `MOTION_QUERY`,
   `prefersReducedMotion()` (effects and handlers only; `true` on the server),
   `subscribeReducedMotion()`, and `useReducedMotion()` (render, with a fixed server snapshot of

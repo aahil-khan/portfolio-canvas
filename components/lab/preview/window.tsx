@@ -12,6 +12,7 @@ import { CARD_WIDTH, place, WINDOW_WIDTH, windowMaxHeight, type Placement } from
 import type { Target } from '@/lib/lab/preview/target'
 import { EASE_BEZIER, LAB, REDUCED, sec } from '@/lib/motion/tokens'
 import { fill } from '@/lib/lab/view'
+import { newTab } from '@/lib/new-tab'
 
 import { cardContent, type RefLine } from './card'
 
@@ -104,7 +105,9 @@ function EntryBody({ win, data }: { win: Win; data: PreviewData | null }) {
       ) : null}
       {state === 'failed' ? (
         <p className="lab-pv-text">
-          {c.pvFailed} <a href={win.trigger.href}>{c.pvOpenPage ?? win.words}</a>
+          {c.pvFailed} <a href={win.trigger.href} {...newTab(win.trigger.href, location.origin)}>
+            {c.pvOpenPage ?? win.words}
+          </a>
         </p>
       ) : null}
     </>
@@ -232,7 +235,7 @@ export function PreviewWindow({
   const label = full ? win.words : card!.label
   const bar: ReactNode = full ? (
     <>
-      <span className="lab-pv-bar-title">{head ? fill(c.winEntry, { kind: head.kind }) : win.words}</span>
+      <span className="lab-pv-bar-title">{head ? head.kind : win.words}</span>
       {head ? <time dateTime={head.date}>{head.dateText}</time> : null}
     </>
   ) : (
