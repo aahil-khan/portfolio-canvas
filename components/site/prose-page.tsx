@@ -18,6 +18,7 @@ import {
   type Block,
   type PageName,
 } from '@/lib/lab/pages'
+import { newTab } from '@/lib/new-tab'
 
 /**
  * `/agents` and `/colophon`: a site page, on the sub-pages' surface (`components/site/doc.tsx`),
@@ -39,7 +40,7 @@ export async function ProsePage({ name }: { name: PageName }) {
           <ul className="prose__windows">
             {endpoints(copy).map((e) => (
               <li className="prose__win" key={e.label}>
-                <p className="prose__bar">{e.href ? <a href={e.href}><code>{e.label}</code></a> : <code>{e.label}</code>}</p>
+                <p className="prose__bar">{e.href ? <a href={e.href} {...newTab(e.href)}><code>{e.label}</code></a> : <code>{e.label}</code>}</p>
                 <p className="prose__in">{e.text}</p>
               </li>
             ))}
@@ -71,7 +72,9 @@ export async function ProsePage({ name }: { name: PageName }) {
                 <span>{f.role}</span>
                 <span className="prose__meta">
                   {before}
-                  <a href={f.url}>{f.by}</a>
+                  <a href={f.url} {...newTab(f.url)}>
+                    {f.by}
+                  </a>
                   {after} · {f.licence}
                 </span>
               </li>
@@ -85,7 +88,9 @@ export async function ProsePage({ name }: { name: PageName }) {
             {libraries().map((l) => (
               <li key={l.name}>
                 <b>
-                  <a href={l.url}>{l.name}</a>
+                  <a href={l.url} {...newTab(l.url)}>
+                    {l.name}
+                  </a>
                 </b>
                 <span>{l.role}</span>
                 <span className="prose__meta">
@@ -93,7 +98,13 @@ export async function ProsePage({ name }: { name: PageName }) {
                   {l.licences.map((x, i) => (
                     <span key={x.name}>
                       {i ? ', ' : ''}
-                      {x.url ? <a href={x.url}>{x.name}</a> : x.name}
+                      {x.url ? (
+                        <a href={x.url} {...newTab(x.url)}>
+                          {x.name}
+                        </a>
+                      ) : (
+                        x.name
+                      )}
                     </span>
                   ))}
                 </span>
