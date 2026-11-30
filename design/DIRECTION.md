@@ -211,8 +211,9 @@ Brown, Pink, Rain, Room fan, Waves), on an ambience bus of its own, never the cu
 
 **The Lab's Sound menu** is the canvas's, row for row and at its size (292 × 417): Interface sounds,
 Ambience, Radio · Noise behind a segmented row (Tracks joins once Aahil approves a list), the mixer
-(Master with Mute, then Music, Noise and Interface folded away), a credit. It is a drop-down under
-its pill at every width, never a sheet, in the Lab's frame (`--raised`, 2px `--box-edge`, the float
+(Master with Mute, then Music, Noise and Interface folded away), and no credit line (Aahil, 30 Nov:
+"there is no need to write unnecessary stuff"). It is a drop-down under its pill at every width,
+never a sheet, in the Lab's frame (`--raised`, 2px `--box-edge`, the float
 offset) instead of the canvas's glass, its smallest text the meta size. The station sounding is
 filled `--mark` under `--accent-ink`; the one chosen but silent has a 3px accent edge. A stored "on"
 never resumes in the Lab: nothing plays until the reader presses something.

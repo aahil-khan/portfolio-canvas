@@ -131,9 +131,7 @@
 /* ---------- the home ---------- */
 .lab-home-intro { max-width: 42em; }
 .lab-new { margin-top: 72px; }
-.lab-new-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; }
-.lab-new-h { font-size: var(--lab-fs-body); line-height: 1.4; font-weight: 700; margin-bottom: 6px; }
-.lab-new-grid p { color: var(--ink-muted); }
+.lab-new-what { max-width: 42em; }
 
 .lab-bands { display: grid; gap: 28px; container-type: inline-size; }
 .lab-band {
@@ -316,7 +314,6 @@
 @media (max-width: 760px) {
   .lab-lblock { margin-top: 56px; }
   .lab-new { margin-top: 48px; }
-  .lab-new-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .lab-bands { gap: 20px; }
   .lab-hero, .lab-strip { margin-top: 40px; }
   .lab-strip-list, .lab-strip-list[data-count] { grid-template-columns: minmax(0, 1fr); gap: 20px; }

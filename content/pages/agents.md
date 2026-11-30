@@ -1,7 +1,5 @@
 ## Where the text is
 
-Every page here has a plain-text version, generated from the same data as the page itself, so the two never drift apart.
-
 ::figure{of="endpoints"}
 
 ## Fetch one

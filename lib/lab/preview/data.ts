@@ -69,7 +69,6 @@ export const CARD_COPY = [
   'cardGlossary',
   'cardTagged',
   'cardClose',
-  'winEntry',
   'pvLoading',
   'pvFailed',
   'pvOpenPage',
