@@ -77,7 +77,6 @@ function Empty() {
   return (
     <div className="vis__empty">
       {copy.empty}
-      <small>{copy.emptyHint}</small>
     </div>
   )
 }

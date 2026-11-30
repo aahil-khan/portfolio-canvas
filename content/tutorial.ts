@@ -17,8 +17,6 @@ export interface Move {
 }
 
 export const tutorial = {
-  lede: 'It behaves like a desk. Nothing here is a page.',
-
   /**
    * The first-run tour, above the dock.
    *

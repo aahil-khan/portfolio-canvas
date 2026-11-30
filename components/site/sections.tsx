@@ -291,7 +291,6 @@ export function Work() {
         <div className="section__head reveal">
           <p className="eyebrow">{site.work.eyebrow}</p>
           <h2>{site.work.title}</h2>
-          <p>{site.work.lede}</p>
         </div>
 
         <div className="cases">

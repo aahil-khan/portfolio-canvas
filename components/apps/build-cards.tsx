@@ -11,6 +11,7 @@ import { ContributionGraph } from '@/components/apps/contributions'
 import { FoundIt } from '@/components/apps/found'
 import { Terminal } from '@/components/apps/terminal'
 import { deepSpace } from '@/content/eggs'
+import { desk } from '@/content/desk'
 import { Game2048 } from '@/components/apps/games/g2048'
 import { Minesweeper } from '@/components/apps/games/minesweeper'
 import { Snake } from '@/components/apps/games/snake'
@@ -97,7 +98,6 @@ function StackShelf() {
 function Tutorial() {
   return (
     <>
-      <p className="lede">{tutorial.lede}</p>
       {/*
        * ONE grid for every row across every group, not a grid per row. Per-row grids size their
        * key column independently, so `max-content` made each description start at a different x
@@ -148,7 +148,9 @@ function Now() {
           </Fragment>
         ))}
       </div>
-      <p className="now__stamp">Last updated {stamp}</p>
+      <p className="now__stamp">
+        {desk.nowUpdated} {stamp}
+      </p>
       {now.foot ? <p className="now__foot">{now.foot}</p> : null}
     </>
   )
@@ -291,7 +293,6 @@ export async function buildCards(): Promise<CardDef[]> {
   push(
     'resume',
     <>
-      <p className="lede">The whole thing, as a page you can scroll.</p>
       <p>
         {/*
           A plain anchor, not <Link>: the canvas and the scrolling site are two very different
@@ -300,19 +301,16 @@ export async function buildCards(): Promise<CardDef[]> {
         */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- deliberate full load */}
         <a className="link" href="/">
-          Open the site →
+          {desk.resume.open}
         </a>
         {profile.resumePdf ? (
           <>
             {' '}
             <a className="link" href={profile.resumePdf} download>
-              Download PDF ↓
+              {desk.resume.pdf}
             </a>
           </>
         ) : null}
-      </p>
-      <p style={{ fontSize: '.8125rem', color: 'var(--ink-subtle)' }}>
-        Server-rendered, and works with JavaScript disabled.
       </p>
     </>,
   )
@@ -327,7 +325,7 @@ export async function buildCards(): Promise<CardDef[]> {
   push(
     'contact',
     <>
-      <p className="lede">One message away.</p>
+      <p className="lede">{desk.contact.lede}</p>
       <p>
         <a className="link" href={`mailto:${profile.email}`}>
           {profile.email}

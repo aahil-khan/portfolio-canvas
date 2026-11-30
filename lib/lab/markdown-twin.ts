@@ -93,7 +93,6 @@ function homeTwin(copy: Copy): string {
     `## ${site.experience.title}`,
     ...[...jobs].sort((a, b) => b.year - a.year).map(job),
     `## ${site.work.title}`,
-    site.work.lede,
     ...projects.map(project),
     `## ${site.credentials.title}`,
     `### ${site.credentials.education}`,

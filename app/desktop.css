@@ -1972,12 +1972,6 @@ button.item:focus-visible .ttl::after {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.gh__empty small {
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  font-size: 0.8125rem;
-}
 
 /* ---------- now ---------- */
 /* one grid, same reason as the tutorial sheet: labels in a column that actually lines up */
@@ -2288,12 +2282,6 @@ button.item:focus-visible .ttl::after {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.vis__empty small {
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  font-size: 0.8125rem;
-}
 
 /* ---------- theme picker ---------- */
 .theme-group + .theme-group {
@@ -2545,14 +2533,6 @@ button.item:focus-visible .ttl::after {
 }
 .sound__stations button.is-active {
   background: color-mix(in srgb, var(--accent) 26%, transparent);
-}
-.sound__credit {
-  margin: 6px 10px 2px !important;
-  font-size: 10px;
-  color: var(--ink-subtle) !important;
-}
-.sound__credit a {
-  color: var(--ink-muted);
 }
 
 .arrange__reset {

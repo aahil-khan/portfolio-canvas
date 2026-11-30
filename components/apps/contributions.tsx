@@ -17,7 +17,6 @@ export function ContributionGraph({ data }: { data: Contributions | null }) {
     return (
       <div className="gh__empty">
         {contributions.empty}
-        <small>{contributions.emptyHint}</small>
       </div>
     )
   }
