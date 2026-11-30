@@ -83,6 +83,9 @@
 }
 .lab-sound-seg button:hover, .lab-sound-shuffle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); transition-duration: var(--lab-t-in); }
 .lab-sound-seg button[aria-selected='true'] { background: var(--ink); color: var(--raised); }
+/* the source that sounds carries the playing meter: one at most, since radio and noise take turns */
+.lab-sound-seg button { display: inline-flex; align-items: center; gap: 6px; }
+.lab-sound-seg .lab-eq { height: 10px; }
 .lab-sound-shuffle { border: var(--rule-w) solid var(--line); }
 
 .lab-sound-list { display: flex; flex-direction: column; gap: 1px; }
