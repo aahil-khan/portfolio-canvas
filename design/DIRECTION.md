@@ -446,17 +446,21 @@ Previews follow decisions 10 and 11.
 | Stack | at most 3, cascading to the right; Esc closes the top one only |
 | Phone sheet | pinned to the bottom, one surface: it draws only its top edge (`--lab-edge` solid, plus the mockup's `0 −12px 32px −20px` ink-35% lift, the one blurred shadow, because the sheet is the screen's own edge), at most 55vh for a card and **92vh** for a whole entry, a 44px Close, the tapped words scrolled clear |
 | Unfurl card | image (640×336 WebP), favicon (32px), domain, a two-line title, a three-line description; text only when a site has no image |
+| Links out | every link to another origin, in a card or on a Lab page (bodies, references, repo and live links, the glossary, Share), and on `/agents` and `/colophon`, opens in a new tab: `target="_blank" rel="noopener noreferrer"` (Aahil, 30 Nov). Links here stay in the tab. One rule, `lib/new-tab.ts` |
 
 ### Motion and hover timing
 
 One easing, `cubic-bezier(0.16, 1, 0.3, 1)`. Durations are milliseconds. From NEXT shortcuts 2 and
 3; `lib/motion/tokens.ts` is the code copy (`LAB`, `INTENT`).
 
+The hover delay (revised 30 Nov). Aahil: "the hover over link should open preview if hovered for 0.5
+seconds not instantly". Shortcut 2's 300ms first open, with the next at 90ms within a 600ms grace,
+made previews fire one after another while the pointer crossed a paragraph. Now every preview waits
+500ms of rest on its link, the second as much as the first.
+
 | What | Value |
 |---|---|
-| Hover before a first preview opens | **300ms** |
-| Hover before the next opens, within the grace | **90ms** |
-| The grace after a preview was open | **600ms** |
+| Hover (or keyboard focus) before a preview opens | **500ms**, every time: no faster follow-up while a preview is open. Moving off sooner opens nothing. A tap or a click opens at once |
 | Leaving before a preview closes | **220ms**, cancelled by any re-entry, and never while the pointer moves through the safe triangle toward the window |
 | Placement | re-runs on resize and when the window's own content grows |
 | A window entering | 180ms; rises 6px and scales from 0.98 at the link's corner; opacity over the first 120ms. A cascaded window enters from the side it steps to |
@@ -473,6 +477,16 @@ One easing, `cubic-bezier(0.16, 1, 0.3, 1)`. Durations are milliseconds. From NE
 | The reading dot | follows in 320ms; blinks every 4.2s; falls asleep after 20s still |
 | The name's tooltip | 140ms opacity, 180ms transform |
 | Hover | 180ms |
+| Hover resting on an instrument's square before its card previews it | **150ms** |
+
+**Instruments: hover previews, a press pins** (Aahil, 30 Nov: "i cant hover on a card then click on
+open it cause moving the mouse opens another card"). Where an instrument shows an item's detail in a
+card beside it (the board today), a click or a tap **pins** the item: the card stays on it until
+another is pressed, or Escape, and the pinned square keeps the selected ring. Hover only previews,
+after the pointer rests 150ms on an item, never while one is pinned, and never for touch. While
+nothing is pinned, a pointer leaving the shown item toward the card, inside the previews' safe
+triangle, switches nothing on the way. The arrow keys move what is shown (a pin moves with them),
+Enter or Space pins. One owner: `useHoverPin` (`components/lab/instruments/hover-pin.ts`).
 
 **Reduced motion** (one owner, `lib/motion/reduced.ts`): every animation is opacity only and ≤ 120ms,
 nothing travels, the dot stays still, and Lenis never starts. Motion's `MotionConfig` is fed from the

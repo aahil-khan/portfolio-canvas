@@ -49,16 +49,19 @@ export const LAB = {
   refFlash: 450,
 } as const
 
-/** Preview hover intent (NEXT.md shortcut 2; DIRECTION "The Lab"). */
+/**
+ * Preview hover intent (DIRECTION "The Lab → Motion and hover timing"). Aahil, 30 Nov: "the hover
+ * over link should open preview if hovered for 0.5 seconds not instantly". Every hover waits the
+ * whole `open`, with no faster follow-up while a preview is open: NEXT.md shortcut 2's 90ms "next
+ * within the grace" made previews feel instant across a paragraph, and is gone.
+ */
 export const INTENT = {
-  /** Hover before a first preview opens. */
-  open: 300,
-  /** Hover before the next one opens, within the grace after a preview was open. */
-  openInGrace: 90,
-  /** How long after a preview was open the grace lasts. */
-  grace: 600,
+  /** Hover (or keyboard focus) on a link before its preview opens, every time. */
+  open: 500,
   /** Leaving before a preview closes; any re-entry cancels it. */
   close: 220,
+  /** Hover resting on an instrument's square before its card previews it (`useHoverPin`). */
+  dwell: 150,
 } as const
 
 /**

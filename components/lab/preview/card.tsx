@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { CardLink, PreviewData } from '@/lib/lab/preview/data'
 import { domainOf, type Target } from '@/lib/lab/preview/target'
 import { fill } from '@/lib/lab/view'
+import { newTab } from '@/lib/new-tab'
 
 import { UnfurlCard } from './unfurl-card'
 
@@ -54,7 +55,8 @@ function More({ links }: { links: (CardLink | null | undefined | false)[] }) {
   return (
     <p className="lab-pv-more">
       {list.map((l) => (
-        <a key={l.href + l.label} href={l.href} data-preview={l.preview}>
+        // a card renders only in the browser, where `l.href` may be resolved: compare origins
+        <a key={l.href + l.label} href={l.href} data-preview={l.preview} {...newTab(l.href, location.origin)}>
           {l.label}
         </a>
       ))}
@@ -96,7 +98,7 @@ export function cardContent({ target, trigger, data, ref, words }: { target: Tar
             <ul className="lab-pv-list">
               {g.entries.map((e) => (
                 <li key={e.href}>
-                  <a href={e.href} data-preview={e.preview}>
+                  <a href={e.href} data-preview={e.preview} {...newTab(e.href, location.origin)}>
                     {e.title}
                   </a>
                   <span className="meta">{e.kind}</span>
