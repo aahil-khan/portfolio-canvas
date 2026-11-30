@@ -14,7 +14,9 @@
  *     (`elementFromPoint`), and not cut short (`scrollWidth ≤ clientWidth`);
  *   - every `[data-rail-section]` keeps its heading inside the rail's box; a section whose
  *     `[data-rail-list]` is longer than its share scrolls that list on its own (`overflow-y: auto`),
- *     and scrolling it moves neither the page nor the section's heading;
+ *     and scrolling it moves neither the page nor the section's heading; at rest it shows whole items
+ *     only: an item its bottom edge cuts through is hidden by its mask (`--rail-cut`);
+ *   - a section with nothing in it is not drawn (rule R holds Links to this page to that);
  *   - with ≥ 2 headings in `[data-toc]`, scrolling a heading `#s-…` to just below the bar marks its
  *     link `aria-current="location"`, and only its link.
  * At 1440 in the Centred layout (`lab.aa` layout "centred"): the rail is a block after the body, with
@@ -52,6 +54,17 @@ async function WIDE() {
       o.overflowY = getComputedStyle(list).overflowY
       o.long = list.scrollHeight > list.clientHeight + 1
       if (o.long) {
+        // at rest, no item is cut through: one the list's bottom edge crosses starts at or past the
+        // mask's cut (--rail-cut), so none of it shows
+        const lb = list.getBoundingClientRect()
+        const cutVar = parseFloat(list.style.getPropertyValue('--rail-cut'))
+        const cut = Number.isFinite(cutVar) ? cutVar : lb.height
+        o.sliced = [...list.querySelectorAll('li')]
+          .filter((li) => {
+            const r = li.getBoundingClientRect()
+            return r.top - lb.top < list.clientHeight - 0.5 && r.bottom - lb.top > list.clientHeight + 0.5 && r.top - lb.top < cut - 0.5
+          })
+          .map((li) => li.textContent.trim().slice(0, 40))
         const page = scrollY
         const head = h.getBoundingClientRect().top
         list.scrollTop = list.scrollHeight
@@ -202,6 +215,7 @@ export default {
               else if (!sec.scrolled) c.fail('V', `${tag}: the ${sec.name} list is longer than its share and does not scroll`)
               if (sec.pageMoved) c.fail('V', `${tag}: scrolling the ${sec.name} list scrolled the page`)
               if (sec.headMoved) c.fail('V', `${tag}: scrolling the ${sec.name} list moved its heading`)
+              for (const x of sec.sliced ?? []) c.fail('V', `${tag}: the ${sec.name} list's edge cuts through "${x}" and it shows (not snapped to whole items)`)
               scrolled += 1
             }
           }

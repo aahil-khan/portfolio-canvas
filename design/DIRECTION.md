@@ -423,7 +423,10 @@ character count in every font.
   past that the room is shared out evenly (rows of `minmax(heading, max-content)`). So a short
   section never scrolls because a long one is long, a long list scrolls inside its own section, and
   with no room at all a section shrinks to its heading alone. A list that continues fades at that
-  edge. Related holds up to eight entries.
+  edge, and shows whole items only: past the last item wholly in view (or before the first, once
+  scrolled) its mask shows nothing, the fade runs over that item's last 20px, and no line is ever cut
+  through. A section with nothing in it is not drawn at all, heading included (an entry nothing
+  links to has no Links to this page). Related holds up to eight entries.
 - **Share** (decision 7, revised 30 Nov: "remove share this page from bottom"): in the rail only,
   one row of icon buttons after On this page, its heading a share icon (the words "Share this page"
   for assistive tech only). Copy link, X, LinkedIn and email, and the device's own Share… where the

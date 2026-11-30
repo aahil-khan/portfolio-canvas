@@ -880,10 +880,12 @@ html:not([data-look='paper']) .lab-window-bar { box-shadow: 0 1px 0 0 var(--hair
     /* room for the focus ring and the chips' offset shadow inside the scroller */
     padding: 3px 6px 4px 3px; margin: -3px -6px -4px -3px;
   }
-  /* a list that continues fades at that edge (rail.tsx sets data-more / data-less) */
-  html:not([data-aa-layout='centred']) .lab-rail-list[data-more] { mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
-  html:not([data-aa-layout='centred']) .lab-rail-list[data-less] { mask-image: linear-gradient(to top, #000 calc(100% - 28px), transparent); }
-  html:not([data-aa-layout='centred']) .lab-rail-list[data-more][data-less] { mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 36px), transparent); }
+  /* a list that continues fades at that edge (rail.tsx sets data-more / data-less), and shows whole
+     items only: past the last item wholly inside (--rail-cut) and before the first (--rail-top)
+     nothing shows, and the fade runs over that item's last (or first) 20px, never through a line */
+  html:not([data-aa-layout='centred']) .lab-rail-list[data-more] { mask-image: linear-gradient(to bottom, #000 calc(var(--rail-cut, 100%) - 20px), transparent var(--rail-cut, 100%)); }
+  html:not([data-aa-layout='centred']) .lab-rail-list[data-less] { mask-image: linear-gradient(to bottom, transparent var(--rail-top, 0px), #000 calc(var(--rail-top, 0px) + 20px)); }
+  html:not([data-aa-layout='centred']) .lab-rail-list[data-more][data-less] { mask-image: linear-gradient(to bottom, transparent var(--rail-top, 0px), #000 calc(var(--rail-top, 0px) + 20px), #000 calc(var(--rail-cut, 100%) - 20px), transparent var(--rail-cut, 100%)); }
 }
 
 /* previous and next, under a series or a study */

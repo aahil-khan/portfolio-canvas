@@ -22,14 +22,23 @@ export function Rail({ label, toc, children }: { label: string; toc: TocItem[]; 
   const ref = useRef<HTMLElement>(null)
 
   // each scrolling list says whether there is more below or above it (`data-more`, `data-less`), so
-  // CSS can fade that edge: a reader sees a list continues even where scrollbars are hidden
+  // CSS can fade that edge: a reader sees a list continues even where scrollbars are hidden. What
+  // shows is snapped to whole items: `--rail-top` and `--rail-cut` are where the first and last items
+  // wholly inside the list begin and end, and the mask hides anything past them, so no line is ever
+  // cut through (30 Nov). The mask moves nothing, so the room the sections share never changes.
   useEffect(() => {
     const rail = ref.current
     if (!rail) return
     const lists = [...rail.querySelectorAll<HTMLElement>('[data-rail-list]')]
     const edge = (l: HTMLElement) => {
-      l.toggleAttribute('data-more', l.scrollTop + l.clientHeight < l.scrollHeight - 2)
-      l.toggleAttribute('data-less', l.scrollTop > 2)
+      const more = l.scrollTop + l.clientHeight < l.scrollHeight - 2
+      const less = l.scrollTop > 2
+      l.toggleAttribute('data-more', more)
+      l.toggleAttribute('data-less', less)
+      if (!more && !less) return
+      const { top, cut } = wholeItems(l)
+      l.style.setProperty('--rail-top', `${less ? top : 0}px`)
+      l.style.setProperty('--rail-cut', `${more ? cut : l.clientHeight}px`)
     }
     const ro = new ResizeObserver(() => lists.forEach(edge))
     const onScroll = (e: Event) => edge(e.currentTarget as HTMLElement)
@@ -136,6 +145,25 @@ export function Toc({ title, toc }: { title: string; toc: TocItem[] }) {
       </div>
     </nav>
   )
+}
+
+/**
+ * Where the items wholly inside a scrolling list begin and end, in px from its top edge (its padding
+ * box, which is what it shows). With none wholly inside, both are 0 and nothing shows.
+ */
+function wholeItems(list: HTMLElement): { top: number; cut: number } {
+  const box = list.getBoundingClientRect()
+  let top = Infinity
+  let cut = 0
+  for (const li of list.querySelectorAll('li')) {
+    const r = li.getBoundingClientRect()
+    const t = r.top - box.top
+    const b = r.bottom - box.top
+    if (t < -0.5 || b > list.clientHeight + 0.5) continue
+    top = Math.min(top, t)
+    cut = Math.max(cut, b)
+  }
+  return top === Infinity ? { top: 0, cut: 0 } : { top: Math.floor(top), cut: Math.ceil(cut) }
 }
 
 /** A rail section's list: from 1200px it scrolls on its own when long (CSS), apart from the page. */
