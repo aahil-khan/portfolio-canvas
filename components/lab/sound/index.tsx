@@ -45,7 +45,6 @@ export function SoundControl() {
     mute: copy.soundMute,
     mixShow: copy.soundMixShow,
     mixHide: copy.soundMixHide,
-    credit: copy.soundCredit,
   }
   return <SoundMenu labels={labels} />
 }

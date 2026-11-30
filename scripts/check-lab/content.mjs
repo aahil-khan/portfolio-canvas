@@ -9,7 +9,8 @@
  *
  *   1  privacy denylist: in every Lab and study file, both sets; in every built /lab page and
  *      RSC payload; in public/lab
- *   2  banned phrases and tracker output, in everything a reader sees
+ *   2  banned phrases and tracker output, in everything a reader sees: both sets (copy key by key)
+ *      and the prose of /agents and /colophon (content/pages)
  *   T  terms are data, complete, and every [[t:…]] resolves
  *   Q  every long entry has a pull-quote, verbatim from its body
  *   E  builds and experiments end with a dated "What I'd do now"
@@ -21,7 +22,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { loadSet, SET_PATHS } from '../../lib/lab/content.ts'
-import { PRIVACY, validateLab } from '../../lib/lab/rules.ts'
+import { bannedIn, PRIVACY, validateLab } from '../../lib/lab/rules.ts'
 import { formatLabIssue, validateLabSets } from '../../lib/lab/validate-sets.ts'
 
 const walk = (d) =>
@@ -121,9 +122,18 @@ const termsAreData = (ctx) =>
     }
   })
 
+/** The pages' prose and credits (content/pages), which no Lab set holds but a reader sees all the same. */
+const pagesBanned = (ctx) =>
+  walk(path.join(ctx.root, 'content/pages'))
+    .filter((f) => /\.(?:md|json)$/.test(f))
+    .flatMap((f) => {
+      const p = bannedIn(fs.readFileSync(f, 'utf8'))
+      return p ? [`${rel(ctx.root, f)}: banned phrase "${p}"`] : []
+    })
+
 const rules = [
   privacy,
-  simple('2', 'Banned phrases and tracker output in everything a reader sees', ['2']),
+  simple('2', 'Banned phrases and tracker output in everything a reader sees', ['2'], pagesBanned),
   simple('T', 'Terms are data, complete, and every [[t:…]] resolves', ['T'], termsAreData),
   simple('Q', 'Every long entry has a pull-quote, verbatim from its body', ['Q']),
   simple('E', 'Builds and experiments end with a dated "What I’d do now"', ['E']),

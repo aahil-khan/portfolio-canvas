@@ -1165,11 +1165,10 @@ html[data-from='desk'] .lab-bar-left > .lab-back {
 .lab-back:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 0 var(--shadow-ink); transition-duration: var(--lab-t-in); }
 .lab-back:active { transform: none; box-shadow: var(--box-shadow-press); transition-duration: var(--lab-t-press); }
 .lab-back-arr { width: 18px; height: 18px; flex: none; }
-.lab-back-hint { font-size: var(--lab-fs-meta); color: var(--ink-muted); line-height: 1.3; }
 @media (max-width: 760px) {
   html[data-from='desk'] .lab-bar-left > .lab-back { display: none; }
   html[data-from='desk'] .lab-back-row {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center;
     position: absolute; z-index: 29; left: 0; right: 0; top: var(--lab-bar-h);
     padding: 8px 12px;
     box-shadow: 0 var(--rule-w) 0 0 var(--hair);

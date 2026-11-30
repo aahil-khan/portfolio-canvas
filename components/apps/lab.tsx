@@ -8,8 +8,7 @@ import { handFont } from '@/lib/hand-font'
  *
  * The prompt, the Lab's front page right under it (at the canvas's 640px cap the window scrolls,
  * and the link was below the fold at the end), then each section's two newest top-level entries,
- * generated from the Lab's data, and a closing line that says the way back exists before it is
- * needed. Server-rendered: only plain links reach the canvas. Every one carries `data-door-link`,
+ * generated from the Lab's data. Server-rendered: only plain links reach the canvas. Every one carries `data-door-link`,
  * which the desk's door (lib/canvas/door.ts) turns into the transition into the Lab. Only built
  * while the Lab is public (`buildCards`).
  */
@@ -21,7 +20,6 @@ export function LabWindow() {
   return (
     <div className={`labwin ${handFont.variable}`} {...{ [DOOR_WINDOW]: '' }}>
       <p className="lede">{copy.doorsWindowPrompt}</p>
-      <p>{copy.doorsWindowMore}</p>
       <p className="labwin__start">
         {/* a full page load through the door: the canvas and the Lab share nothing at runtime */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
@@ -56,8 +54,6 @@ export function LabWindow() {
       ) : (
         <p>{copy.doorsWindowEmpty}</p>
       )}
-
-      <p className="labwin__back">{copy.doorsWindowWayBack}</p>
     </div>
   )
 }

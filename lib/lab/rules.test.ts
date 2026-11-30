@@ -133,6 +133,14 @@ test('a banned phrase is refused', () => {
   has(run(lab, bodies), '2', 'bodies.words', /banned phrase/)
 })
 
+test('filler in the copy is refused, naming its key', () => {
+  for (const line of ['{kind} · read it here', 'Noise is made in your browser', 'Hover or tap one for its name', 'Underlined words open a preview']) {
+    const { lab, bodies } = good()
+    lab.copy.someLine = line
+    has(run(lab, bodies), '2', 'copy.someLine', /banned phrase/)
+  }
+})
+
 test('a 9th tag is refused', () => {
   const { lab, bodies } = good()
   for (let i = 3; i <= 9; i++) lab.tags.push({ id: `t${i}`, title: `t${i}` })

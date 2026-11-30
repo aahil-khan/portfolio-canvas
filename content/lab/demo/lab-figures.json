@@ -241,7 +241,6 @@
         }
       },
       "copy": {
-        "intro": "Type an offer for the 20W charger and watch what the agent sees:",
         "q": "The 20W charger lists at ₹899. What would you pay?",
         "label": "Your offer in rupees",
         "offer": "Offer",

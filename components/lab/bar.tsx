@@ -71,7 +71,7 @@ export function Bar({ copy }: { copy: Record<string, string> }) {
           <SoundControl />
         </div>
       </header>
-      <BackToDesk label={copy.doorsBack} hint={copy.doorsBackHint} />
+      <BackToDesk label={copy.doorsBack} row />
     </>
   )
 }
