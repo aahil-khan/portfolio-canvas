@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { AppIcon } from './app-icon'
+import { desk } from '@/content/desk'
 
 export interface GotoItem {
   id: string
@@ -71,7 +72,7 @@ export function GotoMenu({
         <p className="goto__head" role="presentation">
           On the canvas
         </p>
-        {empty ? <p className="goto__none">Nothing open yet.</p> : null}
+        {empty ? <p className="goto__none">{desk.gotoNone}</p> : null}
         {items.map((i) => (
           <button
             key={i.id}

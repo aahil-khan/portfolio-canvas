@@ -214,7 +214,6 @@ export function SoundMenu() {
             </div>
           </div>
 
-        <p className="sound__credit">Ambience is public internet radio · streams may vary</p>
       </div>
     </div>
   )

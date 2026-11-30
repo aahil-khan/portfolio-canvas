@@ -10,8 +10,7 @@ export const contributions = {
   /** `{total}` is replaced with the real number. */
   lede: '{total} contributions in the last year.',
   /** Shown when there is no token configured, or GitHub is unreachable. */
-  empty: 'Contribution data is off right now.',
-  emptyHint: 'It needs a GitHub token; the rest of the card works without one.',
+  empty: 'Contribution data is off right now',
   less: 'Less',
   more: 'More',
 

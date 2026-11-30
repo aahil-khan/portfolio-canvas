@@ -37,9 +37,9 @@ export const visitors = {
 
   /**
    * Your own history. Counted in your browser's localStorage and never sent anywhere — the
-   * server has no idea which of its visitors you are, and that is the point of saying so.
+   * server has no idea which of its visitors you are.
    */
-  youFirst: 'Your first time here. This line is counted in your browser, not on the server.',
+  youFirst: 'Your first time here.',
   /** `{nth}` becomes 2nd / 3rd / 11th, `{ago}` becomes one of the spans below. */
   you: 'Your {nth} visit — the first was {ago}.',
   ago: {
@@ -61,5 +61,4 @@ export const visitors = {
   loading: 'Counting…',
   /** Shown when no shared store is configured, matching the contributions card's empty state. */
   empty: 'Counting is off right now',
-  emptyHint: 'This card needs the shared store. Everything else on the canvas works without it.',
 } as const

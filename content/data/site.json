@@ -61,7 +61,6 @@
   "work": {
     "eyebrow": "Selected work",
     "title": "Four things worth opening",
-    "lede": "Each of these has a full write-up — highlights, stack, screenshots and links.",
     "readMore": "Read the write-up",
     "shotPending": "No screenshot yet"
   },
@@ -91,7 +90,7 @@
     "scores": "Some of it keeps score. Try not to take that personally.",
     "hidden": "There are things here that aren't meant to be obvious. If you find one, you find one.",
     "action": "Open the canvas",
-    "note": "Only Desktops supported. This place has a lot going on."
+    "note": "Desktop only."
   },
   "footer": {
     "note": "Thanks for scrolling all the way down :)",
@@ -114,7 +113,7 @@
     "allWork": "All work",
     "home": "Home",
     "indexTitle": "Work",
-    "indexLede": "Every project, as its own page — linkable, indexable, and readable without JavaScript.",
+    "indexLede": "Every project, as its own page.",
     "whatItDoes": "What it does",
     "builtWith": "Built with",
     "shots": "Screenshots",
