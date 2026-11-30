@@ -59,6 +59,8 @@ export const INTENT = {
   grace: 600,
   /** Leaving before a preview closes; any re-entry cancels it. */
   close: 220,
+  /** Hover resting on an instrument's square before its card previews it (`useHoverPin`). */
+  dwell: 150,
 } as const
 
 /**

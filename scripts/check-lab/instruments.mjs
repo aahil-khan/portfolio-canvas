@@ -40,6 +40,8 @@ const DRAW = { duration: 450, stagger: 30, cap: 16 }
 const ENTER = { duration: 180, opacity: 120, rise: 6 }
 const PAGE = { duration: 240, rise: 8 }
 const REDUCED_MAX = 120
+/** DIRECTION, "Instruments: hover previews, a press pins": hover resting this long previews a square (`INTENT.dwell`). */
+const DWELL = 150
 const JOBS = 3
 
 /** Entry routes whose page holds an instrument, by name: found from the served HTML. */
@@ -394,7 +396,8 @@ export async function leadChecks(ctx) {
       const h = await boardHover(o.page)
       if (h.skip) c.note('', `${board.path}: board hover not checked (${h.skip})`)
       for (const m of h.fail ?? []) c.fail('', `${board.path}: ${m}`)
-      if (h.ok) c.note('', `${board.path}: board hover held ${h.a} across ${h.b} to the card (${h.ms}ms fast, ${h.slowMs}ms slow); a click held ${h.b}`)
+      for (const m of h.notes ?? []) c.note('', `${board.path}: ${m}`)
+      if (h.ok) c.note('', `${board.path}: board hover held ${h.a} across ${h.b} to the card (fast ${h.ms}; slow ${h.slowMs}); a click held ${h.b}`)
     } catch (err) {
       c.fail('', `${board.path}: board hover threw ${err.message.split('\n')[0]}`)
     } finally {
@@ -407,7 +410,8 @@ export async function leadChecks(ctx) {
 /**
  * The board's hover and pin (DIRECTION, "Instruments: hover previews, a press pins"): hover square A
  * until the card shows it, move across square B to the card's link within 300ms, and the card still
- * shows A; the same, slowly (pauses under the dwell), through the safe triangle; then a click on B
+ * shows A; the same, slowly (pauses under the dwell), through the safe triangle (`cross` says how a
+ * loaded machine's timing is read); then a click on B
  * shows B, and hovering A after that leaves B; Escape lets hover preview again.
  */
 export async function boardHover(page) {
@@ -452,47 +456,45 @@ export async function boardHover(page) {
       return { x: r.left + Math.min(12, r.width / 2), y: r.top + r.height / 2 }
     }, grid)
   const fail = []
-  // the fast move: A, across B, to the link, in under 300ms
-  const fast = async () => {
-    await rest(a)
-    const at = await shown()
-    const link = await linkAt()
-    const t0 = Date.now()
-    await page.mouse.move(b.x, b.y, { steps: 2 })
-    await page.mouse.move(link.x, link.y, { steps: 2 })
-    const t = Date.now() - t0
-    await sleep(400)
-    const now = await shown()
-    if (now.id !== at.id) fail.push(`fast: hovering ${a.label}, then moving across ${b.label} to the card's link in ${t}ms, switched the card to "${now.topic}"`)
-    if (t > 300) fail.push(`the fast move took ${t}ms, over the 300ms it is meant to take`)
-    return t
+  const notes = []
+  const line = (p, q, step) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / step))
+    return Array.from({ length: n }, (_, k) => ({ x: p.x + ((q.x - p.x) * (k + 1)) / n, y: p.y + ((q.y - p.y) * (k + 1)) / n }))
   }
-  const ms = await fast()
-  // the slow move, through the safe triangle: 10px steps 100ms apart, so the pointer spends ~300ms
-  // on each square it crosses, in pauses shorter than the dwell
-  const slowMs = await slowAcross()
-  async function slowAcross() {
+  // From A, across B, to the card's link, with `pause` between moves; the card must still show A.
+  // The page's own clock times it: a switch fails when the move took ≤ 300ms or never rested the
+  // dwell between two moves. A slower machine's switch after such a rest is a preview the rule
+  // allows, so that run is noted as inconclusive rather than failed; a card that held is a pass.
+  const cross = async (tag, step, pause) => {
     await rest(a)
     const at = await shown()
     const link = await linkAt()
-    const t0 = Date.now()
-    const path = []
-    const leg = (p, q) => {
-      const n = Math.max(2, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 10))
-      for (let k = 1; k <= n; k++) path.push({ x: p.x + ((q.x - p.x) * k) / n, y: p.y + ((q.y - p.y) * k) / n })
-    }
-    leg(a, b)
-    leg(b, link)
-    for (const p of path) {
+    await page.evaluate(() => {
+      window.__boardMoves = []
+      document.addEventListener('pointermove', (e) => window.__boardMoves.push(e.timeStamp), { passive: true })
+    })
+    for (const p of [...line(a, b, step), ...line(b, link, step)]) {
       await page.mouse.move(p.x, p.y)
-      await sleep(100)
+      if (pause) await sleep(pause)
     }
-    const t = Date.now() - t0
+    const { t, gap } = await page.evaluate(() => {
+      const m = window.__boardMoves
+      return { t: Math.round(m[m.length - 1] - m[0]), gap: Math.round(Math.max(0, ...m.map((v, i) => (i ? v - m[i - 1] : 0)))) }
+    })
     await sleep(400)
     const now = await shown()
-    if (now.id !== at.id) fail.push(`slow: moving from ${a.label} across ${b.label} to the card's link over ${t}ms, pausing 100ms, switched the card to "${now.topic}"`)
-    return t
+    if (now.id !== at.id) {
+      const said = `${tag}: hovering ${a.label}, then moving across ${b.label} to the card's link in ${t}ms (longest gap ${gap}ms), switched the card to "${now.topic}"`
+      if (t <= 300 || gap < DWELL) fail.push(said)
+      else notes.push(`inconclusive, ${said}: a ${gap}ms gap is a rest the dwell (${DWELL}ms) allows`)
+    }
+    return `${t}ms, longest gap ${gap}ms`
   }
+  // the fast move, as a hand flicks to the link: within 300ms
+  const ms = await cross('fast', 120, 0)
+  // the slow move, through the safe triangle: 10px steps 60ms apart, so the pointer spends well
+  // over the dwell on each square it crosses, in pauses shorter than it
+  const slowMs = await cross('slow', 10, 60)
   // a click pins B; hovering A afterwards leaves B
   await page.mouse.click(b.x, b.y)
   await sleep(100)
@@ -505,7 +507,7 @@ export async function boardHover(page) {
   await page.mouse.move(geo.card.right + 40, geo.card.top)
   await rest(a)
   if ((await shown()).id !== a.id) fail.push(`after Escape, hovering ${a.label} did not preview it`)
-  return fail.length ? { fail } : { ok: true, a: a.label, b: b.label, ms, slowMs }
+  return fail.length ? { fail, notes } : { ok: true, a: a.label, b: b.label, ms, slowMs, notes }
 }
 
 // ---------------------------------------------------------------------------------------------

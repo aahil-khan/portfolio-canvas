@@ -459,6 +459,16 @@ One easing, `cubic-bezier(0.16, 1, 0.3, 1)`. Durations are milliseconds. From NE
 | The reading dot | follows in 320ms; blinks every 4.2s; falls asleep after 20s still |
 | The name's tooltip | 140ms opacity, 180ms transform |
 | Hover | 180ms |
+| Hover resting on an instrument's square before its card previews it | **150ms** |
+
+**Instruments: hover previews, a press pins** (Aahil, 30 Nov: "i cant hover on a card then click on
+open it cause moving the mouse opens another card"). Where an instrument shows an item's detail in a
+card beside it (the board today), a click or a tap **pins** the item: the card stays on it until
+another is pressed, or Escape, and the pinned square keeps the selected ring. Hover only previews,
+after the pointer rests 150ms on an item, never while one is pinned, and never for touch. While
+nothing is pinned, a pointer leaving the shown item toward the card, inside the previews' safe
+triangle, switches nothing on the way. The arrow keys move what is shown (a pin moves with them),
+Enter or Space pins. One owner: `useHoverPin` (`components/lab/instruments/hover-pin.ts`).
 
 **Reduced motion** (one owner, `lib/motion/reduced.ts`): every animation is opacity only and ≤ 120ms,
 nothing travels, the dot stays still, and Lenis never starts. Motion's `MotionConfig` is fed from the
