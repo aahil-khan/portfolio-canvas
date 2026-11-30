@@ -414,22 +414,44 @@ character count in every font.
 | `--lab-margin-col` | `280px`, from 1440px | sidenotes' margin on list pages |
 | `--lab-edge` | `2px` | every box's edge, in every theme |
 
-- **The rail** (decision 6, revised 27 Nov). From 1200px, in the Side panel layout, an entry is two
-  columns, column plus rail, **centred together** (decision 8; rule C: |left gap − right gap| ≤
-  24px at 1440 and 1920). **It is there from the first screen.** The first build hid it until a
-  quarter screen of scroll; Aahil, seeing it: "the hidden right panel until scroll down doesn't
-  make sense". Rules 5 and 7 count the reading column and the bar, not the rail beside them.
+- **The rail** (decision 6, revised 27 and 30 Nov). From 1200px, in the Side panel layout, an entry
+  is two columns, column plus rail, **centred together** (decision 8; rule C: |left gap − right
+  gap| ≤ 24px at 1440 and 1920). **It is there from the first screen.** The first build hid it
+  until a quarter screen of scroll; Aahil, seeing it: "the hidden right panel until scroll down
+  doesn't make sense". Rules 5 and 7 count the reading column and the bar, not the rail beside them.
+- **The rail is compact** (Aahil, 30 Nov: "make the side panel one compact, use icons instead of
+  full names"). Sections stand 18px apart. The headings that name a list (On this page, Links to
+  this page, Related, Tags) stay words, at the meta size, which is their floor (rule 8), with less
+  air: line height 1.3, 0.05em tracking, 6px under. Lists tighten: On this page's links 3px above
+  and below, the others' rows 6px apart. A heading or control that an icon says as well is that
+  icon, named by `aria-label`.
+- **On this page never scrolls** (Aahil, 30 Nov: "on this page section should never be put under a
+  scroll bar, every option in it should be visible"). Every heading is listed in full, at every
+  height: no scrollbar, no fade, no truncation. When the rail runs out of room the other sections
+  give way, never it.
 - **The rail never scrolls as one block** ("right panel having scroll bar as a whole is
   irritating, rather break down into sections"). Its box is sticky at
-  `top: calc(--lab-bar-h + 24px)`, `min(100vh − bar − 48px, the text's height)` tall. Each section
-  (On this page, Share, Links to this page, Related, Tags) keeps its heading and scrolls its own
-  list. The sections share the height: each gets its content's height while all fit, and past that
-  the room is shared out evenly (grid rows of `minmax(0, max-content)`), so a short section never
-  scrolls because a long one is long. A list that continues fades at that edge. Related holds up to
-  eight entries.
+  `top: calc(--lab-bar-h + 24px)`, `min(100vh − bar − 48px, the text's height)` tall. On this page
+  and Share take their whole height (grid rows of `max-content`). The sections after them (Links to
+  this page, Related, Tags) share what is left: each gets its content's height while all fit, and
+  past that the room is shared out evenly (rows of `minmax(heading, max-content)`). So a short
+  section never scrolls because a long one is long, a long list scrolls inside its own section, and
+  with no room at all a section shrinks to its heading alone. A list that continues fades at that
+  edge, and shows whole items only: past the last item wholly in view (or before the first, once
+  scrolled) its mask shows nothing, the fade runs over that item's last 20px, and no line is ever cut
+  through. A section with nothing in it is not drawn at all, heading included (an entry nothing
+  links to has no Links to this page). Related holds up to eight entries.
+- **Share** (decision 7, revised 30 Nov: "remove share this page from bottom"): in the rail only,
+  one row of icon buttons after On this page, its heading a share icon (the words "Share this page"
+  for assistive tech only). Copy link, X, LinkedIn and email, and the device's own Share… where the
+  browser has `navigator.share`. Each control is a 32px square chip (44px on a coarse pointer) with
+  a 16px inline-SVG icon, an `aria-label`, and a tooltip under it saying the same (`--raised`, the
+  2px frame, the chip radius, a 2px offset, meta size). The tooltip opens after 300ms of hover, at
+  once on keyboard focus. "Link copied" swaps the link icon for a check and shows in the tooltip,
+  140ms crossfade, back after 1.8s. Nothing after the text: no Share block at any width.
 - **Centred** (Aa → Layout): the column alone, centred on the page, and the rail a block after the
   text, as below 1200px. Below 1200px the rail is a block after the text, without On this page or
-  its copy of Share. On entries, sidenotes and the pull-quote sit in the text column.
+  Share. On entries, sidenotes and the pull-quote sit in the text column.
 - **On this page** marks the heading being read: an IntersectionObserver, with the accent bar
   (`inset 2px 0 0 --accent`) sliding between headings.
 - **Home and section pages** centre at 1440 and 1920 already.

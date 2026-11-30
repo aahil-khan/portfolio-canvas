@@ -2,13 +2,21 @@
  * Rule V: the rail. Lane module for scripts/check-lab.mjs (API.md §5 and §11; DIRECTION, "Layout";
  * decision 6 as revised on 27 Nov: always there, sections that scroll on their own).
  *
- * At 1440 and 1920, on every entry, in the Side panel layout (the default):
+ * At 1440 and 1920 (the matrix's), and at 1200 × 700 (a short screen, always), on every entry, in the
+ * Side panel layout (the default):
  *   - `[data-rail]` shows from the first screen: opacity 1 at scrollY 0, nothing waiting;
  *   - its `[data-rail-in]` is `position: sticky` at `top: bar + 24px`, no taller than the viewport
  *     minus the bar minus 48px, and never scrolls as one block (its content fits its box);
+ *   - On this page (`[data-toc]`, revised 30 Nov: "should never be put under a scroll bar") never
+ *     scrolls: neither it nor anything in it has `scrollHeight > clientHeight`, and nothing from it
+ *     up to the rail fades it (`mask-image`); every heading link is visible in full: inside the
+ *     rail's box, the viewport and every clipping ancestor, on top where it is drawn
+ *     (`elementFromPoint`), and not cut short (`scrollWidth ≤ clientWidth`);
  *   - every `[data-rail-section]` keeps its heading inside the rail's box; a section whose
  *     `[data-rail-list]` is longer than its share scrolls that list on its own (`overflow-y: auto`),
- *     and scrolling it moves neither the page nor the section's heading;
+ *     and scrolling it moves neither the page nor the section's heading; at rest it shows whole items
+ *     only: an item its bottom edge cuts through is hidden by its mask (`--rail-cut`);
+ *   - a section with nothing in it is not drawn (rule R holds Links to this page to that);
  *   - with ≥ 2 headings in `[data-toc]`, scrolling a heading `#s-…` to just below the bar marks its
  *     link `aria-current="location"`, and only its link.
  * At 1440 in the Centred layout (`lab.aa` layout "centred"): the rail is a block after the body, with
@@ -46,6 +54,17 @@ async function WIDE() {
       o.overflowY = getComputedStyle(list).overflowY
       o.long = list.scrollHeight > list.clientHeight + 1
       if (o.long) {
+        // at rest, no item is cut through: one the list's bottom edge crosses starts at or past the
+        // mask's cut (--rail-cut), so none of it shows
+        const lb = list.getBoundingClientRect()
+        const cutVar = parseFloat(list.style.getPropertyValue('--rail-cut'))
+        const cut = Number.isFinite(cutVar) ? cutVar : lb.height
+        o.sliced = [...list.querySelectorAll('li')]
+          .filter((li) => {
+            const r = li.getBoundingClientRect()
+            return r.top - lb.top < list.clientHeight - 0.5 && r.bottom - lb.top > list.clientHeight + 0.5 && r.top - lb.top < cut - 0.5
+          })
+          .map((li) => li.textContent.trim().slice(0, 40))
         const page = scrollY
         const head = h.getBoundingClientRect().top
         list.scrollTop = list.scrollHeight
@@ -58,6 +77,7 @@ async function WIDE() {
     }
     sections.push(o)
   }
+  const tocInfo = TOC(rail, b)
   const links = [...rail.querySelectorAll('[data-toc] a[href^="#s-"]')]
   const ids = links.map((a) => decodeURIComponent(a.getAttribute('href').slice(1)))
   const toc = []
@@ -78,7 +98,40 @@ async function WIDE() {
     toc.push({ id: ids[i], cur: links.filter((a) => a.getAttribute('aria-current') === 'location').map((a) => decodeURIComponent(a.getAttribute('href').slice(1))) })
   }
   const bodyHeads = document.querySelectorAll('[data-column] h2[id^="s-"]').length
-  return { at0, barH, stuck, sections, headings: ids.length, bodyHeads, toc, hasToc: !!rail.querySelector('[data-toc]') }
+  return { at0, barH, stuck, sections, headings: ids.length, bodyHeads, toc, tocInfo, hasToc: !!rail.querySelector('[data-toc]') }
+
+  /** On this page, with the rail's box stuck: does it scroll, fade or hide any heading? */
+  function TOC(rail, box) {
+    const nav = rail.querySelector('[data-toc]')
+    if (!nav || !L.visible(nav)) return null
+    const scrolls = [nav, ...nav.querySelectorAll('*')].filter((el) => el.scrollHeight > el.clientHeight + 1).map((el) => `${L.describe(el)} (${el.scrollHeight}px in ${el.clientHeight}px)`)
+    const masked = []
+    for (let el = nav; el && el !== rail.parentElement; el = el.parentElement) {
+      const m = getComputedStyle(el).maskImage
+      if (m && m !== 'none') masked.push(L.describe(el))
+    }
+    const hidden = []
+    for (const a of nav.querySelectorAll('a')) {
+      const r = a.getBoundingClientRect()
+      const why = []
+      if (!L.visible(a) || r.height < 1) why.push('not rendered')
+      if (r.top < box.top - 1 || r.bottom > box.bottom + 1) why.push(`outside the rail's box (${Math.round(r.top)}–${Math.round(r.bottom)}, box ${Math.round(box.top)}–${Math.round(box.bottom)})`)
+      if (r.top < 0 || r.bottom > innerHeight + 1) why.push('off screen')
+      for (let el = a.parentElement; el && el !== rail; el = el.parentElement) {
+        const s = getComputedStyle(el)
+        if (s.overflowY === 'visible' && s.overflowX === 'visible') continue
+        const c = el.getBoundingClientRect()
+        if (r.top < c.top - 1 || r.bottom > c.bottom + 1) why.push(`clipped by ${L.describe(el)}`)
+      }
+      if (a.scrollWidth > a.clientWidth + 1 || getComputedStyle(a).textOverflow === 'ellipsis' || getComputedStyle(a).webkitLineClamp !== 'none') why.push('cut short')
+      if (!why.length) {
+        const hit = document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + r.height / 2)
+        if (!hit || !(hit === a || a.contains(hit))) why.push(`covered by ${L.describe(hit)}`)
+      }
+      if (why.length) hidden.push(`"${a.textContent.trim().slice(0, 40)}": ${why.join(', ')}`)
+    }
+    return { scrolls, masked, hidden, links: nav.querySelectorAll('a').length }
+  }
 }
 
 async function NARROW() {
@@ -133,13 +186,16 @@ export default {
     if (!widths.some((w) => w >= 1200)) c.note('V', 'no width ≥ 1200 in this run, so the side rail is not checked')
     const jobs = info.entries.flatMap((route) => [
       ...widths.map((width) => ({ route, width, layout: 'side' })),
+      // a short screen: On this page must still show every heading
+      { route, width: 1200, height: 700, layout: 'side' },
       ...(widths.includes(1440) ? [{ route, width: 1440, layout: 'centred' }] : []),
     ])
     let rails = 0
     let scrolled = 0
-    await pool(jobs, 2, async ({ route, width, layout }) => {
-      const tag = `${route.path} @${width}${layout === 'centred' ? ' Centred' : ''}`
-      const o = await openPage(ctx, route.path, { width, query: look.query, init: layout === 'centred' ? [centred] : [] })
+    let tocs = 0
+    await pool(jobs, 2, async ({ route, width, height, layout }) => {
+      const tag = `${route.path} @${width}${height ? `×${height}` : ''}${layout === 'centred' ? ' Centred' : ''}`
+      const o = await openPage(ctx, route.path, { width, height, query: look.query, init: layout === 'centred' ? [centred] : [] })
       try {
         if (width >= 1200 && layout === 'side') {
           const r = await o.page.evaluate(WIDE)
@@ -159,12 +215,20 @@ export default {
               else if (!sec.scrolled) c.fail('V', `${tag}: the ${sec.name} list is longer than its share and does not scroll`)
               if (sec.pageMoved) c.fail('V', `${tag}: scrolling the ${sec.name} list scrolled the page`)
               if (sec.headMoved) c.fail('V', `${tag}: scrolling the ${sec.name} list moved its heading`)
+              for (const x of sec.sliced ?? []) c.fail('V', `${tag}: the ${sec.name} list's edge cuts through "${x}" and it shows (not snapped to whole items)`)
               scrolled += 1
             }
           }
           // On this page lists the body's headings, when it has two or more
           if (r.bodyHeads >= 2 && !r.hasToc) c.fail('V', `${tag}: ${r.bodyHeads} headings in the body, and no [data-toc] in the rail`)
           if (r.bodyHeads < 2 && r.hasToc) c.fail('V', `${tag}: On this page shows with ${r.bodyHeads} heading in the body`)
+          if (r.hasToc && !r.tocInfo) c.fail('V', `${tag}: On this page is in the rail and not shown`)
+          if (r.tocInfo) {
+            tocs += 1
+            for (const x of r.tocInfo.scrolls) c.fail('V', `${tag}: On this page scrolls: ${x}`)
+            if (r.tocInfo.masked.length) c.fail('V', `${tag}: On this page is faded by a mask on ${r.tocInfo.masked.join(', ')}`)
+            for (const x of r.tocInfo.hidden) c.fail('V', `${tag}: On this page does not show heading ${x}`)
+          }
           for (const t of r.toc) {
             if (t.missing) c.fail('V', `${tag}: On this page links #${t.id}, which is not on the page`)
             else if (t.unreachable != null) c.note('V', `${tag}: could not scroll #${t.id} under the bar (off by ${t.unreachable}px)`)
@@ -190,7 +254,7 @@ export default {
     })
     if (!rails && !c.map.get('V').fail.some((f) => !/no \[data-rail/.test(f))) return { notBuilt: 'no entry page renders [data-rail] yet' }
     if (widths.includes(1440) && !scrolled) c.note('V', 'no rail list was long enough to scroll at these widths')
-    c.note('V', `${jobs.length} loads in ${look.name}; ${scrolled} long lists scrolled on their own`)
+    c.note('V', `${jobs.length} loads in ${look.name}; ${scrolled} long lists scrolled on their own; On this page shown whole in ${tocs} rails`)
     return c.result('V')
   },
 }

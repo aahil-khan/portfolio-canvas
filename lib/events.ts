@@ -48,7 +48,7 @@ export interface EventProps {
   name_say: Record<string, never>
   player_start: { source: 'station' | 'noise' | 'track' }
   player_minutes: { minutes: (typeof MINUTE_BUCKETS)[number] }
-  share: { path: string; via: 'native' | 'copy' | 'x' | 'linkedin' }
+  share: { path: string; via: 'native' | 'copy' | 'x' | 'linkedin' | 'email' }
   md_view: { path: string }
   agents_view: Record<string, never>
   back_to_desk: Record<string, never>
@@ -83,7 +83,7 @@ const SHAPES: { [N in EventName]: Record<string, Check> } = {
   name_say: {},
   player_start: { source: oneOf(['station', 'noise', 'track']) },
   player_minutes: { minutes: oneOf(MINUTE_BUCKETS) },
-  share: { path: matches(LAB_PATH), via: oneOf(['native', 'copy', 'x', 'linkedin']) },
+  share: { path: matches(LAB_PATH), via: oneOf(['native', 'copy', 'x', 'linkedin', 'email']) },
   md_view: { path: matches(MD_PATH) },
   agents_view: {},
   back_to_desk: {},
