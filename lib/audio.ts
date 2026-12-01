@@ -28,7 +28,8 @@ type Cue =
   | 'score'
   | 'fail'
   | 'unlock'
-  // the Lab (plan PR 12): previews, page turns, instruments. None of them is a hover sound.
+  // the Lab: the hover tick (1 Dec), previews, page turns, instruments
+  | 'point'
   | 'peek'
   | 'turn'
   | 'counter'
@@ -37,6 +38,8 @@ type Cue =
 /** The cues the Lab may play, by the names its cross-lane events carry (API.md §7). */
 export const LAB_CUES = ['peek', 'turn', 'counter', 'deal'] as const
 export type LabCue = (typeof LAB_CUES)[number]
+/** The cues voiced for the Lab, through its make-up bus: the four above and the hover tick. */
+const LAB_VOICED: ReadonlySet<Cue> = new Set<Cue>([...LAB_CUES, 'point'])
 
 const KEY = 'canvas.sound'
 const KEY_UI_VOL = 'canvas.uiVolume'
@@ -71,7 +74,7 @@ let masterVolume = 0.8
 const UI_MAKEUP = 2.5
 
 /**
- * Make-up gain for the Lab's four cues (`LAB_CUES`), on a bus of their own between their voices and
+ * Make-up gain for the Lab's cues (`LAB_CUES` and the hover tick, `point`), on a bus of their own between their voices and
  * the interface bus, so the desk's cues and the cue table stay as they are.
  *
  * The Lab's cues were voiced to sit under the desk's (none above 0.04), and they did, by about 9dB:
@@ -300,8 +303,12 @@ const CUES: Record<Cue, () => void> = {
   /*
    * The Lab's cues. A reading surface is quieter than the desk, so these sit under the window cues:
    * none peaks above 0.04 before the make-up gain, well inside the 0.08 ceiling (DIRECTION, "Sound").
-   * Same pentatonic table, same chain, so a page turn under a station never clashes with it.
+   * Same pentatonic table, same chain, so a page turn under a station never clashes with it. A
+   * click in the Lab is the desk's own `click`, through the desk's bus.
    */
+  // the pointer arriving on a link or a control (Aahil, 1 Dec): the desk's hover tap, on the Lab's
+  // bus, a touch fuller so it is heard over a station at all; still the softest thing in the Lab
+  point: () => voice({ f: vary(P.a4, 55), dur: 0.09, gain: 0.014, type: 'sine' }),
   // a preview opening on a tap, a click or focus: the softest touch, one high note
   peek: () => voice({ f: vary(P.g4 * 2, 30), dur: 0.12, gain: 0.016, type: 'sine' }),
   // a page turning: a short brushed sweep and a low note under it
@@ -396,11 +403,12 @@ export function setMasterVolume(v: number): void {
 }
 
 export function play(cue: Cue): void {
-  if (!enabled || muted) return
+  // the stored preference, read here too: a cue can be asked for before any menu has read it
+  if (!getSoundSnapshot() || muted) return
   loadVolumes()
   const { ctx: c, bus } = audio()
   if (c.state === 'suspended') void c.resume()
-  out = (LAB_CUES as readonly string[]).includes(cue) ? labBus : bus
+  out = LAB_VOICED.has(cue) ? labBus : bus
   try {
     CUES[cue]()
   } finally {

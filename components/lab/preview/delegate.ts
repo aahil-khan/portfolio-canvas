@@ -95,7 +95,7 @@ export class Delegate {
     }
     const win: Win = { n: ++this.seq, level: o.level, trigger: o.trigger, target, via: o.via, sheet: o.via === 'tap' || !hoverable(), anchor, words, ref }
     this.setWins([...this.wins.slice(0, o.level), win])
-    // the sound lane plays its `peek` cue for anything but a hover (API.md §7); never a hover sound
+    // the sound lane plays its `peek` cue for anything but a hover (API.md §7): a hover-opened preview has none
     document.dispatchEvent(new CustomEvent('lab:preview-open', { detail: { via: o.via } }))
     track('preview_open', { via: o.via, target: target.kind })
     return true

@@ -199,18 +199,43 @@ and his recordings. A press on his name that plays a recording is the one sound 
 default does not block (Aahil, 28 Nov); Mute always does, and the tooltip then says it is muted.
 Mute holds for the visit across the Lab's soft navigations and is not stored.
 
-**The Lab's cues** (`peek`, `turn`, `counter`, `deal`) are voiced under the desk's in the cue table:
-none peaks above 0.04, inside the 0.08 ceiling, through the same chain and make-up gain. `peek` plays
-for a preview opened by a tap, a click or focus, `turn` for a page turned from the chapter picker,
-`counter` and `deal` for the instruments (API.md §7). **No hover sounds in the Lab.**
+**The Lab's cues** (`point`, `peek`, `turn`, `counter`, `deal`) are voiced under the desk's in the cue
+table: none peaks above 0.04, inside the 0.08 ceiling, through the same chain and make-up gain. `peek`
+plays for a preview opened by a tap, a click or focus, `turn` for a page turned from the chapter
+picker, `counter` and `deal` for the instruments (API.md §7).
 
-They then take a make-up gain of their own, **2.25** (`LAB_MAKEUP` in `lib/audio.ts`, +7 dB), on a
+**Hover and press** (Aahil, 1 Dec, overturning "no hover sounds in the Lab": "interface sounds dont
+work, i want sounds on hover link clicks etc rn its silent"). With Interface sounds on, the Lab sounds
+like the desk:
+
+- **Hover:** the pointer arriving on a link, a button, a tab, a switch, the picker or a chip plays the
+  hover tick, `point`: the desk's `hover` voice (A4, 90ms), at 0.014 on the Lab's bus. Fine pointers
+  only (`(hover: hover) and (pointer: fine)`, a mouse or a pen), never touch and never focus alone; at
+  most one every **80ms**, never the same element twice in a row (moving off to bare ground and back
+  is a new arrival), and none while the pointer is still, so a page that scrolls or changes under a
+  resting pointer is silent. Nothing before the reader's first gesture, so no AudioContext is made before one.
+- **Press:** a click on any of those (a pointer or a key) plays the desk's own `click`, through the
+  desk's bus. A specific cue answering the same press replaces it, so **no press plays two cues**:
+  `peek` for a preview it opened, `turn` for a page turned from the picker, `counter` and `deal` for
+  the instruments. His name never cues: its press is the easter egg's, and his voice needs no click.
+- **One owner:** `LabCues` (`components/lab/sound/cues.tsx`), mounted from the Lab layout, so every
+  cue sounds on a page whose Sound menu was never opened. Its rules are `lib/lab/cues.ts`.
+
+**Why it was silent after #81.** Nothing in the Lab answered a hover or a click: with a mouse, a
+preview opens on hover (no `peek`, by design) and a click follows the link, so the only cues a desktop
+reader could reach were `turn` from the picker and the instruments'. Rule S had proved `peek` through
+a touch-emulated page, a path a mouse never takes.
+
+The Lab's cues take a make-up gain of their own, **2.25** (`LAB_MAKEUP` in `lib/audio.ts`, +7 dB), on a
 bus between their voices and the interface bus (Aahil, 30 Nov: "interface sounds arent working").
 Without it they reached the speakers at about −28 dBFS, 9 dB under the desk's `open` (−19 dBFS):
 the path worked end to end, but under a station they were not there at all. Measured at the speakers
 at the default levels (Interface 70, Master 80): `peek` −21.2, `turn` −20.9, `counter` −19.5, `deal`
-−20.3 dBFS, the loudest level with the desk's `open` and none above it. `check:lab` rule S holds a
-click-opened preview's cue to ≥ 0.06 (−24.4 dBFS) at the speakers.
+−20.3 dBFS, the loudest level with the desk's `open` and none above it. Measured the same way on 1 Dec,
+two runs: the hover tick `point` −22.8 to −23.1, the `click` −19.4 to −19.7, `peek` −21.1 to −21.3
+dBFS. The click sits level with the desk's `open` and the turn of a page, the tick 3–4 dB under it. `check:lab` rule S
+holds a click-opened preview's cue, a hover on a body link and a click on a link to ≥ 0.06 (−24.4
+dBFS) at the speakers, with the Sound menu never opened on that page load.
 
 **Noise** (the Lab's Sound menu → Noise): five textures synthesised in the browser (`lib/noise.ts`:
 Brown, Pink, Rain, Room fan, Waves), on an ambience bus of its own, never the cue bus: texture →
@@ -222,7 +247,7 @@ noise"). Starting a station fades out a noise playing over its 0.8s; starting a 
 station, which pauses as it always has (a stream has no fade of its own). The segmented row carries
 the playing meter on the source that sounds, and the menu opens on that source.
 
-**The Lab's Sound menu** is the canvas's, row for row and at its size (292 × 417): Interface sounds,
+**The Lab's Sound menu** is the canvas's, row for row and at its size (292 × 393): Interface sounds,
 Ambience, Radio · Noise behind a segmented row (Tracks joins once Aahil approves a list), the mixer
 (Master with Mute, then Music, Noise and Interface folded away), and no credit line (Aahil, 30 Nov:
 "there is no need to write unnecessary stuff"). It is a drop-down under its pill at every width,
@@ -512,8 +537,9 @@ Enter or Space pins. One owner: `useHoverPin` (`components/lab/instruments/hover
 
 **Reduced motion** (one owner, `lib/motion/reduced.ts`): every animation is opacity only and ≤ 120ms,
 nothing travels, the dot stays still, and Lenis never starts. Motion's `MotionConfig` is fed from the
-owner, never `reducedMotion="user"`, so the query is not read twice. No hover sounds anywhere; the
-`peek` cue plays only for a tap, click or focus-open.
+owner, never `reducedMotion="user"`, so the query is not read twice. Reduced motion silences no cue:
+Mute does (Sound, "Hover and press", 1 Dec). The hover tick plays for a fine pointer only; the `peek`
+cue plays only for a tap, click or focus-open.
 
 ### The reading progress
 

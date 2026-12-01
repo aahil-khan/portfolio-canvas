@@ -188,8 +188,13 @@ DOM `CustomEvent`s dispatched on `document`, so lanes never import each other.
 
 | Event | `detail` | Fired by | Heard by |
 |---|---|---|---|
-| `lab:preview-open` | `{ via: 'hover' \| 'focus' \| 'tap' \| 'click' }` | previews (PR 10) | sound (PR 12): plays `peek` for anything but `hover` |
-| `lab:cue` | `{ name: 'counter' \| 'deal' \| 'turn' }` | instruments (PR 11), the picker (PR 6) | sound (PR 12) |
+| `lab:preview-open` | `{ via: 'hover' \| 'focus' \| 'tap' \| 'click' }` | previews (PR 10) | sound (`LabCues`): plays `peek` for anything but `hover` |
+| `lab:cue` | `{ name: 'counter' \| 'deal' \| 'turn' }` | instruments (PR 11), the picker (PR 6) | sound (`LabCues`) |
+
+`LabCues` (`components/lab/sound/cues.tsx`, in the Lab layout, always mounted) hears both, and plays
+the hover tick and the click itself from delegated `pointerover` and `click` listeners (1 Dec). A cue
+heard here for a press replaces that press's click, so a lane that answers a press with a cue fires it
+during the press (its click handler, or the submit the click sets off).
 
 ## 8. Tokens and motion
 
