@@ -10,6 +10,7 @@ import { SmoothScroll } from '@/components/lab/motion/smooth-scroll'
 import { SoftNav } from '@/components/lab/motion/soft-nav'
 import { PreviewRoot } from '@/components/lab/preview'
 import { Progress } from '@/components/lab/progress'
+import { LabCues } from '@/components/lab/sound/cues'
 import { getLab } from '@/lib/lab/content'
 import { labFallbackCss, labInkCss } from '@/lib/lab/ink'
 import { labMetadata } from '@/lib/lab/seo'
@@ -65,7 +66,8 @@ export const metadata = labMetadata()
 /**
  * Every Lab page: the theme and reader settings' boot script before anything paints (after the root
  * layout's theme boot script), the Lab's contrast CSS, the bar and its reading progress, the page, the footer, and the slots
- * (API.md §6). `<VisitPing/>` counts Lab visits through the site's one admission gate.
+ * (API.md §6), and the interface cues (`LabCues`), listening whether or not the Sound menu was ever
+ * opened. `<VisitPing/>` counts Lab visits through the site's one admission gate.
  */
 export default function LabLayout({ children }: { children: ReactNode }) {
   const { copy } = getLab()
@@ -84,6 +86,7 @@ export default function LabLayout({ children }: { children: ReactNode }) {
         </main>
         <Footer copy={copy} />
         <PreviewRoot />
+        <LabCues />
       </MotionProvider>
       <VisitPing />
     </div>

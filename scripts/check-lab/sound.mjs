@@ -22,14 +22,18 @@
  *       A returning finder plays at once; a set Mute shows the muted line; a pause starts the
  *       count again; under reduced motion the meter stands still and the blow is a fade.
  *       Plus: never over the name, on screen at 390, Escape, pointer leave, keyboard and touch.
- *   S   the Lab's menu measures the canvas's 292 × 417 (±10%) at 1440 and 390, opening it reflows
+ *   S   the Lab's menu measures the canvas's 292 × 393 (±10%) at 1440 and 390, opening it reflows
  *       nothing, it holds the canvas's six stations, keeps the frame, and its text holds 4.5:1; the
- *       canvas's own menu still measures 292 × 417. One source at a time (30 Nov): a noise picked
+ *       canvas's own menu still measures 292 × 393. One source at a time (30 Nov): a noise picked
  *       over a station stops it, a station over a noise fades it out, and the segmented row marks
  *       the one playing. A cue is heard: a click-opened preview's cue goes through the interface
- *       cue bus and reaches the speakers at ≥ 0.06, metered on the audio thread.
+ *       cue bus and reaches the speakers at ≥ 0.06, metered on the audio thread. With a mouse and
+ *       Interface sounds stored on, the menu never opened (1 Dec): no AudioContext before a
+ *       gesture; then hovering a body link and clicking a link each reach ≥ 0.06, the click alone;
+ *       a page turned from the picker plays `turn`, not the click too; a tap at 390 opens its sheet
+ *       with `peek` alone, no hover tick; with Mute on, nothing.
  *   20  no AudioContext and no media on load, on every Lab route; the Lab's cue peaks ≤ 0.08; a
- *       hover-opened preview, and hovering anything, plays nothing.
+ *       hover-opened preview plays no `peek`, and hovering anything plays the hover tick alone.
  *   23  a stored "on" (interface, ambience, station) never resumes, not even on the first gesture.
  *   24  the open menu never covers the reading column where the rail stands beside it (1440, 1920),
  *       and a press outside closes it at every width; on a phone a pick, a scroll, Esc and a tap
@@ -127,14 +131,36 @@ function RESTORED() {
 }
 const FONTS = '/fonts/lab-name/'
 /** The canvas's menu, measured at 1440 × 900 in cream (27 Nov): `.sound__menu[data-open]`. */
-const CANVAS_MENU = { w: 292, h: 417 }
+// 393 since #82 took the canvas menu's credit row out (it was 417)
+const CANVAS_MENU = { w: 292, h: 393 }
 const DEV = 'आहिल'
 const AR = 'اءحل'
 
 /** Web Audio and media, counted before the page's own scripts run. */
 function instrument() {
-  const A = (window.__audio = { contexts: 0, ctxs: [], media: 0, mediaSrc: [], gains: [], connects: [], ramps: [], comps: [], taps: new Map() })
+  const A = (window.__audio = { contexts: 0, ctxs: [], media: 0, mediaSrc: [], gains: [], oscs: [], connects: [], ramps: [], comps: [], taps: new Map() })
   const tagged = new WeakSet()
+  /* every oscillator's starting pitch, so a voice can be told by its cue (`__voices`) */
+  const pitch = new WeakMap()
+  /*
+   * The cues the voices made since `from` (an index into `oscs`), told by their starting pitch
+   * (`lib/audio.ts`'s table, each note varied by a few cents): the hover tick is A4, the click's
+   * upper voice E5 (only the click plays it), `peek` G5, `turn` C4.
+   */
+  const PITCH = { hover: [400, 470], click: [640, 680], peek: [760, 810], turn: [250, 272] }
+  window.__voices = (from) => {
+    const fs = A.oscs.slice(from).map((o) => o.f).filter((f) => f > 0)
+    const has = (k) => fs.some((f) => f >= PITCH[k][0] && f <= PITCH[k][1])
+    return { n: fs.length, hz: fs.map((f) => Math.round(f)), hover: has('hover'), click: has('click'), peek: has('peek'), turn: has('turn') }
+  }
+  const createOsc = BaseAudioContext.prototype.createOscillator
+  BaseAudioContext.prototype.createOscillator = function () {
+    const o = createOsc.call(this)
+    const rec = { f: 0, at: performance.now() }
+    pitch.set(o.frequency, rec)
+    A.oscs.push(rec)
+    return o
+  }
   /*
    * A peak meter on the audio thread, on everything that reaches the speakers: `__meter.reset()`,
    * then `await __meter.read()`. The analyser tap below is read by polling the main thread, which
@@ -194,6 +220,8 @@ function instrument() {
     const orig = AudioParam.prototype[m]
     AudioParam.prototype[m] = function (v, t) {
       record(this, v)
+      const o = pitch.get(this)
+      if (o && !o.f && m === 'setValueAtTime') o.f = v
       if (m === 'linearRampToValueAtTime' && tagged.has(this)) {
         const c = A.ctxs[A.ctxs.length - 1]
         A.ramps.push({ v, dt: t - (c ? c.currentTime : 0) })
@@ -965,6 +993,7 @@ async function ruleS(ctx, info, c, entry) {
   }
   await oneSource(ctx, c, entry)
   await cueReaches(ctx, c, entry)
+  await pointerCues(ctx, c, entry)
 }
 
 /** The station's `<audio>` and what the menu says is playing, in one read. */
@@ -1103,6 +1132,195 @@ async function cueReaches(ctx, c, entry) {
   }
 }
 
+const dB = (v) => `${(20 * Math.log10(Math.max(v, 1e-9))).toFixed(1)} dBFS`
+/** Marks where the next measurement starts: the meter reset, the voices counted from here. */
+const MARK = () => {
+  window.__meter.reset()
+  window.__oscMark = window.__audio.oscs.length
+  return window.__oscMark
+}
+/** Bare ground beside the column, where a press lands on nothing a cue answers. */
+const GROUND = [6, 460]
+
+/**
+ * Points on body links that are on one screen together, after bringing the first into view. The
+ * pointer then moves between them without the page scrolling, which a hover rightly ignores.
+ */
+async function onScreenLinks(p) {
+  const first = p.locator('main a[data-preview]').first()
+  if (!(await first.count())) return []
+  await first.evaluate((a) => a.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await sleep(800) // the page settles; the scroll-quiet window passes
+  return p.evaluate(() =>
+    [...document.querySelectorAll('main a[data-preview]')]
+      .map((a) => a.getClientRects()[0])
+      .filter((r) => r && r.width > 4 && r.top > 120 && r.bottom < innerHeight - 40)
+      .map((r) => [r.left + Math.min(r.width / 2, 10), r.top + r.height / 2]),
+  )
+}
+
+/**
+ * S, the cues a reader meets with a mouse (Aahil, 1 Dec: "interface sounds dont work, i want sounds
+ * on hover link clicks etc rn its silent"). Interface sounds are stored on and the Sound menu is
+ * never opened on the page load, which is how a reader returns to the Lab:
+ *
+ *   - before any gesture, hovering a link makes no AudioContext;
+ *   - (a) after one, hovering a body link plays the hover tick, ≥ `CUE_FLOOR` at the speakers;
+ *   - (b) clicking a link plays the click, ≥ `CUE_FLOOR`, and nothing else;
+ *   - a page turned from the chapter picker plays `turn` alone, never the click as well;
+ *   - (c) at 390, a tap on a body link opens its sheet with `peek` alone: no hover tick, no click;
+ *   - (d) with Mute on, hovering and clicking make no voice and the speakers stay silent.
+ *
+ * The meter is the audio thread's, on everything reaching the speakers; voices are told apart by
+ * their pitch (`__voices`).
+ */
+async function pointerCues(ctx, c, entry) {
+  const stored = [storage, { 'canvas.sound': 'on' }]
+  {
+    const tag = `${entry.path} @1440 mouse, menu unopened`
+    const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument, stored] })
+    const p = o.page
+    try {
+      const at = await onScreenLinks(p)
+      if (at.length < 3) {
+        c.fail('S', `${tag}: fewer than three body links on one screen to hover (${at.length})`)
+        return
+      }
+      await p.mouse.move(...at[0], { steps: 4 })
+      await sleep(200)
+      const early = await p.evaluate(() => window.__audio.contexts)
+      if (early) c.fail('S', `${tag}: hovering before any gesture made an AudioContext`)
+      // the first gesture, on bare ground
+      await p.mouse.click(...GROUND)
+      await sleep(150)
+      // the first hover makes the context; the meter's module loads after it
+      await p.mouse.move(...at[0], { steps: 4 })
+      await sleep(700)
+      await p.mouse.move(...GROUND)
+      await sleep(400)
+      // (a) a hover
+      await p.evaluate(MARK)
+      await p.mouse.move(...at[1], { steps: 4 })
+      await sleep(450) // the tick, and under the 500ms a hover-opened preview waits
+      const a = await p.evaluate(async () => ({ peak: await window.__meter.read(), v: window.__voices(window.__oscMark), ctx: window.__audio.ctxs[0]?.state ?? 'none' }))
+      if (a.peak < 0) c.fail('S', `${tag}: no meter on the AudioContext (${a.ctx}): hovering never made one`)
+      else if (!(a.peak >= CUE_FLOOR)) c.fail('S', `${tag}: hovering a body link reaches the speakers at ${a.peak.toFixed(4)} (${dB(a.peak)}), under the ${CUE_FLOOR} floor`)
+      if (!a.v.hover) c.fail('S', `${tag}: hovering a body link played no hover tick (voices ${a.v.hz.join(', ') || 'none'})`)
+      c.note('S', `hover on a body link: peak ${Math.max(a.peak, 0).toFixed(4)} (${dB(a.peak)}), voices ${a.v.hz.join(', ') || 'none'}`)
+      // (b) a click on a link, the pointer already on it so the click is heard alone
+      await p.mouse.move(...at[2], { steps: 4 })
+      await sleep(250)
+      await p.evaluate(MARK)
+      await p.mouse.down()
+      await p.mouse.up()
+      await sleep(450)
+      const b = await p.evaluate(async () => ({ peak: await window.__meter.read(), v: window.__voices(window.__oscMark) }))
+      if (!(b.peak >= CUE_FLOOR)) c.fail('S', `${tag}: clicking a link reaches the speakers at ${b.peak.toFixed(4)} (${dB(b.peak)}), under the ${CUE_FLOOR} floor`)
+      if (!b.v.click) c.fail('S', `${tag}: clicking a link played no click (voices ${b.v.hz.join(', ') || 'none'})`)
+      if (b.v.hover || b.v.peek || b.v.turn) c.fail('S', `${tag}: clicking a link played more than the click (voices ${b.v.hz.join(', ')})`)
+      c.note('S', `click on a link: peak ${Math.max(b.peak, 0).toFixed(4)} (${dB(b.peak)}), voices ${b.v.hz.join(', ') || 'none'}`)
+      if (o.errors.length) c.fail('S', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('S', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  // the chapter picker: one press, one cue
+  {
+    const tag = `${entry.path} @1440 picker`
+    const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument, stored] })
+    const p = o.page
+    try {
+      const summary = p.locator('[data-picker] > summary').first()
+      if (!(await summary.count())) c.note('S', `${tag}: no chapter picker on the page`)
+      else {
+        await summary.click()
+        await sleep(400)
+        const ch = p.locator('[data-picker-panel] .lab-chapters a[href]').first()
+        await ch.hover()
+        await sleep(250)
+        await p.evaluate(MARK)
+        await p.mouse.down()
+        await p.mouse.up()
+        await sleep(450)
+        const t = await p.evaluate(async () => ({ peak: await window.__meter.read(), v: window.__voices(window.__oscMark) }))
+        if (!t.v.turn) c.fail('S', `${tag}: turning a page from the picker played no turn (voices ${t.v.hz.join(', ') || 'none'})`)
+        if (t.v.click) c.fail('S', `${tag}: turning a page from the picker played the click as well as turn (voices ${t.v.hz.join(', ')})`)
+        c.note('S', `turn from the picker: peak ${Math.max(t.peak, 0).toFixed(4)} (${dB(t.peak)}), voices ${t.v.hz.join(', ') || 'none'}`)
+      }
+      if (o.errors.length) c.fail('S', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('S', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  // (c) a tap at 390: the sheet's peek, never a hover tick, never a second cue
+  {
+    const tag = `${entry.path} @390 tap`
+    const o = await openPage(ctx, entry.path, { width: 390, init: [instrument, stored] })
+    const p = o.page
+    try {
+      await p.touchscreen.tap(...GROUND)
+      await sleep(150)
+      const link = p.locator('main a[data-preview]').first()
+      await link.scrollIntoViewIfNeeded()
+      await sleep(300)
+      const from = await p.evaluate(() => window.__audio.oscs.length)
+      await link.tap()
+      await sleep(600)
+      const v = await p.evaluate((f) => window.__voices(f), from)
+      const via = await p.evaluate(() => document.querySelector('[data-preview-window]')?.getAttribute('data-via') ?? null)
+      if (v.hover) c.fail('S', `${tag}: a tap played the hover tick (voices ${v.hz.join(', ')})`)
+      if (via === 'tap' && !v.peek) c.fail('S', `${tag}: the tapped sheet opened without its peek (voices ${v.hz.join(', ') || 'none'})`)
+      if (via === 'tap' && v.click) c.fail('S', `${tag}: the tapped sheet played the click as well as peek (voices ${v.hz.join(', ')})`)
+      if (via !== 'tap') c.fail('S', `${tag}: the tap opened ${via ? `a preview by ${via}` : 'no sheet'}`)
+      c.note('S', `tap at 390: voices ${v.hz.join(', ') || 'none'}, sheet by ${via}`)
+      if (o.errors.length) c.fail('S', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('S', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+  // (d) Mute: nothing
+  {
+    const tag = `${entry.path} @1440 muted`
+    const o = await openPage(ctx, entry.path, { width: 1440, init: [instrument, stored] })
+    const p = o.page
+    try {
+      await openMenu(p)
+      await p.click('[data-sound-mute]')
+      await p.keyboard.press('Escape')
+      await sleep(700)
+      const at = await onScreenLinks(p)
+      await p.mouse.move(...GROUND)
+      await sleep(200)
+      const from = await p.evaluate(() => {
+        window.__meter.reset()
+        return window.__audio.oscs.length
+      })
+      await p.mouse.move(...at[0], { steps: 4 })
+      await sleep(200)
+      await p.mouse.move(...at[1], { steps: 4 })
+      await sleep(200)
+      await p.mouse.down()
+      await p.mouse.up()
+      await sleep(500)
+      const m = await p.evaluate(async (f) => ({ peak: await window.__meter.read(), v: window.__voices(f) }), from)
+      if (m.v.n) c.fail('S', `${tag}: hovering and clicking with Mute on made ${m.v.n} voices (${m.v.hz.join(', ')})`)
+      if (m.peak > 0.0001) c.fail('S', `${tag}: with Mute on the speakers carried ${m.peak.toFixed(4)}`)
+      c.note('S', `muted: ${m.v.n} voices, peak ${Math.max(m.peak, 0).toFixed(4)}`)
+      if (o.errors.length) c.fail('S', `${tag}: ${o.errors[0].slice(0, 160)}`)
+    } catch (e) {
+      c.fail('S', `${tag}: threw ${e.message.split('\n')[0]}`)
+    } finally {
+      await o.close()
+    }
+  }
+}
+
 async function rule20and23(ctx, info, c) {
   // 20: on every route, nothing on load
   const routes = info.routes
@@ -1182,8 +1400,8 @@ async function rule20and23(ctx, info, c) {
         else if (!(v.sum <= 0.08)) c.fail('20', `${tag}: the ${k} cue peaks at ${v.sum.toFixed(3)} (≤ 0.08)`)
         c.note('20', `${k}: ${v.n} voices, peak ≤ ${v.sum.toFixed(3)}`)
       }
-      // hovering everything that can be hovered: no new voice
-      const before = await p.evaluate(() => window.__audio.gains.length)
+      // hovering everything that can be hovered: the hover tick and nothing else (Aahil, 1 Dec)
+      const before = await p.evaluate(() => window.__audio.oscs.length)
       const targets = await p.evaluate(() =>
         [...document.querySelectorAll('header[data-bar] a, header[data-bar] button, main a, [data-rail] a')]
           .slice(0, 40)
@@ -1193,8 +1411,12 @@ async function rule20and23(ctx, info, c) {
       )
       for (const [x, y] of targets) await p.mouse.move(x, y, { steps: 2 })
       await sleep(300)
-      const after = await p.evaluate(() => window.__audio.gains.length)
-      if (after !== before) c.fail('20', `${tag}: hovering ${targets.length} controls made ${after - before} voices`)
+      const swept = await p.evaluate((f) => window.__voices(f), before)
+      const others = swept.hz.filter((f) => f < 400 || f > 470)
+      if (others.length) c.fail('20', `${tag}: hovering ${targets.length} controls played more than the hover tick (${others.join(', ')} Hz)`)
+      if (!swept.hover) c.fail('20', `${tag}: hovering ${targets.length} controls played no hover tick`)
+      if (swept.n > targets.length) c.fail('20', `${tag}: hovering ${targets.length} controls made ${swept.n} ticks, more than one each`)
+      c.note('20', `hovering ${targets.length} controls: ${swept.n} ticks`)
       // hovering a link prefetches its page; a page another PR has yet to build answers 404, which
       // is that route's business (rule 21 and the route list), not a sound
       const prefetch404 = gone.filter((g) => /^404 \/lab\//.test(g))
@@ -1483,9 +1705,9 @@ const rule = (id, title, more = []) => ({
 })
 
 const rules = [
-  rule('20', 'No AudioContext and no media on load; the Lab\'s cues peak ≤ 0.08; no hover sound'),
+  rule('20', 'No AudioContext and no media on load; the Lab\'s cues peak ≤ 0.08; a hover plays the hover tick alone, a hover-opened preview no peek'),
   rule('N', 'The name: आहिल · اءحل, no button; no key, no egg, routes 404; with the fixture\'s 13 sealed clips, 10 presses find it (nothing shows before, as with no key) and only then fetch the manifest, 1–11 play in order through one <audio> with noindex headers, the blow leaves one control, Escape and Back restore, the finale ends on a whole /lab; Mute says so; reduced motion fades', ['fixture']),
-  rule('S', 'The Sound menu is the canvas\'s 292 × 417 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged; radio or noise, one at a time; a click-opened preview\'s cue is heard (≥ 0.06 at the speakers)'),
+  rule('S', 'The Sound menu is the canvas\'s 292 × 393 (±10%), reflows nothing, keeps the frame; the canvas\'s own menu unchanged; radio or noise, one at a time; a click-opened preview\'s cue is heard (≥ 0.06 at the speakers); with the menu unopened, a hover and a link click are heard (≥ 0.06), a picker turn plays turn alone, a tap at 390 no hover tick, Mute nothing'),
   rule('23', 'A stored "on" never resumes, not even on the first gesture'),
   rule('24', 'The menu never covers the column beside the rail; closes outside, and on a phone on a pick, a scroll, Esc and a tap outside'),
   rule('25', 'A station, then a noise in its place, each survive three soft navigations: the same <audio>, the same AudioContext'),

@@ -21,8 +21,6 @@ import {
   subscribeAmbience,
 } from '@/lib/ambience'
 import {
-  LAB_CUES,
-  type LabCue,
   getMixServerSnapshot,
   getMixSnapshot,
   getVolumes,
@@ -80,7 +78,7 @@ const SCROLL_CLOSE = 24
 
 /**
  * The Lab's Sound menu: the canvas's own (`components/desktop/sound-menu.tsx`) row for row, at its
- * size (292 × 417, rule S), in the Lab's window frame. Interface sounds, Ambience, then the sources
+ * size (292 × 393, rule S), in the Lab's window frame. Interface sounds, Ambience, then the sources
  * behind a small segmented row (Radio, the canvas's six stations, with shuffle and the playing
  * meter; Noise, five textures made in the browser), the mixer (Master with Mute, then Music, Noise
  * and Interface folded away).
@@ -93,8 +91,9 @@ const SCROLL_CLOSE = 24
  * presses something: a stored "on" is never resumed (rule 23). The menu lives in the bar, outside
  * the routed page, so a station or a noise plays on across soft navigations (rule 25).
  *
- * It is also where the Lab's interface cues are heard: `lab:cue` events, and `peek` for a preview
- * opened by a tap, a click or focus, never a hover (API.md §7). No hover sounds, anywhere.
+ * The Lab's interface cues are not played here: `LabCues` (`./cues.tsx`) plays every one of them,
+ * from the layout, so they sound on a page whose menu has never been opened. Switching Interface
+ * sounds on is answered by its click, as any press is.
  *
  * A drop-down under its pill at every width, never a sheet, so it keeps the canvas's footprint;
  * opening it reflows nothing. Esc and a press outside close it; on a phone, so do a pick and a
@@ -114,23 +113,6 @@ export function SoundMenu({ labels }: { labels: SoundLabels }) {
 
   // master lives in lib/audio but scales the ambience bus too, which it doesn't own
   useEffect(() => onMaster(setAmbienceMaster), [])
-
-  // the Lab's cues, by event, so no lane imports another (API.md §7)
-  useEffect(() => {
-    const onCue = (e: Event) => {
-      const name = (e as CustomEvent<{ name?: string }>).detail?.name
-      if ((LAB_CUES as readonly string[]).includes(name ?? '')) play(name as LabCue)
-    }
-    const onPreview = (e: Event) => {
-      if ((e as CustomEvent<{ via?: string }>).detail?.via !== 'hover') play('peek')
-    }
-    document.addEventListener('lab:cue', onCue)
-    document.addEventListener('lab:preview-open', onPreview)
-    return () => {
-      document.removeEventListener('lab:cue', onCue)
-      document.removeEventListener('lab:preview-open', onPreview)
-    }
-  }, [])
 
   useEffect(() => {
     if (open && byKeyboard) panel.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
@@ -231,11 +213,7 @@ export function SoundMenu({ labels }: { labels: SoundLabels }) {
               role="switch"
               aria-checked={mix.enabled}
               data-sound-ui
-              onClick={() => {
-                const next = !mix.enabled
-                setSoundOn(next)
-                if (next) play('peek')
-              }}
+              onClick={() => setSoundOn(!mix.enabled)}
             >
               <span className="lab-sound-row">
                 <span className="lab-sound-label">{labels.ui}</span>
