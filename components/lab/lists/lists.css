@@ -8,7 +8,8 @@
  * width. The footer follows the page above it.
  *
  * Type: only the Lab's steps (rule 8): meta (13px), body, the handwritten date, h2, lede, the
- * title, and the section page's hero. Nothing else sits in the 13–17px band.
+ * title, and the home's and a section page's heading (`--lab-fs-list`). Nothing else sits in the
+ * 13–17px band.
  */
 
 /* ---------- the page ---------- */
@@ -37,29 +38,10 @@
   scroll-margin-top: calc(var(--lab-bar-h) + 24px);
 }
 
-/* "All 12 in Studies", "All 17 entries": a link with a drawn arrow that steps on hover */
-.lab-all { margin-top: 16px; font-size: var(--lab-fs-meta); font-weight: 500; line-height: 1.45; }
-.lab-arrow {
-  display: inline-block;
-  width: 0.95em; height: 0.95em;
-  margin-left: 6px;
-  vertical-align: -0.12em;
-  fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
-  transition: transform var(--lab-t-out) var(--lab-ease);
-}
-.lab a:hover > .lab-arrow { transform: translateX(3px); transition-duration: var(--lab-t-in); }
-.lab a:active > .lab-arrow { transform: translateX(1px); transition-duration: var(--lab-t-press); }
-
 /* ---------- the head of a list page ---------- */
 .lab-lhead { max-width: var(--lab-measure); }
 .lab-lhead-eyebrow a { color: inherit; }
 .lab-lhead-eyebrow span { margin-left: 0.4em; }
-.lab-lhead-hero {
-  font-size: var(--lab-fs-hero);
-  line-height: 0.95;
-  letter-spacing: -0.035em;
-  max-width: 12em;
-}
 .lab-lhead-title {
   font-size: var(--lab-fs-title);
   line-height: 1.02;
@@ -127,99 +109,6 @@
   .lab-lrow-title::after { content: ''; position: absolute; inset: 0; }
   .lab-lrow:active { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 }
-
-/* ---------- the home ---------- */
-.lab-home-intro { max-width: 42em; }
-.lab-new { margin-top: 72px; }
-.lab-new-what { max-width: 42em; }
-
-.lab-bands { display: grid; gap: 28px; container-type: inline-size; }
-.lab-band {
-  display: grid;
-  grid-template-columns: minmax(0, 17em) minmax(0, 1fr);
-  gap: 20px 44px;
-  padding: 26px 30px 24px;
-}
-.lab-band-title { font-size: var(--lab-fs-h2); line-height: 1.15; letter-spacing: -0.01em; }
-.lab-band-title a { text-underline-offset: 5px; }
-.lab-band-thesis { margin-top: 10px; color: var(--ink-muted); }
-.lab-band-head .meta { margin-top: 12px; }
-.lab-band-list { min-width: 0; }
-.lab-lrows-band .lab-lrow:first-child { padding-top: 4px; }
-.lab-band .lab-all { margin-top: 12px; }
-@container (max-width: 820px) {
-  .lab-band { grid-template-columns: minmax(0, 1fr); padding: 22px 22px 20px; }
-  .lab-band-head .meta { margin-top: 8px; }
-  .lab-lrows-band .lab-lrow:first-child { padding-top: 12px; }
-}
-
-/* ---------- a section page ---------- */
-.lab-hero, .lab-strip { margin-top: 56px; }
-.lab-hero-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; }
-.lab-hero-title { font-size: var(--lab-fs-h2); line-height: 1.15; letter-spacing: -0.01em; }
-.lab-hero-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.lab-hero-meta time, .lab-card-meta time { color: var(--ink); }
-.lab-hero-lede { margin-top: 8px; max-width: 52em; color: var(--ink-muted); }
-.lab-hero-lead { margin-top: 20px; }
-
-.lab-strip-list {
-  list-style: none; margin: 0; padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-.lab-strip-list[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.lab-strip-list[data-count='1'] { grid-template-columns: minmax(0, 32em); }
-.lab-card {
-  position: relative;
-  height: 100%;
-  display: flex; flex-direction: column;
-  overflow: hidden;
-  transition: transform var(--lab-t-out) var(--lab-ease), box-shadow var(--lab-t-out) var(--lab-ease);
-}
-.lab-card:hover { transform: translate(-1px, -1px); box-shadow: var(--box-shadow-hover); transition-duration: var(--lab-t-in); }
-.lab-card:active { transform: translate(2px, 2px); box-shadow: var(--box-shadow-press); transition-duration: var(--lab-t-press); }
-.lab-card:has(.lab-card-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-.lab-card-media {
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  background: var(--titlebar);
-  box-shadow: 0 var(--rule-w) 0 0 var(--line);
-}
-.lab-card-media:not([data-picture]) { aspect-ratio: auto; flex: 1 0 auto; padding: 18px 20px; }
-.lab-card-media img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-.lab-card-words {
-  margin: 0;
-  font-size: var(--lab-fs-lede);
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  line-clamp: 5;
-  overflow: hidden;
-}
-.lab-card-body { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 20px; }
-.lab-card-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.lab-card-title { font-size: var(--lab-fs-lede); line-height: 1.25; letter-spacing: -0.01em; }
-.lab-card-link { text-decoration-color: transparent; }
-.lab-card-link:focus-visible { outline: none; }
-.lab-card:hover .lab-card-link { text-decoration-color: var(--ink); }
-.lab-card-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
-
-/* every entry: top-level ones with their own under them */
-.lab-groups { list-style: none; margin: 0; padding: 0; }
-.lab-group { box-shadow: 0 var(--rule-w) 0 0 var(--line); padding-bottom: 6px; }
-.lab-group:last-child { box-shadow: none; }
-.lab-group > .lab-lrows > .lab-lrow { box-shadow: none; padding-bottom: 10px; }
-.lab-lrows-kids {
-  --when: 4.4em;
-  margin: 0 0 10px calc(6.4em + 20px);
-  padding-left: 16px;
-  box-shadow: inset var(--rule-w) 0 0 0 var(--line);
-}
-.lab-lrows-kids .lab-lrow { padding: 7px 0; box-shadow: none; grid-template-columns: var(--when) minmax(0, 1fr); }
-.lab-lrows-kids .lab-lrow-title { font-weight: 400; }
-.lab-lrows-kids:has([data-num]) { --when: 2.6em; }
 
 /* ---------- the index ---------- */
 .lab-filter { margin-top: 28px; }
@@ -313,19 +202,86 @@
 /* ---------- phone ---------- */
 @media (max-width: 760px) {
   .lab-lblock { margin-top: 56px; }
-  .lab-new { margin-top: 48px; }
-  .lab-bands { gap: 20px; }
-  .lab-hero, .lab-strip { margin-top: 40px; }
-  .lab-strip-list, .lab-strip-list[data-count] { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .lab-card-media[data-picture] { aspect-ratio: 16 / 9; }
   .lab-filter-btn { min-height: 44px; padding: 0 16px; }
-  .lab-lrows-kids { margin-left: 0; }
-  .lab-all a { display: inline-flex; align-items: center; min-height: 44px; }
   .lab-other-tags { line-height: 2.4; }
 }
-@media (min-width: 761px) and (max-width: 1023px) {
-  .lab-strip-list { gap: 16px; }
-  .lab-card-words { -webkit-line-clamp: 4; line-clamp: 4; }
-  .lab-card-media:not([data-picture]) { padding: 14px 16px; }
-  .lab-card-body { padding: 14px 16px 16px; }
+
+/* ---------- the home and a section page: one list, newest first ---------- */
+/* one column at the reading measure, at every width, the footer with it */
+.lab .lab-list.lab-tl-page { --lab-list-w: calc(var(--lab-measure) + 2 * var(--lab-pad)); }
+/* a short list still fills the screen, so the footer's links start below it, not among the list's (rule 5) */
+.lab .lab-tl-page { min-height: calc(100svh - var(--lab-bar-h)); }
+.lab:has(.lab-tl-page) .lab-foot { max-width: calc(var(--lab-measure) + 2 * var(--lab-pad)); }
+
+.lab-ihead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 32px;
+  padding-bottom: 20px;
+  border-bottom: var(--lab-edge) solid var(--box-edge);
+}
+.lab-ihead-title { font-size: var(--lab-fs-list); font-weight: 700; line-height: 1; letter-spacing: -0.025em; }
+/* his name's button, a 44px target in a 40px line: the extra height taken back, so nothing moves */
+.lab-ihead-title button[data-name] { padding-block: 2px; margin-block: -2px; }
+.lab-ihead-line { grid-column: 1; color: var(--ink-muted); line-height: 1.5; }
+.lab-ihead-secs { grid-column: 2; grid-row: 1 / span 2; align-self: end; display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 500; }
+.lab-ihead-secs a { color: var(--ink); text-decoration-color: transparent; text-underline-offset: 6px; white-space: nowrap; }
+.lab-ihead-secs a:hover { text-decoration-color: currentColor; }
+.lab-ihead-secs a[aria-current='page'] { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.lab-ihead-secs .lab-ihead-all { color: var(--ink-muted); font-weight: 400; }
+.lab-ihead-n { margin-left: 5px; font-weight: 400; color: var(--ink-subtle); }
+
+.lab-tl-year { padding-top: 22px; }
+.lab-tl-yh { font-size: var(--lab-fs-meta); font-weight: 500; line-height: 1.4; color: var(--ink-muted); padding-bottom: 6px; font-variant-numeric: tabular-nums; }
+.lab-tl-list { list-style: none; margin: 0; padding: 0; }
+.lab-tl-row {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: baseline;
+  padding: 13px 0;
+  border-top: var(--rule-w) solid var(--line);
+}
+.lab-tl-row:last-child { border-bottom: var(--rule-w) solid var(--line); }
+.lab-tl-row[data-home] { grid-template-columns: 6em minmax(0, 1fr) auto; }
+.lab-tl-when { color: var(--ink-muted); white-space: nowrap; }
+.lab-tl-main { min-width: 0; }
+.lab-tl-title { font-weight: 700; }
+.lab-tl-sub { margin-top: 2px; font-size: var(--lab-fs-meta); line-height: 1.5; color: var(--ink-muted); }
+.lab-tl-sec { font-size: var(--lab-fs-meta); line-height: 1.45; white-space: nowrap; }
+.lab-tl-sec a { color: var(--ink-muted); }
+.lab-tl-sec a:hover { color: var(--ink); }
+/* the home: a series' chapters by number, a study's notes by title, one line under the entry */
+/* inline flow, not flex: a flex item is a block, and these must stay inline links (rules 5, 7, 14) */
+.lab-tl-kidline { display: block; margin-top: 4px; font-size: var(--lab-fs-meta); line-height: 1.6; }
+.lab-tl-kidline a { color: var(--ink-muted); margin-right: 16px; }
+.lab-tl-kidline a:last-child { margin-right: 0; }
+.lab-tl-kidline a:hover { color: var(--ink); }
+/* a section page: each on its own line */
+.lab-tl-kids { list-style: none; margin: 6px 0 0; padding: 0; }
+.lab-tl-kids li { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: baseline; padding: 3px 0; line-height: 1.45; }
+.lab-tl-kids [data-num] { font-size: var(--lab-fs-meta); color: var(--ink-subtle); }
+.lab-tl-kids a { color: var(--ink-muted); }
+.lab-tl-kids a:hover { color: var(--ink); }
+
+/* the list is an index, not prose: its links are plain at rest and take the Lab's underline (2px,
+   --ink) on hover and focus. The title's weight and its place in the row say it is the link.
+   Rule U leaves [data-timeline] out for this reason. */
+.lab .lab-tl a { text-decoration-color: transparent; }
+.lab .lab-tl a:hover,
+.lab .lab-tl a:focus-visible { text-decoration-color: var(--ink); text-underline-offset: 2px; text-decoration-thickness: 2px; }
+
+@media (max-width: 899px) {
+  .lab-ihead { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-bottom: 12px; }
+  .lab-ihead-line, .lab-ihead-secs { grid-column: 1; grid-row: auto; }
+  .lab-ihead-secs { gap: 0 24px; }
+  /* a 44px target for each section link, "All" included: 12px each side, taken back by the margin */
+  .lab-ihead-secs a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; margin-inline: -12px; }
+  .lab-tl-year { padding-top: 18px; }
+  .lab-tl-row, .lab-tl-row[data-home] { grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; padding: 12px 0; }
+  .lab-tl-when { grid-column: 2; grid-row: 1; }
+  .lab-tl-main { grid-column: 1; grid-row: 1 / span 2; }
+  .lab-tl-sec { grid-column: 2; grid-row: 2; text-align: right; }
+  .lab-tl-kids li { grid-template-columns: 28px minmax(0, 1fr); padding: 4px 0; }
 }

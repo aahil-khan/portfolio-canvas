@@ -8,8 +8,8 @@
  *   kindCounts(entries)           how many of each kind, in the Lab's reading order
  *   holdsWords(copy, kids)        "eight chapters", "two notes and one series"
  *   sectionGroups(entries, …)     a section's list: each top-level entry with its own entries under it
+ *   timeline(entries, section?)   the home's and a section's list: top-level entries by year, kids under
  *   byYear(entries)               the index: newest year first, each year newest first
- *   stripOf(entries, n)           a section's three newest top-level entries
  *   lettersOf(terms)              the glossary, grouped by first letter
  *   splitLink(template)           "Begin with [[{link}]]…" split around its link
  *
@@ -18,7 +18,6 @@
  */
 import { TOP_LEVEL_KINDS } from './types.ts'
 import type { Entry, Kind, Term } from './types.ts'
-import { fill } from './view.ts'
 
 type Copy = Readonly<Record<string, string>>
 
@@ -69,11 +68,6 @@ export function holdsWords(copy: Copy, kids: readonly Entry[]): string {
   )
 }
 
-/** "It holds one study, one series, two notes and eight chapters." */
-export function holdsLine(copy: Copy, entries: readonly Entry[]): string {
-  return fill(copy.secHolds, { list: holdsWords(copy, entries) })
-}
-
 /** Newest first; on the same day, a series' chapters in their order, else by title. */
 const newestFirst = (a: Entry, b: Entry) =>
   (b.published ?? '').localeCompare(a.published ?? '') ||
@@ -107,11 +101,24 @@ export function sectionGroups(entries: readonly Entry[], section: string): { ent
     .map((entry) => ({ entry, kids: kidsOf(entry, pub) }))
 }
 
-/** A section's newest `n` top-level entries: the strip a section with no hero of its own shows. */
-export function stripOf(entries: readonly Entry[], section: string, n = 3): Entry[] {
-  return sectionGroups(entries, section)
-    .slice(0, n)
-    .map((g) => g.entry)
+/**
+ * The home's and a section page's one list (DIRECTION, "The Lab → Home and section pages"): every
+ * published top-level entry, in the whole Lab or in one section, newest first by the day it was
+ * written, grouped under its year; each carries its own entries (a series' chapters in order, a
+ * study's notes by date), which are listed under it rather than as rows of their own.
+ */
+export function timeline(entries: readonly Entry[], section?: string): { year: string; rows: { entry: Entry; kids: Entry[] }[] }[] {
+  const byId = new Map(entries.map((e) => [e.id, e]))
+  const pub = entries.filter((e) => isOut(e) && (section === undefined || e.section === section))
+  const out: { year: string; rows: { entry: Entry; kids: Entry[] }[] }[] = []
+  for (const entry of pub.filter((e) => isTopLevel(e, byId)).sort(newestFirst)) {
+    const year = (entry.published ?? '').slice(0, 4)
+    const row = { entry, kids: kidsOf(entry, pub) }
+    const group = out.find((g) => g.year === year)
+    if (group) group.rows.push(row)
+    else out.push({ year, rows: [row] })
+  }
+  return out
 }
 
 /**

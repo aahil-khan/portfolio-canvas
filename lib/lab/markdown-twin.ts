@@ -44,6 +44,7 @@ import {
   type Block,
   type PageName,
 } from './pages.ts'
+import { timeline } from './lists.ts'
 import { plainInline } from './text.ts'
 import type { Entry, EndingKind, LabRoute } from './types.ts'
 import { fill, kindWords } from './view.ts'
@@ -236,7 +237,7 @@ function labBody(api: LabApi, e: Entry, inline: (s: string) => string): string {
 function entryLine(api: LabApi, copy: Copy, e: Entry): string {
   const parent = 'parent' in e && e.parent ? api.getLab().entries.find((x) => x.id === e.parent) : undefined
   const words = e.lede ?? (e.kind === 'essay' ? e.opening : 'keyLine' in e ? e.keyLine : undefined)
-  return `${link(plainInline(e.title), api.pathOf(e))}: ${kindWords(copy, e, parent ? plainInline(parent.title) : undefined)}${e.published ? `, ${e.published}` : ''}${words ? `. ${plainInline(words)}` : ''}`
+  return `${link(plainInline(e.title), api.pathOf(e))}: ${kindWords(copy, e, parent ? plainInline(parent.title) : undefined)}${e.published ? `, ${e.published}` : ''}${e.subtitle ? `. ${e.subtitle}` : ''}${words ? `. ${plainInline(words)}` : ''}`
 }
 
 function entryTwin(api: LabApi, copy: Copy, e: Entry): string {
@@ -290,6 +291,14 @@ function entryTwin(api: LabApi, copy: Copy, e: Entry): string {
   )
 }
 
+/** The home's and a section's list as Markdown: `## <year>`, then each entry with its own under it. */
+function timelineBlocks(api: LabApi, copy: Copy, section?: string): string[] {
+  return timeline(api.getLab().entries, section).flatMap(({ year, rows }) => [
+    `## ${year}`,
+    rows.map(({ entry, kids }) => [`- ${entryLine(api, copy, entry)}`, ...kids.map((k) => `  - ${entryLine(api, copy, k)}`)].join('\n')).join('\n'),
+  ])
+}
+
 /** A Lab route's twin. Exported for the tests; `twinOf` serves it only while the Lab is public. */
 export function labTwin(api: LabApi, route: LabRoute): string {
   const lab = api.getLab()
@@ -297,15 +306,17 @@ export function labTwin(api: LabApi, route: LabRoute): string {
   const published = lab.entries.filter((e) => e.published && !e.draft)
   const newest = (xs: Entry[]) => [...xs].sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''))
   switch (route.kind) {
+    // the home and a section: the page's one list, top-level entries newest first under their
+    // year, each entry's chapters or notes under it
     case 'home':
       return blocks(
         head(copy, copy.homeTitle, copy.homeBrand, route.path),
-        ...api.homeBands().flatMap((b) => [`## ${link(b.section.title, `/lab/${b.section.id}`)}`, b.section.thesis, list(b.entries.map((e) => entryLine(api, copy, e)))]),
+        ...timelineBlocks(api, copy),
         published.length ? '' : copy.homeEmpty,
       )
     case 'section': {
       const s = lab.sections.find((x) => x.id === route.section)!
-      return blocks(head(copy, s.title, s.thesis, route.path), list(newest(published.filter((e) => e.section === s.id)).map((e) => entryLine(api, copy, e))))
+      return blocks(head(copy, s.title, s.thesis, route.path), ...timelineBlocks(api, copy, s.id))
     }
     case 'entry':
       return entryTwin(api, copy, lab.entries.find((e) => e.id === route.entry)!)

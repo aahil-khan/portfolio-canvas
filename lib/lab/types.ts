@@ -141,6 +141,11 @@ interface EntryBase {
   slug: string
   section: string
   title: string
+  /**
+   * Optional: one plain line under the title in the home's and a section's list, saying what the
+   * entry is about, for a title that doesn't say it alone. Set it where it helps, not everywhere.
+   */
+  subtitle?: string
   /** One or two sentences under the title, and on every list row. */
   lede?: string
   /** `null` only while `draft` is true. */

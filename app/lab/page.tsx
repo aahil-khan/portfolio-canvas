@@ -1,90 +1,38 @@
-import Link from 'next/link'
-
-import { Band } from '@/components/lab/lists/band'
-import { Arrow } from '@/components/lab/lists/head'
-import { EntryRow } from '@/components/lab/lists/row'
+import { IndexHead } from '@/components/lab/lists/index-head'
+import { Timeline } from '@/components/lab/lists/timeline'
 import { ColumnTransition } from '@/components/lab/motion/column-transition'
 import { Name } from '@/components/lab/name'
 import { profile } from '@/content'
-import { getLab, homeBands, latest, routes } from '@/lib/lab/content'
+import { getLab } from '@/lib/lab/content'
 import { labMetadata } from '@/lib/lab/seo'
-import { bareillyToday, fill } from '@/lib/lab/view'
 
 import '@/components/lab/lists/lists.css'
 
 export const metadata = labMetadata({ path: '/lab' })
 
 /**
- * The Lab's home (plan PR 9; README, "The home is evergreen"). It names no entry in its own
- * furniture, so it reads the same after a month with nothing new: the intro, with his name in the
- * Name slot (API.md §6); New here?; one framed band per section with its first five top-level
- * entries (decision 1); the six newest entries of any kind (decision 2); and "All N entries".
- * No Now line, nothing pinned, nothing counting progress, no relative dates (H1–H3).
+ * The Lab's home (DIRECTION, "The Lab → Home and section pages"; Aahil, 1 Dec: "a clean index page
+ * … chronological order"): his name in the Name slot (API.md §6), the one line under it, the
+ * sections as links, then one list of every top-level entry, newest first under its year, each
+ * with its section and its chapters or notes under it. Nothing pinned, no time words, nothing
+ * counting progress (H1–H3).
  *
- * With demo off and nothing written (API.md, "The empty Lab"), it is the intro and a short note.
+ * With demo off and nothing written (API.md, "The empty Lab"), it is the head and a short note.
  */
 export default function LabHome() {
   const { copy, entries } = getLab()
-  const bands = homeBands()
-  const newest = latest(6)
-  const today = bareillyToday()
-  const all = routes().filter((r) => r.kind === 'entry').length
-  const [before, after = ''] = copy.homeIntro.split('{name}')
+  const any = entries.some((e) => !e.draft && e.published !== null)
   return (
-    <ColumnTransition className="lab-list lab-home">
+    <ColumnTransition className="lab-list lab-tl-page">
       <div data-lists="home">
-      <section className="lab-intro">
-        <p className="lab-eyebrow">{copy.homeEyebrow}</p>
-        <h1 className="lab-home-title">{copy.homeTitle}</h1>
-        <p className="lab-intro-text lab-home-intro">
-          {before}
-          <Name name={profile.name} />
-          {after} {copy.homeBrand}
-        </p>
-      </section>
-
-      {bands.length && entries.length ? (
-        <>
-          <section className="lab-lblock lab-new" aria-labelledby="lab-new-title">
-            <h2 id="lab-new-title" className="lab-lblock-title">
-              {copy.newTitle}
-            </h2>
-            <p className="lab-new-what">{copy.newWhat}</p>
-          </section>
-
-          <section className="lab-lblock" aria-labelledby="lab-sections-title">
-            <h2 id="lab-sections-title" className="lab-lblock-title">
-              {copy.homeSections}
-            </h2>
-            <div className="lab-bands">
-              {bands.map(({ section, entries: rows, total }) => (
-                <Band key={section.id} section={section} entries={rows} total={total} today={today} copy={copy} />
-              ))}
-            </div>
-          </section>
-
-          <section className="lab-lblock" aria-labelledby="lab-latest-title">
-            <h2 id="lab-latest-title" className="lab-lblock-title">
-              {copy.homeLatest}
-            </h2>
-            <ul className="lab-lrows lab-lrows-latest" data-latest="">
-              {newest.map((e) => (
-                <EntryRow key={e.id} entry={e} today={today} />
-              ))}
-            </ul>
-            <p className="lab-all">
-              <Link href="/lab/index">
-                {fill(copy.homeAll, { n: all })}
-                <Arrow />
-              </Link>
-            </p>
-          </section>
-        </>
-      ) : (
-        <p className="lab-note box" data-box>
-          {copy.homeEmpty}
-        </p>
-      )}
+        <IndexHead title={<Name name={profile.name} />} line={copy.homeTitle} />
+        {any ? (
+          <Timeline home />
+        ) : (
+          <p className="lab-note box" data-box>
+            {copy.homeEmpty}
+          </p>
+        )}
       </div>
     </ColumnTransition>
   )

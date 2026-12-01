@@ -82,6 +82,7 @@ How his real content slots in. Ids are lowercase with dashes and never `index`, 
 | a section | `content/data/lab.json` → `sections[]`: `{ id, title, thesis }` | it shows once it holds a top-level entry |
 | a tag | `lab.json` → `tags[]`: `{ id, title }` | at most 8 in the whole Lab |
 | an entry | `lab.json` → `entries[]`, fields by kind in `content/schema/lab.ts` | `published` is a `YYYY-MM-DD` day; a draft has `"draft": true, "published": null` |
+| a subtitle | the entry's `"subtitle"`, right after its `"title"`: one plain line saying what the entry is about | optional; set it only where the title doesn't say it alone (a row without one is the title alone). It shows under the title on the Lab's home and its section page. At most 90 characters, one line, no `[[links]]`, `[^refs]`, `*emphasis*` or markup; the banned phrases apply. To remove it, delete the field (an empty one is refused). In `/edit`: the entry's **Subtitle** field |
 | its body | `content/lab/<section>/<slug>.md`, or `content/lab/<section>/<parent-slug>/<slug>.md` for a chapter or a study's note | Markdown, no HTML: `[[id\|words]]`, `[[t:id\|words]]`, `[[tag:id\|words]]`, `[^key]`, `::figure{of="id"}`, `:::side[Heading]` … `:::`, `![alt](/lab/<id>/x.webp "w=1200 h=675 \| caption")` |
 | a reference | the entry's `refs`: `{ key: { title, site, line, url } }` | cite it `[^key]` in the body; every one must be cited; give a `line` when the site has no unfurl |
 | a glossary term | `content/data/lab-terms.json`: `{ id, name, def, link?, source }` | |

@@ -30,7 +30,8 @@
 .lab {
   /* the reader's body size (Aa: 14–22px, 17 by default); the steps below follow it */
   --lab-fs-body: 1.0625rem;
-  --lab-fs-hero: clamp(3rem, 9vw, 7rem);
+  /* the home's and a section page's heading: his name, the section's; 40px at the default body */
+  --lab-fs-list: max(2.5rem, calc(var(--lab-fs-body) * 2.35));
   --lab-fs-num: clamp(4.5rem, 12vw, 9rem);
   --lab-fs-title: clamp(2.5rem, 5.2vw, 4rem);
   --lab-fs-h2: max(clamp(1.375rem, 2.2vw, 1.75rem), calc(var(--lab-fs-body) * 1.3));

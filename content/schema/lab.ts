@@ -68,6 +68,7 @@ const base: Record<string, Field> = {
   section: { kind: 'str', label: 'Section', help: 'A section id.' },
   kind: { kind: 'enum', label: 'Kind', options: KINDS },
   title: { kind: 'str', label: 'Title' },
+  subtitle: { kind: 'str', label: 'Subtitle', optional: true, help: 'One plain line under the title in the Lab’s lists: what the entry is about. Optional; at most 90 characters, no links.' },
   lede: text('Lede', 'One or two sentences under the title, and on every list row.', true),
   published: date('Published', 'YYYY-MM-DD. Empty only while it is a draft.', true),
   updated: date('Updated', 'YYYY-MM-DD, when it last changed.', true),

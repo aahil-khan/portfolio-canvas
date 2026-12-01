@@ -582,8 +582,11 @@ function MEASURE(opts) {
   out.accent = L.resolve('var(--accent)')
 
   // U: every inline link in running text is underlined, never washed, the underline ≥ 3:1
+  // Not the home's and a section's list ([data-timeline]): an index, not prose. Each row's title is
+  // its link, set apart by its weight and its place in the row, plain at rest, underlined on hover
+  // and focus (DIRECTION, "Home and section pages"; Aahil approved round 5's plain rows, 1 Dec).
   for (const a of document.querySelectorAll('main a')) {
-    if (!vis(a) || !runningLink(a)) continue
+    if (!vis(a) || !runningLink(a) || a.closest('[data-timeline]')) continue
     const s = getComputedStyle(a)
     const bg = L.bgOf(a.parentElement)
     const label = `"${a.textContent.trim().slice(0, 24)}"`
@@ -1565,7 +1568,7 @@ export default [
   }),
   runThemePicker,
   runFrames,
-  fromPass('U', 'Every inline link is underlined, the underline ≥ 3:1 against its ground'),
+  fromPass('U', 'Every inline link is underlined, the underline ≥ 3:1 against its ground (not the home\'s and sections\' list)'),
   fromPass('D', 'A handwritten date never splits across lines, and renders in Caveat (loaded, swapped in, never optional)'),
   fromPass('R', 'Related ends every entry and is never empty; Links to this page shows only with something in it', { entryOnly: true }),
   runReduced,

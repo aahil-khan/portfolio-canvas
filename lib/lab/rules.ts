@@ -100,6 +100,8 @@ export const SLOT_HEADINGS: readonly string[] = [
   'what it is', 'try it', "how it's built", 'how it’s built', 'code', 'what broke', 'what i measured', 'overview',
   'summary', 'introduction', 'conclusion', 'key takeaways', 'where this fits',
 ]
+/** A subtitle's most characters: one line under a title, wrapping to two on a phone at most. */
+export const SUBTITLE_MAX = 90
 /** A long entry, which must carry a pull-quote: words of body plus opening. */
 export const PULL_WORDS = 350
 
@@ -154,6 +156,13 @@ export function validateLab(
     if (e.published !== null && e.published !== undefined && !isDate(e.published)) add('S', `${at}.published`, 'Published must be a date, YYYY-MM-DD')
     if (e.updated !== undefined && !isDate(e.updated)) add('S', `${at}.updated`, 'Updated must be a date, YYYY-MM-DD')
     if (isDate(e.updated) && isDate(e.published) && e.updated < e.published) add('S', `${at}.updated`, 'Updated is before Published')
+    if (e.subtitle !== undefined) {
+      const sub = String(e.subtitle)
+      if (!sub.trim()) add('S', `${at}.subtitle`, 'Subtitle is empty; leave it out instead')
+      else if (/[\r\n]/.test(sub)) add('S', `${at}.subtitle`, 'Subtitle is one line')
+      else if (sub.length > SUBTITLE_MAX) add('S', `${at}.subtitle`, `Subtitle is ${sub.length} characters; at most ${SUBTITLE_MAX}`)
+      else if (/\[\[|\[\^|[*_`<>]/.test(sub)) add('S', `${at}.subtitle`, 'Subtitle is plain text: no links, references, emphasis or markup')
+    }
   }
   for (const [k, f] of Object.entries(lab.figures)) {
     schema(figureField, { ...forSchema(f as unknown as Record<string, unknown>, ['data']), data: {} }, `figures.${k}`)
