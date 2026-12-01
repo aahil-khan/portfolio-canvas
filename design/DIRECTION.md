@@ -388,10 +388,10 @@ bar, the rail, chips, end headings) stays Space Grotesk in every setting.
 
 | Token | Value | Role |
 |---|---|---|
-| `--lab-fs-hero` | `clamp(3rem, 9vw, 7rem)` | a section page's title, the only hero |
+| `--lab-fs-list` | `max(2.5rem, body × 2.35)`: 40px at a 17px body | the home's and a section page's heading (his name, the section's name), on one line at every width. 2.35× the body, between the index-first sites' 1.0–1.5× and the old 3.8–8.6×; 3.08× the 13px meta, which rule 8 asks for |
 | `--lab-fs-num` | `clamp(4.5rem, 12vw, 9rem)` | a chapter's faint big number, beside the title: the title leaves it `1.3 × --lab-fs-num` of room, and below 768px (no room) it is dropped, since the picker above says "05 of 08" |
-| `--lab-fs-title` | `clamp(2.5rem, 5.2vw, 4rem)` | the home's and an entry's title. A 2.5rem floor keeps title ÷ meta ≥ 3 on a phone |
-| `--lab-fs-h2` | `max(clamp(1.375rem, 2.2vw, 1.75rem), body × 1.3)` | in-body h2, band titles |
+| `--lab-fs-title` | `clamp(2.5rem, 5.2vw, 4rem)` | an entry's title, and the index's, a tag page's and the glossary's. A 2.5rem floor keeps title ÷ meta ≥ 3 on a phone |
+| `--lab-fs-h2` | `max(clamp(1.375rem, 2.2vw, 1.75rem), body × 1.3)` | in-body h2, list blocks' titles |
 | `--lab-fs-lede` | `max(clamp(1.1875rem, 1.6vw, 1.375rem), body × 1.15)` | ledes, quotes, an essay's opening |
 | `--lab-fs-pull` | `var(--lab-fs-lede)` | the pull-quote, **at the lede's size**, never display size (decision 5: "the quotes are too big") |
 | `--lab-fs-body` | `1.0625rem` (17px); Aa sets 14–22px | body |
@@ -479,7 +479,46 @@ character count in every font.
   Share. On entries, sidenotes and the pull-quote sit in the text column.
 - **On this page** marks the heading being read: an IntersectionObserver, with the accent bar
   (`inset 2px 0 0 --accent`) sliding between headings.
-- **Home and section pages** centre at 1440 and 1920 already.
+- **Home and section pages** are one column at `--lab-measure` (plus the page padding) at every
+  width, centred, the footer with them (below).
+
+### Home and section pages (1 Dec)
+
+Aahil, 30 Nov: "the labs home page looks shit redesign it from the scratch, same with sections";
+after five rounds of mockups, 1 Dec: "a clean index page instead in all formats, chronological
+order", and "an option for me to add subtitles to whichever i want … so that i can explain what the
+entry is about". Research behind it (11 index-first sites): the list comes first, the heading is
+near the body's size, and nothing on the first screen is words about the page.
+
+- **The head.** His name on the home (the Name slot, so the egg works from here), the section's
+  name on its page, at `--lab-fs-list`, 700, line height 1, −0.025em. On the home, `homeTitle`
+  under it in `--ink-muted` at the body size. The sections as plain links at the body size, 500,
+  each with how many entries it holds in `--ink-subtle`; on a section page "All" (`--ink-muted`,
+  400) leads them back to the home, and the current section is underlined in the accent, 2px, 6px
+  offset. From 900px the links sit right of the heading, aligned to its foot; under 900px under
+  it, each a 44px target. A 2px `--box-edge` rule closes the head. No eyebrow, no tagline, no
+  thesis, no "New here?".
+- **The list.** One list of every published top-level entry, newest first by the day it was
+  written, grouped under its year (the year in meta, `--ink-muted`, 500). A row: the date in the
+  hand at 22px (without its year, which the group says), the title at the body size, 700, and
+  under it the entry's **subtitle** where it has one (meta, `--ink-muted`, wrapping), and on the
+  home the section, linked, in meta at the row's right. Rows are separated by the hairline, 13px
+  above and below. Under 900px the title takes the row, the date and the section go right.
+- **An entry's own entries** (a series' chapters, a study's notes) sit under it, never as rows of
+  their own: their dates cluster within days, and as rows they would crowd the top. On the home they
+  are one meta line, a chapter by its number (`[data-num]`, its title in the link's label), a note
+  by its title; on a section page one per line at the body size in `--ink-muted`, a chapter's
+  number or a dot in a 30px column.
+- **Every link in a row is an inline link inside its `<li>`**: running text by rules 5, 7 and 14,
+  so it needs no 44px box. **Plain at rest** (Aahil approved round 5's plain rows, 1 Dec): no
+  underline until hover or focus, then the Lab's (2px, `--ink`). The title's weight and its place
+  in the row say it is the link. Rule U, which holds links in prose to a visible underline, skips
+  `[data-timeline]` for this reason; everywhere else it holds.
+- **Nothing on these pages dates them or counts progress** (H2, H3): no "Latest", no "Newest", no
+  "2 of 8". A subtitle is the entry's words, not the page's, and is held by the content rules.
+- **No motion of their own.** The rows don't reveal on scroll; a page change is the column's.
+- **A short list still fills the screen** (`min-height: 100svh − the bar`), so the footer starts
+  below the first screen and its links never crowd the list's (rule 5).
 
 ### Windows, cards and the sheet
 
@@ -514,7 +553,6 @@ made previews fire one after another while the pointer crossed a paragraph. Now 
 | A window leaving | 120ms; opacity, 4px down, no scale |
 | Controls | 120ms in, 180ms out; chips and buttons lift 1px and grow their offset by 1px; press to 1px on `:active` at 80ms; underlines darken from `--ink-muted` to `--ink` |
 | A page change | scroll to the top first, never animated; then the column fades and rises 8px over 240ms. The bar and the rail don't move |
-| Home band rows | a 30ms stagger, the first time each band enters the viewport, once a visit |
 | On this page's accent bar | 180ms transform between headings |
 | The theme picker and Aa opening / closing | as a window: 180ms, rising 6px, opacity over the first 120ms / 120ms, 4px down |
 | "Link copied" | 140ms crossfade; returns after 1.8s |

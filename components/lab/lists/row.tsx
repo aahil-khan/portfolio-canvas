@@ -1,34 +1,27 @@
 import Link from 'next/link'
 
 import { getLab, pathOf } from '@/lib/lab/content'
-import { holdsWords, kidsOf } from '@/lib/lab/lists'
 import type { Entry } from '@/lib/lab/types'
 import { plainInline } from '@/lib/lab/text'
-import { fill, formatDay, kindWords, pad2 } from '@/lib/lab/view'
+import { formatDay, kindWords, pad2 } from '@/lib/lab/view'
 
 export interface RowOptions {
   /** The day the year is judged against: a date in its year drops the year ("26 Nov"). */
   today: string
   /** The entry's lede under its title (section and tag pages). */
   lede?: boolean
-  /** "A series · eight chapters": say what the entry holds (the home's bands). */
-  holds?: boolean
   /** A chapter shows its number in place of its date (a series' chapters, under it). */
   number?: boolean
   /** Leave out the kind in words: rows under their series or study, where it goes without saying. */
   bare?: boolean
 }
 
-/** "A chapter from The Shopkeeper", "A series · eight chapters". */
-export function rowKind(e: Entry, { holds = false }: { holds?: boolean } = {}): string {
+/** "A chapter from The Shopkeeper", "A series". */
+export function rowKind(e: Entry): string {
   const lab = getLab()
-  const { copy } = lab
   const parentId = 'parent' in e ? e.parent : undefined
   const parent = parentId ? lab.entries.find((x) => x.id === parentId) : undefined
-  const kind = kindWords(copy, e, parent?.title)
-  if (!holds) return kind
-  const kids = holdsWords(copy, kidsOf(e, lab.entries))
-  return kids ? fill(copy.listsWith, { kind, holds: kids }) : kind
+  return kindWords(lab.copy, e, parent?.title)
 }
 
 /**
@@ -37,7 +30,7 @@ export function rowKind(e: Entry, { holds = false }: { holds?: boolean } = {}): 
  * in words. The link stays inline in running text, so the row reads as a line of the list rather
  * than as a control; on a phone its hit area stretches over the whole row (lists.css).
  */
-export function RowParts({ entry: e, today, lede = false, holds = false, number = false, bare = false }: { entry: Entry } & RowOptions) {
+export function RowParts({ entry: e, today, lede = false, number = false, bare = false }: { entry: Entry } & RowOptions) {
   const text = lede ? plainInline(e.lede ?? ('opening' in e ? e.opening : '') ?? '') : ''
   return (
     <>
@@ -54,7 +47,7 @@ export function RowParts({ entry: e, today, lede = false, holds = false, number 
         </Link>
         {text ? <span className="lab-lrow-lede">{text}</span> : null}
       </span>
-      {bare ? null : <span className="lab-lrow-kind">{rowKind(e, { holds })}</span>}
+      {bare ? null : <span className="lab-lrow-kind">{rowKind(e)}</span>}
     </>
   )
 }

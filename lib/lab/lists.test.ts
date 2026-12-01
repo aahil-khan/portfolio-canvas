@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { byYear, counted, holdsWords, kindCounts, kindLabel, kindParam, letterOf, lettersOf, listJoin, onePerFamily, sectionGroups, splitLink, stripOf, tagged } from './lists.ts'
+import { byYear, counted, holdsWords, kindCounts, kindLabel, kindParam, letterOf, lettersOf, listJoin, onePerFamily, sectionGroups, splitLink, tagged, timeline } from './lists.ts'
 import type { Entry, Term } from './types.ts'
 
 const copy = {
@@ -14,7 +14,6 @@ const copy = {
   nounBuild: 'build|builds',
   nounEssay: 'essay|essays',
   nounEntry: 'entry|entries',
-  secHolds: 'It holds {list}.',
 }
 
 const base = { section: 's', published: '2026-01-01' as string | null }
@@ -72,15 +71,37 @@ test('sectionGroups lists every published entry once, top-level newest first, ki
   assert.deepEqual(sectionGroups([], 's'), [])
 })
 
-test('stripOf takes the three newest top-level entries', () => {
+test('timeline: top-level entries by year, newest first, their own entries under them', () => {
+  const all = timeline(entries)
   assert.deepEqual(
-    stripOf(entries, 's').map((e) => e.id),
-    ['series', 'study', 'loose'],
+    all.map((y) => [y.year, y.rows.map((r) => [r.entry.id, r.kids.map((k) => k.id)])]),
+    [
+      [
+        '2026',
+        [
+          ['series', ['c1', 'c2']],
+          ['study', ['n1', 'n2']],
+        ],
+      ],
+      [
+        '2025',
+        [
+          ['other', []],
+          ['loose', []],
+        ],
+      ],
+    ],
   )
+  const listed = all.flatMap((y) => y.rows.flatMap((r) => [r.entry.id, ...r.kids.map((k) => k.id)]))
+  assert.equal(new Set(listed).size, listed.length, 'every entry once')
+  assert.ok(!listed.includes('c3'), 'a draft is not listed')
+  // one section: the same list, its entries alone
   assert.deepEqual(
-    stripOf(entries, 's', 2).map((e) => e.id),
-    ['series', 'study'],
+    timeline(entries, 't').map((y) => [y.year, y.rows.map((r) => r.entry.id)]),
+    [['2025', ['other']]],
   )
+  assert.deepEqual(timeline(entries, 'nowhere'), [])
+  assert.deepEqual(timeline([]), [])
 })
 
 test('byYear groups the index newest year first, newest entry first', () => {

@@ -1,40 +1,41 @@
 /**
- * Rules H1, H2, H3 and 22, and `bandMotion` for rule M: the Lab's list pages (plan PR 9). Lane
- * module for scripts/check-lab.mjs (API.md §11). Ported from the mockup's checker
- * (`prototype/lab-v2b/check.mjs`, H1–H3 and 22) onto real routes and the DOM hooks below.
+ * Rules H1, H2, H3 and 22, and `bandMotion` for rule M: the Lab's list pages (plan PR 9; the home
+ * and section pages redesigned to one list, Aahil, 1 Dec). Lane module for scripts/check-lab.mjs
+ * (API.md §11). Ported from the mockup's checker (`prototype/lab-v2b/check.mjs`, H1–H3 and 22) onto
+ * real routes and the DOM hooks below.
  *
- *   H1  the home: one framed band per shown section, each holding its first `min(5, n)` top-level
- *       entries by date and an "All N in <section>" link to the section, N counting every entry;
- *       a gap between bands; Latest is the six newest of any kind; "All N entries" to the index.
- *       Checked at 390 and 1440 in Lab Dark and cream, and once on the fixture's home.
- *   H2  the home's own words hold no time words and nothing counts progress.
- *   H3  section pages: their furniture holds no time words and counts no progress; the hero is the
- *       section's pick, or its three newest top-level entries; every entry of the section is listed
- *       once; New here? begins where `newHere()` says. And the other list pages: the index lists
- *       every entry by year and its kind filter works (and is linkable); a tag page lists its
- *       entries; the glossary holds every term at `#t-<id>`.
- *   22  the fixture (`LAB_FIXTURE=kinds`): its new section appears (home band and page), every
- *       kind's entry renders its template with one lead on the first screen, the index lists the
- *       fixture's entries and offers the experiment kind; an empty section (fx-empty, and
+ *   H1  the home: his name (the Name slot), a link to every shown section, then one list: every
+ *       published top-level entry once, newest first under its year (`timeline()`), each row its
+ *       entry's subtitle exactly when it has one, its section linked, its chapters or notes under
+ *       it. The empty Lab: no list, the note. Checked at 390 and 1440 in Lab Dark and cream, and
+ *       once on the fixture's home.
+ *   H2  the home's own words hold no time words and nothing counts progress. An entry's own words,
+ *       its title and its subtitle, are the entry's, not the page's.
+ *   H3  section pages: the same list for the section alone (`timeline(entries, section)`), every
+ *       entry of the section listed once, chapters and notes with their titles; "All" back home and
+ *       this section marked among the section links; their own words hold no time words and count
+ *       no progress. And the other list pages: the index lists every entry by year and its kind
+ *       filter works (and is linkable); a tag page lists its entries; the glossary holds every term
+ *       at `#t-<id>`.
+ *   22  the fixture (`LAB_FIXTURE=kinds`): its new section appears (on the home and as a page),
+ *       every kind's entry renders its template with one lead on the first screen, the index lists
+ *       the fixture's entries and offers the experiment kind; an empty section (fx-empty, and
  *       Experiments, which holds nothing in either build) never appears. Then the instruments'
  *       half, from instruments.mjs: `leadChecks(ctx)` (every lead working) and `haggleChecks(ctx)`
  *       (the haggle runs its spec).
  *
- * `bandMotion(ctx)` holds the home's band reveal to DIRECTION ("Motion and hover timing"): rows of a
- * band below the fold wait hidden and rise 8px over 240ms, 30ms apart, on the one easing, the first
- * time the band enters; never again that visit, a soft navigation home included; opacity only and
- * ≤ 120ms under reduced motion. Rule M is PR 10's (previews.mjs), which calls this export; until a
- * file defines M, H1 runs it, so the assertions hold either way.
+ * `bandMotion(ctx)` is rule M's (previews.mjs calls it): the home's band reveal. The home has had no
+ * bands since it became one list, so it holds nothing and says so.
  *
- * The DOM hooks (API.md §5, plus this PR's):
+ * The DOM hooks (API.md §5, plus the list pages'):
  *   [data-lists="home|section|index|tag|glossary"]   the page's list content
- *   [data-band="<section>"]        a home band; its `[data-band-rows]` (data-reveal, data-armed),
- *                                  and `a[data-band-all]`
- *   [data-latest]                  Latest's list
+ *   [data-list-head]               a list page's head; on the home and a section page its `nav`
+ *                                  holds `a[data-section-link="<id>"]`, the current one `aria-current`
+ *   [data-timeline] [data-year="<yyyy>"] li[data-row="<id>"]
+ *                                  the home's and a section's list; in a row `a[data-row-title]`,
+ *                                  `[data-row-sub]` (the subtitle), `[data-row-kids]` (its chapters or
+ *                                  notes, each an `a[data-row-title]`), `a[data-row-section="<id>"]`
  *   a[data-row-title]              a row's title link, `data-preview="entry:<id>"`
- *   [data-list-head]               a list page's head: eyebrow, title, its line, New here?
- *   [data-new-here]                a section's New here? line
- *   [data-hero="pick|strip"]       a section's hero; `[data-hero-entry="<id>"]` per entry in it
  *   [data-index] [data-kind-filter] button[data-filter="<kind|all>"][aria-pressed]
  *   [data-years] [data-year], li[data-kind]
  *   [data-term="<id>"]#t-<id>      a glossary term
@@ -52,7 +53,6 @@ const TIME_WORDS =
   /\b(now|currently|current|this (week|month|year)|latest work|just|ago|today|tonight|yesterday|recently|lately|so far|streak|in progress|still going|newest|up to date|soon)\b/i
 const PROGRESS = /\b\d+ of \d+\b/
 
-const fill = (t, vars) => String(t ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m))
 
 /**
  * What the loaders say each list page should hold, for one build: the default set, or the fixture
@@ -65,17 +65,20 @@ const l = await import(new URL('lib/lab/lists.ts', root).href)
 const lab = c.getLab()
 const out = lab.entries.filter((e) => !e.draft && e.published !== null)
 const sectionRoutes = c.routes().filter((r) => r.kind === 'section').map((r) => r.section)
+const tl = (section) => l.timeline(lab.entries, section).map((y) => ({
+  year: y.year,
+  rows: y.rows.map((r) => ({ id: r.entry.id, section: r.entry.section, subtitle: r.entry.subtitle ?? null, kids: r.kids.map((k) => k.id) })),
+}))
 console.log(JSON.stringify({
   copy: lab.copy,
-  bands: c.homeBands().map((b) => ({ id: b.section.id, title: b.section.title, rows: b.entries.map((e) => e.id), total: b.total })),
-  latest: c.latest(6).map((e) => e.id),
+  timeline: tl(),
+  shown: lab.sections.filter((s) => sectionRoutes.includes(s.id)).map((s) => s.id),
   published: out.length,
   routes: c.routes(),
   sections: lab.sections.map((s) => ({
-    id: s.id, title: s.title, hero: s.hero ?? null, shown: sectionRoutes.includes(s.id),
-    strip: l.stripOf(lab.entries, s.id).map((e) => e.id),
+    id: s.id, title: s.title, shown: sectionRoutes.includes(s.id),
     all: out.filter((e) => e.section === s.id).map((e) => e.id),
-    start: c.newHere(s.id)?.start.id ?? null,
+    timeline: tl(s.id),
   })),
   entries: out.map((e) => ({ id: e.id, kind: e.kind, section: e.section, tags: e.tags ?? [] })),
   terms: lab.terms.map((t) => t.id),
@@ -109,53 +112,40 @@ async function openFixture(ctx, p, { width = 1440, height = 900, query = '' } = 
 // In-page reads
 // ---------------------------------------------------------------------------------------------
 
-function READ_HOME() {
-  const ids = (root, sel) => [...(root?.querySelectorAll(sel) ?? [])].map((a) => (a.dataset.preview || '').replace(/^entry:/, ''))
-  const bands = [...document.querySelectorAll('[data-band]')].map((b) => {
-    const all = b.querySelector('a[data-band-all]')
-    const cs = getComputedStyle(b)
-    const r = b.getBoundingClientRect()
-    return {
-      id: b.dataset.band,
-      rows: ids(b, '[data-band-rows] a[data-row-title]'),
-      all: all ? all.textContent.replace(/\s+/g, ' ').trim() : null,
-      allHref: all?.getAttribute('href') ?? null,
-      edge: parseFloat(cs.borderTopWidth),
-      shadow: cs.boxShadow,
-      top: r.top + scrollY,
-      bottom: r.bottom + scrollY,
-    }
-  })
-  const latest = document.querySelector('[data-latest]')
-  const toIndex = [...document.querySelectorAll('main a[href="/lab/index"]')].map((a) => a.textContent.replace(/\s+/g, ' ').trim())
-  // the home's own words: everything in main but entries' titles (their words are the entries')
-  const main = document.querySelector('[data-lists="home"]') || document.querySelector('main')
+/** The home's or a section page's head and list, and its own words (not its entries'). */
+function READ_LIST() {
+  const root = document.querySelector('[data-lists]')
+  const idOf = (a) => (a?.dataset.preview || '').replace(/^entry:/, '')
+  const years = [...document.querySelectorAll('[data-timeline] [data-year]')].map((y) => ({
+    year: y.dataset.year,
+    rows: [...y.querySelectorAll('li[data-row]')].map((li) => {
+      const sec = li.querySelector('a[data-row-section]')
+      return {
+        id: li.dataset.row,
+        title: idOf([...li.querySelectorAll('a[data-row-title]')].find((a) => !a.closest('[data-row-kids]'))),
+        subtitle: li.querySelector('[data-row-sub]')?.textContent.trim() ?? null,
+        kids: [...li.querySelectorAll('[data-row-kids] a[data-row-title]')].map(idOf),
+        section: sec ? { id: sec.dataset.rowSection, href: sec.getAttribute('href') } : null,
+      }
+    }),
+  }))
+  const nav = [...document.querySelectorAll('[data-list-head] nav a')].map((a) => ({ href: a.getAttribute('href'), section: a.dataset.sectionLink ?? null, current: a.getAttribute('aria-current') }))
+  // the page's own words: everything in its list content but its entries' (titles, subtitles)
   let words = ''
-  const tw = document.createTreeWalker(main, NodeFilter.SHOW_TEXT)
-  for (let n; (n = tw.nextNode()); ) if (!n.parentElement.closest('[data-row-title],script,style')) words += ' ' + n.data
-  for (const el of main.querySelectorAll('[aria-label]')) words += ' ' + el.getAttribute('aria-label')
-  const counters = main.querySelectorAll('progress, [role="progressbar"], meter').length
-  return { bands, latest: ids(latest, 'a[data-row-title]'), toIndex, words, counters, lists: !!document.querySelector('[data-lists="home"]') }
-}
-
-function READ_SECTION() {
-  const head = document.querySelector('[data-list-head]')
-  let words = ''
-  if (head) {
-    const clone = head.cloneNode(true)
-    clone.querySelectorAll('a[data-preview]').forEach((a) => a.remove())
-    words = clone.textContent
+  if (root) {
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let n; (n = tw.nextNode()); ) if (!n.parentElement.closest('[data-row-title],[data-row-sub],script,style')) words += ' ' + n.data
+    for (const el of root.querySelectorAll('[aria-label]')) if (!el.closest('[data-row-title]')) words += ' ' + el.getAttribute('aria-label')
   }
-  for (const h of document.querySelectorAll('[data-lists] h2')) if (!h.closest('[data-hero]')) words += ' ' + h.textContent
-  const hero = document.querySelector('[data-hero]')
-  const rowIds = [...document.querySelectorAll('[data-lists] a[data-row-title]')].filter((a) => !a.closest('[data-hero]')).map((a) => a.dataset.preview.replace(/^entry:/, ''))
-  const start = document.querySelector('[data-new-here] a[data-preview]')
   return {
+    lists: root?.dataset.lists ?? null,
+    name: !!document.querySelector('[data-list-head] h1 [data-name]'),
+    years,
+    rowIds: [...(root?.querySelectorAll('a[data-row-title]') ?? [])].map(idOf),
+    nav,
+    note: !!root?.querySelector('.lab-note'),
     words,
-    hero: hero ? { kind: hero.dataset.hero, ids: [...hero.querySelectorAll('[data-hero-entry]')].map((x) => x.dataset.heroEntry), top: hero.getBoundingClientRect().top } : null,
-    rowIds,
-    start: start ? start.dataset.preview.replace(/^entry:/, '') : null,
-    newHere: !!document.querySelector('[data-new-here]'),
+    counters: root ? root.querySelectorAll('progress, [role="progressbar"], meter').length : 0,
   }
 }
 
@@ -170,44 +160,62 @@ function READ_INDEX() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// H1, H2: the home
+// H1, H2: the home; H3: section pages
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * One list against the loaders' `timeline()`: the years and rows in order, each row's subtitle,
+ * its chapters or notes, and its section link (on the home only). Failures go to `id`.
+ */
+function judgeTimeline(c, id, tag, h, want, { home }) {
+  const got = h.years.map((y) => `${y.year}: ${y.rows.map((r) => r.id).join(', ')}`).join(' | ')
+  const exp = want.map((y) => `${y.year}: ${y.rows.map((r) => r.id).join(', ')}`).join(' | ')
+  if (got !== exp) {
+    c.fail(id, `${tag}: the list reads ${got || 'nothing'}; want every top-level entry newest first under its year: ${exp}`)
+    return
+  }
+  const wantRows = new Map(want.flatMap((y) => y.rows).map((r) => [r.id, r]))
+  for (const r of h.years.flatMap((y) => y.rows)) {
+    const w = wantRows.get(r.id)
+    if (r.title !== r.id) c.fail(id, `${tag}: the ${r.id} row's title links to ${r.title || 'nothing'}`)
+    if ((r.subtitle ?? null) !== w.subtitle) c.fail(id, `${tag}: the ${r.id} row's subtitle reads ${JSON.stringify(r.subtitle)}; want ${JSON.stringify(w.subtitle)}`)
+    if (r.kids.join() !== w.kids.join()) c.fail(id, `${tag}: under ${r.id}: ${r.kids.join(', ') || 'nothing'}; want ${w.kids.join(', ') || 'nothing'}`)
+    if (home && (r.section?.id !== w.section || r.section?.href !== `/lab/${w.section}`)) c.fail(id, `${tag}: the ${r.id} row's section link is ${JSON.stringify(r.section)}; want ${w.section} to /lab/${w.section}`)
+    if (!home && r.section) c.fail(id, `${tag}: the ${r.id} row names its section on its own section's page`)
+  }
+}
+
+function judgeWords(c, id, tag, h, whose) {
+  const tw = h.words.match(TIME_WORDS)
+  if (tw) c.fail(id, `${tag}: the time word "${tw[0]}" in the ${whose} own words`)
+  const pg = h.words.match(PROGRESS)
+  if (pg || h.counters) c.fail(id, `${tag}: something counts progress (${pg ? `"${pg[0]}"` : `${h.counters} progress element(s)`})`)
+}
+
 function judgeHome(c, tag, h, want) {
-  if (!h.lists) {
+  if (h.lists !== 'home') {
     c.fail('H1', `${tag}: no [data-lists="home"]`)
     return
   }
-  const wantIds = want.bands.map((b) => b.id)
-  const gotIds = h.bands.map((b) => b.id)
-  if (gotIds.join() !== wantIds.join()) c.fail('H1', `${tag}: bands ${gotIds.join(', ') || 'none'}, want one per shown section: ${wantIds.join(', ')}`)
-  for (const [i, b] of h.bands.entries()) {
-    const w = want.bands.find((x) => x.id === b.id)
-    if (!w) continue
-    if (b.rows.join() !== w.rows.join()) c.fail('H1', `${tag}: the ${b.id} band lists ${b.rows.join(', ') || 'nothing'}; want its first min(5, n) top-level entries by date: ${w.rows.join(', ')}`)
-    const words = fill(want.copy.homeSecAll, { n: w.total, section: w.title })
-    if (b.all !== words || b.allHref !== `/lab/${b.id}`) c.fail('H1', `${tag}: the ${b.id} band's link reads "${b.all}" to ${b.allHref}; want "${words}" to /lab/${b.id}`)
-    if (!(b.edge > 0) || b.shadow === 'none') c.fail('H1', `${tag}: the ${b.id} band isn't framed (edge ${b.edge}px, shadow ${b.shadow})`)
-    if (i && b.top - h.bands[i - 1].bottom < 16) c.fail('H1', `${tag}: the ${b.id} band sits ${Math.round(b.top - h.bands[i - 1].bottom)}px under the one above (at least 16)`)
-  }
-  if (h.latest.join() !== want.latest.join()) c.fail('H1', `${tag}: Latest lists ${h.latest.join(', ') || 'nothing'}; want the six newest of any kind: ${want.latest.join(', ')}`)
-  const all = fill(want.copy.homeAll, { n: want.published })
-  if (!h.toIndex.includes(all)) c.fail('H1', `${tag}: no "${all}" link to /lab/index (found: ${h.toIndex.join(' | ') || 'none'})`)
-  const tw = h.words.match(TIME_WORDS)
-  if (tw) c.fail('H2', `${tag}: the time word "${tw[0]}" in the home's own words`)
-  const pg = h.words.match(PROGRESS)
-  if (pg || h.counters) c.fail('H2', `${tag}: something counts progress (${pg ? `"${pg[0]}"` : `${h.counters} progress element(s)`})`)
+  if (!h.name) c.fail('H1', `${tag}: his name (the Name slot, [data-name]) is not in the head`)
+  const links = h.nav.map((a) => a.href)
+  const wantLinks = want.shown.map((id) => `/lab/${id}`)
+  if (links.join() !== wantLinks.join()) c.fail('H1', `${tag}: the head links ${links.join(', ') || 'nothing'}; want every shown section: ${wantLinks.join(', ')}`)
+  if (h.nav.some((a) => a.current)) c.fail('H1', `${tag}: a section link is marked current on the home`)
+  judgeTimeline(c, 'H1', tag, h, want.timeline, { home: true })
+  judgeWords(c, 'H2', tag, h, "home's")
 }
 
 async function home(ctx, c) {
   const want = expected(ctx.root)
-  if (!want.bands.length) {
-    // the empty Lab: the intro and the note, no bands, no Latest, no "All 0 entries"
+  if (!want.timeline.length) {
+    // the empty Lab: the head and the note, no list
     const o = await openPage(ctx, '/lab', { width: 1440 })
     try {
-      const h = await o.page.evaluate(READ_HOME)
-      if (h.bands.length || h.latest.length || h.toIndex.length) c.fail('H1', `/lab: the empty Lab shows ${h.bands.length} bands, ${h.latest.length} latest rows, ${h.toIndex.length} index links`)
-      c.note('H1', 'the empty Lab: intro and note only')
+      const h = await o.page.evaluate(READ_LIST)
+      if (h.years.length || h.rowIds.length) c.fail('H1', `/lab: the empty Lab lists ${h.rowIds.length} rows`)
+      if (!h.note) c.fail('H1', '/lab: the empty Lab shows no note')
+      c.note('H1', 'the empty Lab: head and note only')
     } finally {
       await o.close()
     }
@@ -223,7 +231,7 @@ async function home(ctx, c) {
           c.fail('H1', `${tag}: answered ${o.status}`)
           continue
         }
-        judgeHome(c, tag, await o.page.evaluate(READ_HOME), want)
+        judgeHome(c, tag, await o.page.evaluate(READ_LIST), want)
       } finally {
         await o.close()
       }
@@ -232,17 +240,14 @@ async function home(ctx, c) {
     const fx = expected(ctx.root, true)
     const o = await openFixture(ctx, '/lab')
     try {
-      judgeHome(c, '/lab @1440 fixture', await o.page.evaluate(READ_HOME), fx)
+      judgeHome(c, '/lab @1440 fixture', await o.page.evaluate(READ_LIST), fx)
     } finally {
       await o.close()
     }
   }
-  c.note('H1', `${want.bands.length} bands: ${want.bands.map((b) => `${b.id} (${b.rows.length} of ${b.total})`).join(', ')}`)
+  const rows = want.timeline.flatMap((y) => y.rows)
+  c.note('H1', `one list: ${rows.length} top-level entries in ${want.timeline.map((y) => y.year).join(', ')}; ${rows.filter((r) => r.subtitle).length} with a subtitle`)
 }
-
-// ---------------------------------------------------------------------------------------------
-// H3: section pages, and the index, tags and glossary
-// ---------------------------------------------------------------------------------------------
 
 async function sections(ctx, c) {
   const want = expected(ctx.root)
@@ -260,18 +265,16 @@ async function sections(ctx, c) {
           c.fail('H3', `${tag}: answered ${o.status}`)
           continue
         }
-        const h = await o.page.evaluate(READ_SECTION)
-        const tw = h.words.match(TIME_WORDS)
-        if (tw) c.fail('H3', `${tag}: the time word "${tw[0]}" in the section's own words`)
-        if (PROGRESS.test(h.words)) c.fail('H3', `${tag}: something counts progress ("${h.words.match(PROGRESS)[0]}")`)
-        if (!h.hero) c.fail('H3', `${tag}: no [data-hero]`)
-        else if (s.hero && (h.hero.kind !== 'pick' || h.hero.ids[0] !== s.hero)) c.fail('H3', `${tag}: the hero is ${h.hero.kind} ${h.hero.ids.join(', ')}; want the section's pick, ${s.hero}`)
-        else if (!s.hero && (h.hero.kind !== 'strip' || h.hero.ids.join() !== s.strip.join())) c.fail('H3', `${tag}: the hero is ${h.hero.kind} ${h.hero.ids.join(', ')}; want the strip of its newest top-level entries, ${s.strip.join(', ')}`)
-        if (h.hero && width === 390 && !(h.hero.top < 844 * 2)) c.fail('H3', `${tag}: the hero starts ${Math.round(h.hero.top)}px down, past the second screen`)
+        const h = await o.page.evaluate(READ_LIST)
+        if (h.lists !== 'section') c.fail('H3', `${tag}: no [data-lists="section"]`)
+        judgeWords(c, 'H3', tag, h, "section's")
+        const cur = h.nav.filter((a) => a.current === 'page')
+        if (h.nav[0]?.href !== '/lab') c.fail('H3', `${tag}: the head's links begin with ${h.nav[0]?.href ?? 'nothing'}; want "All", to /lab`)
+        if (cur.length !== 1 || cur[0].href !== `/lab/${s.id}`) c.fail('H3', `${tag}: the links mark ${cur.map((a) => a.href).join(', ') || 'nothing'} as current; want /lab/${s.id} alone`)
+        judgeTimeline(c, 'H3', tag, h, s.timeline, { home: false })
         const listed = [...h.rowIds].sort()
         const all = [...s.all].sort()
-        if (listed.join() !== all.join()) c.fail('H3', `${tag}: the list holds ${h.rowIds.length} rows (${listed.join(', ')}); want every entry of the section once (${all.join(', ')})`)
-        if (s.start && h.start !== s.start) c.fail('H3', `${tag}: New here? begins with ${h.start ?? 'nothing'}; want ${s.start}`)
+        if (listed.join() !== all.join()) c.fail('H3', `${tag}: the list holds ${h.rowIds.length} entries (${listed.join(', ')}); want every entry of the section once (${all.join(', ')})`)
       } finally {
         await o.close()
       }
@@ -363,129 +366,13 @@ async function tagsAndTerms(ctx, c) {
 // bandMotion, for rule M
 // ---------------------------------------------------------------------------------------------
 
-const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)'
-
-function READ_BANDS() {
-  return [...document.querySelectorAll('[data-band]')].map((b) => {
-    const ul = b.querySelector('[data-band-rows]')
-    const rows = [...(ul?.children ?? [])]
-    return {
-      id: b.dataset.band,
-      top: b.getBoundingClientRect().top + scrollY,
-      armed: !!ul && 'armed' in ul.dataset,
-      reveal: ul?.dataset.reveal ?? null,
-      opacity: rows.map((r) => Number(getComputedStyle(r).opacity)),
-    }
-  })
-}
-function ANIMS(id) {
-  const rows = [...document.querySelectorAll(`[data-band="${id}"] [data-band-rows] > *`)]
-  return rows.map((r) =>
-    r.getAnimations().map((a) => {
-      const t = a.effect.getTiming()
-      return { duration: Number(t.duration), delay: Number(t.delay), easing: t.easing, frames: a.effect.getKeyframes().map((k) => ({ transform: k.transform ?? null, opacity: k.opacity ?? null })) }
-    }),
-  )
-}
-const travel = (frames) => {
-  const t = frames.map((f) => f.transform).filter(Boolean)
-  const y = (s) => Number((/translateY\((-?[\d.]+)px\)/.exec(s) ?? [])[1] ?? 0)
-  return t.length ? Math.max(...t.map(y)) - Math.min(...t.map(y)) : 0
-}
-
-/** Waits (rAF polling) until a band's reveal has begun, so its animations can be read while they run. */
-const started = (page, id) =>
-  page
-    .waitForFunction((b) => [...document.querySelectorAll(`[data-band="${b}"] [data-band-rows] > *`)].some((r) => r.getAnimations().length), id, { polling: 'raf', timeout: 3000 })
-    .catch(() => {})
-
-/** Loads the home, waits until it has hydrated (a band below the fold is armed), and returns the bands. */
-async function homeBelowFold(ctx, opts) {
-  const o = await openPage(ctx, '/lab', { width: 1440, height: 900, query: ctx.looks[0].query, ...opts })
-  const ok = await o.page
-    .waitForFunction(() => [...document.querySelectorAll('[data-band]')].some((b) => b.getBoundingClientRect().top > innerHeight && 'armed' in (b.querySelector('[data-band-rows]')?.dataset ?? {})), null, { timeout: 8000 })
-    .then(() => true)
-    .catch(() => false)
-  return { o, ok, bands: await o.page.evaluate(READ_BANDS) }
-}
-
-export async function bandMotion(ctx) {
-  const fail = []
-  const notes = []
-  const want = expected(ctx.root)
-  if (want.bands.length < 2) return { fail, notes: ['fewer than two bands: nothing below the fold to reveal'] }
-
-  // 1. hydrated in place: bands on screen stay as served; bands below wait hidden, then reveal once
-  {
-    const { o, ok, bands } = await homeBelowFold(ctx)
-    try {
-      const below = bands.filter((b) => b.top > 900)
-      if (!ok || !below.length) fail.push(`/lab @1440: no band below the fold waits hidden after hydrating (${bands.map((b) => `${b.id}${b.armed ? ' armed' : ''} at ${Math.round(b.top)}`).join(', ')})`)
-      for (const b of bands.filter((x) => x.top + 40 < 900)) if (b.armed || b.opacity.some((v) => v < 1)) fail.push(`/lab @1440: the ${b.id} band was on screen when the page hydrated, and was hidden (${b.opacity.join(', ')})`)
-      for (const b of below) if (b.opacity.some((v) => v > 0)) fail.push(`/lab @1440: the ${b.id} band, below the fold, is visible before it enters (${b.opacity.join(', ')})`)
-      const target = below[0]
-      if (target) {
-        await o.page.evaluate((y) => window.__lc.scrollToY(y), Math.max(0, target.top - 500))
-        await started(o.page, target.id)
-        const anims = await o.page.evaluate(ANIMS, target.id)
-        if (!anims.length || anims.some((a) => !a.length)) fail.push(`/lab: the ${target.id} band entered and ${anims.filter((a) => !a.length).length} of ${anims.length} rows ran no animation`)
-        anims.forEach((list, i) => {
-          for (const a of list) {
-            if (Math.abs(a.duration - 240) > 1) fail.push(`/lab ${target.id} row ${i + 1}: ${a.duration}ms; want 240`)
-            if (Math.abs(a.delay - i * 30) > 1) fail.push(`/lab ${target.id} row ${i + 1}: starts ${a.delay}ms in; want ${i * 30} (a 30ms stagger)`)
-            if (a.easing.replace(/\s/g, '') !== EASE.replace(/\s/g, '')) fail.push(`/lab ${target.id} row ${i + 1}: easing ${a.easing}; want ${EASE}`)
-          }
-          const moved = Math.max(0, ...list.map((a) => travel(a.frames)))
-          if (list.length && Math.abs(moved - 8) > 0.5) fail.push(`/lab ${target.id} row ${i + 1}: rises ${moved}px; want 8`)
-        })
-        await sleep(600)
-        const after = (await o.page.evaluate(READ_BANDS)).find((b) => b.id === target.id)
-        if (after.opacity.some((v) => v < 1)) fail.push(`/lab: the ${target.id} band's rows end at opacity ${after.opacity.join(', ')}`)
-        // once a visit: away and back again runs nothing
-        await o.page.evaluate(() => window.__lc.scrollToY(0))
-        await sleep(200)
-        await o.page.evaluate((y) => window.__lc.scrollToY(y), Math.max(0, target.top - 500))
-        await sleep(40)
-        const again = await o.page.evaluate(ANIMS, target.id)
-        if (again.some((a) => a.length)) fail.push(`/lab: the ${target.id} band revealed a second time on the same visit`)
-        // a soft navigation away and home again: the bands already seen stay still
-        const link = await o.page.$(`[data-band="${target.id}"] a[data-row-title]`)
-        if (link) {
-          await link.click()
-          await o.page.waitForFunction(() => !!document.querySelector('article[data-entry]'), null, { timeout: 8000 })
-          await o.page.click('footer[data-footer] a[href="/lab"]')
-          await o.page.waitForFunction(() => !!document.querySelector('[data-lists="home"]'), null, { timeout: 8000 })
-          await o.page.evaluate((y) => window.__lc.scrollToY(y), Math.max(0, target.top - 500))
-          await sleep(60)
-          const home = await o.page.evaluate(ANIMS, target.id)
-          if (home.some((a) => a.some((x) => travel(x.frames) > 0))) fail.push(`/lab: after a soft navigation home, the ${target.id} band revealed again (once a visit)`)
-        }
-      }
-    } finally {
-      await o.close()
-    }
-  }
-
-  // 2. reduced motion: opacity only, within 120ms
-  {
-    const { o, bands } = await homeBelowFold(ctx, { reduced: true })
-    try {
-      const target = bands.find((b) => b.top > 900)
-      if (target) {
-        await o.page.evaluate((y) => window.__lc.scrollToY(y), Math.max(0, target.top - 500))
-        await started(o.page, target.id)
-        for (const [i, list] of (await o.page.evaluate(ANIMS, target.id)).entries())
-          for (const a of list) {
-            if (a.duration + a.delay > 120) fail.push(`/lab reduced motion, ${target.id} row ${i + 1}: ${a.duration}ms after ${a.delay}ms; at most 120 in all`)
-            if (travel(a.frames) > 0) fail.push(`/lab reduced motion, ${target.id} row ${i + 1}: travels ${travel(a.frames)}px; opacity only`)
-          }
-      }
-    } finally {
-      await o.close()
-    }
-  }
-  notes.push('band reveal: hidden below the fold after hydrating, 240ms / 8px / 30ms stagger on the one easing, once a visit, opacity only when reduced')
-  return { fail, notes }
+/**
+ * The home's band reveal, which rule M (previews.mjs) runs. The home has no bands since it became
+ * one list (DIRECTION, "The Lab → Home and section pages"), and its rows don't animate in, so there
+ * is nothing to hold; it says so rather than passing silently.
+ */
+export async function bandMotion() {
+  return { fail: [], notes: ['the home is one list with no bands, and no rows reveal on scroll: no band motion to hold'] }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -504,20 +391,21 @@ async function fixture(ctx, c) {
   const kinds = [...new Set(fxEntries.map((e) => e.kind))]
   for (const k of ['study', 'note', 'series', 'chapter', 'build', 'experiment', 'essay']) if (!kinds.includes(k)) c.fail('22', `the fixture has no ${k} entry`)
 
-  // the new section: a band on the home and a page; an empty section: neither, in either build
+  // the new section: rows and a link on the home, and a page; an empty section: none, in either build
   if (!newSection) c.fail('22', 'the fixture adds no section with an entry')
   else {
-    if (!fx.bands.some((b) => b.id === newSection.id)) c.fail('22', `the loaders give the fixture's ${newSection.id} no band`)
+    if (!fx.shown.includes(newSection.id)) c.fail('22', `the loaders don't show the fixture's ${newSection.id}`)
     const res = await ctx.get(`/lab/${newSection.id}`, { fixture: true })
     if (res.status !== 200) c.fail('22', `/lab/${newSection.id} (fixture): answered ${res.status}`)
     if ((await ctx.get(`/lab/${newSection.id}`)).status !== 404) c.fail('22', `/lab/${newSection.id} answers in the default build`)
   }
   const fxHome = await ctx.get('/lab', { fixture: true })
   const defHome = await ctx.get('/lab')
-  if (newSection && !fxHome.text.includes(`data-band="${newSection.id}"`)) c.fail('22', `the fixture's home has no band for ${newSection.id}`)
+  if (newSection && !fxHome.text.includes(`data-row-section="${newSection.id}"`)) c.fail('22', `the fixture's home lists nothing from ${newSection.id}`)
+  if (newSection && !fxHome.text.includes(`data-section-link="${newSection.id}"`)) c.fail('22', `the fixture's home has no link to ${newSection.id}`)
   for (const id of new Set(emptySections)) {
     for (const [name, page, fixtureBuild] of [['fixture', fxHome, true], ['default', defHome, false]]) {
-      if (page.text.includes(`data-band="${id}"`)) c.fail('22', `the ${name} home shows a band for the empty section ${id}`)
+      if (page.text.includes(`data-section-link="${id}"`)) c.fail('22', `the ${name} home links the empty section ${id}`)
       const res = await ctx.get(`/lab/${id}`, { fixture: fixtureBuild })
       if (res.status !== 404) c.fail('22', `/lab/${id} (${name}): an empty section answered ${res.status}, want 404`)
     }
@@ -601,7 +489,7 @@ function listsPass(ctx) {
         if (!mElsewhere(ctx.root))
           await guard('H1', async () => {
             const m = await bandMotion(ctx)
-            for (const f of m.fail) c.fail('H1', `band motion (rule M's, run here until PR 10 defines M): ${f}`)
+            for (const f of m.fail) c.fail('H1', `band motion (rule M's, run here when no file defines M): ${f}`)
             for (const n of m.notes) c.note('H1', n)
           })
         return { c }
@@ -622,9 +510,9 @@ const fromPass = (id, title) => ({
 })
 
 const rules = [
-  fromPass('H1', 'The home: a framed band per section, its first min(5, n) top-level entries, "All N in"; Latest'),
+  fromPass('H1', 'The home: his name, the section links, one list of every top-level entry newest first under its year'),
   fromPass('H2', 'The home: no time words, nothing counting progress'),
-  fromPass('H3', 'Section pages evergreen, their hero from data, every entry listed; the index, tags and glossary'),
+  fromPass('H3', 'Section pages: the same list for the section, every entry listed once; the index, tags and glossary'),
   {
     id: '22',
     title: 'Fixture: every kind renders, the new section appears, an empty section never does; every lead works; the haggle runs its spec',

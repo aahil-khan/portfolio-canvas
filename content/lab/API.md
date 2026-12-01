@@ -58,7 +58,8 @@ All in `lib/lab/types.ts`. Read the file for the doc comments; this is the map.
 | `Image`, `Demo` | `{ src, w, h, alt, caption? }`; a `Demo` adds `poster` |
 | `LeadData` | `{ instrument?, figure?, of?, demo?, images?, cover? }` |
 | `LEAD_CHAINS` | the lead each kind falls back through, first match wins: study `board → logline`; series `progress`; chapter and note `instrument → keyline`; build `demo → screens → figure → install`; experiment `figure → result`; essay `cover → opening`. Every chain ends in something the kind must have, which `validateLab` checks |
-| `Entry` | the union `Study \| Series \| Chapter \| Note \| Build \| Experiment \| Essay`; `EntryOf<K>` narrows. Shared fields: `id, slug, section, title, lede?, published, updated?, draft?, tags?, mentions?, refs?, pull?, leadIntro?, lead?` |
+| `Entry` | the union `Study \| Series \| Chapter \| Note \| Build \| Experiment \| Essay`; `EntryOf<K>` narrows. Shared fields: `id, slug, section, title, subtitle?, lede?, published, updated?, draft?, tags?, mentions?, refs?, pull?, leadIntro?, lead?` |
+| `subtitle?` | one plain line under the title in the home's and a section's list (§5), saying what the entry is about, for a title that doesn't say it alone. Optional, and set only where it helps: a row without one is the title alone. At most `SUBTITLE_MAX` (90) characters, one line, no links, references, emphasis or markup (`validateLab`, rule S); the banned phrases and the privacy list apply (rules 2 and 1). Not the `lede`, which is one or two sentences on the entry's own page |
 | per kind | study `log?`; series `study?, premise?`; chapter `parent, order, keyLine?`; note `parent?, topic?, keyLine?`; build `install?, repo?, live?, result?, ending, endingKind`; experiment `result, ending, endingKind`; essay `opening, canonical?` |
 | `EndingKind` | `'do' \| 'use' \| 'measure'`, framing "What I'd do now", dated as of the entry's last update |
 | `Unfurl` | `{ title, description?, site, domain, img?, icon?, standIn? }` |
@@ -95,7 +96,7 @@ so the tests, `content:check` and the check load them directly.
 | `related(id: string): Entry[]` | links first (body links and `mentions`, in order of first appearance), then entries sharing a tag (most shared first), then its own section by date. **Never empty** while the Lab has two or more entries |
 | `backlinks(id: string): Entry[]` | entries whose body links here or whose `mentions` name it |
 | `readTime(id: string): number` | minutes, at `WORDS_PER_MINUTE` (220), at least 1 |
-| `homeBands(): { section: Section; entries: Entry[]; total: number }[]` | one band per shown section: `min(5, n)` **top-level** entries by date, newest first (decision 1); `total` counts every entry in the section, children included |
+| `homeBands(): { section: Section; entries: Entry[]; total: number }[]` | (the canvas's Lab window and the home's share card; the home itself lists `timeline()` from `lib/lab/lists.ts`) one band per shown section: `min(5, n)` **top-level** entries by date, newest first (decision 1); `total` counts every entry in the section, children included |
 | `latest(n = 6): Entry[]` | the `n` newest published entries of **any** kind, no cap per series (decision 2) |
 | `newHere(section?: string): { counts: Partial<Record<Kind, number>>; start: Entry } \| null` | what a section (or the whole Lab) holds by kind, and where to begin: the oldest entry of the highest-ranked kind present (study, series, build, experiment, essay, note) |
 
@@ -157,6 +158,8 @@ find things by these attributes, never by class names:
 | `[data-share="rail"]` | Share, in the rail only (none after the text): one row of icon controls, `button[data-share-copy]`, `a[data-share-x]`, `a[data-share-linkedin]`, `a[data-share-email]` (`mailto:`), and `button[data-share-native]` only where `navigator.share` exists. Each has an `aria-label` and a `[data-tip]` tooltip saying it. No menu |
 | `button[data-theme-open]` → `[data-theme-panel]` | the theme picker: `button[data-theme-option="<id>"][aria-pressed]` for each of the 20, in a Light and a Dark group, each with a `[data-swatch]` |
 | `button[data-aa]` → `[data-aa-panel]` | the reader settings: `[data-aa-row="size\|font\|leading\|measure\|layout"]`, `button[data-aa-option="<key>:<value>"]`, `[data-aa-smaller]`, `[data-aa-larger]`, `[data-aa-reset]`. Either panel is a popover, or a sheet at ≤ 760px with `button[data-panel-close]` |
+| `[data-lists="home\|section\|index\|tag\|glossary"]`, `[data-list-head]` | a list page's content and its head. The home's and a section's head holds his name (`[data-name]`, home only) and a `nav` of `a[data-section-link="<id>"]`, the current one `aria-current="page"`, after "All" on a section page |
+| `[data-timeline] [data-year="<yyyy>"] li[data-row="<id>"]` | the home's and a section's one list: top-level entries newest first under their year (`timeline()`). In a row: `a[data-row-title]` (the title, `data-preview="entry:<id>"`), `[data-row-sub]` (the subtitle, only when set), `[data-row-kids]` (its chapters or notes, each an `a[data-row-title]`), and on the home `a[data-row-section="<id>"]`. Titles and subtitles are the entries' words, not the page's (H2, H3) |
 | `[data-tool-log]`, `[data-num]` | text set in Space Mono |
 | `[data-annot]`, `time[datetime]` | text set in Caveat (with `[data-dot]`, the reading dot) |
 | `[data-demo-marker]` | the "Demo content" marker in the bar, only while demo is on |
@@ -317,7 +320,8 @@ built" into a failure**; without it, "not built" is reported and passes. A rule 
 
 An id is defined once. A lane whose checks belong to another lane's rule exports them as functions,
 and that rule calls them: rule 22 (`lists.mjs`) runs `instruments.mjs`'s `leadChecks(ctx)` and
-`haggleChecks(ctx)`, and rule M (`previews.mjs`) runs `lists.mjs`'s `bandMotion(ctx)` and
+`haggleChecks(ctx)`, and rule M (`previews.mjs`) runs `lists.mjs`'s `bandMotion(ctx)` (which holds nothing since the
+home became one list, and says so) and
 `instruments.mjs`'s `leadMotion(ctx)`. `instruments.mjs` defines no rule of its own.
 
 `ctx` gives every rule:

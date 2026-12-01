@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { linksOut, validateLab, type LabIssue } from './rules.ts'
+import { linksOut, SUBTITLE_MAX, validateLab, type LabIssue } from './rules.ts'
 import type { Entry, Lab } from './types.ts'
 
 const empty = (): Lab => ({ copy: {}, sections: [], tags: [], entries: [], terms: [], figures: {}, unfurls: {}, studies: {} })
@@ -250,4 +250,24 @@ test('schema: unknown fields, wrong kinds, a published date on nothing', () => {
   const issues = run(lab, bodies)
   has(issues, 'S', 'entries.words.pinned', /unknown field/)
   has(issues, 'S', 'entries.tool.published', /must be a draft/)
+})
+
+test('a subtitle is optional, one plain line of at most SUBTITLE_MAX characters', () => {
+  const g = good()
+  g.lab.entries[0].subtitle = 'A command-line tool that does one thing'
+  assert.deepEqual(run(g.lab, g.bodies).filter((i) => !i.warning), [])
+  for (const [bad, re] of [
+    ['   ', /empty/],
+    ['Two\nlines', /one line/],
+    ['x'.repeat(SUBTITLE_MAX + 1), /at most 90/],
+    ['See [[words|the essay]]', /plain text/],
+    ['A *very* good tool', /plain text/],
+  ] as const) {
+    const b = good()
+    b.lab.entries[0].subtitle = bad
+    has(run(b.lab, b.bodies), 'S', 'entries.tool.subtitle', re)
+  }
+  const banned = good()
+  banned.lab.entries[0].subtitle = 'A seamless tool'
+  has(run(banned.lab, banned.bodies), '2', 'entries.tool', /banned phrase "seamless"/)
 })

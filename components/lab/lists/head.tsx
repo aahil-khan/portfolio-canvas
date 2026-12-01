@@ -4,16 +4,15 @@ import type { ReactNode } from 'react'
 import './lists.css'
 
 /**
- * The top of a list page: the eyebrow (its "The Lab" a link home, underlined as running text is), the title, and the line
- * under it. `size="hero"` is a section page's title, the Lab's only hero size (DIRECTION, "The Lab
- * → Type"); every other list page takes the entry title's size.
+ * The top of the index, a tag page and the glossary: the eyebrow (its "The Lab" a link home,
+ * underlined as running text is), the title at the entry title's size, and the line under it. The
+ * home and the section pages have their own head (`IndexHead`).
  */
 export function ListHead({
   lab,
   eyebrow,
   title,
   lede,
-  size = 'title',
   children,
 }: {
   /** The words "The Lab", linked to the home. */
@@ -22,7 +21,6 @@ export function ListHead({
   eyebrow?: string
   title: string
   lede?: ReactNode
-  size?: 'hero' | 'title'
   children?: ReactNode
 }) {
   return (
@@ -33,18 +31,9 @@ export function ListHead({
         </Link>
         {eyebrow ? <span>{eyebrow}</span> : null}
       </p>
-      <h1 className={size === 'hero' ? 'lab-lhead-hero' : 'lab-lhead-title'}>{title}</h1>
+      <h1 className="lab-lhead-title">{title}</h1>
       {lede ? <p className="lab-lhead-lede">{lede}</p> : null}
       {children}
     </div>
-  )
-}
-
-/** "→", drawn: a text arrow would count against rule 6, and this one is decoration. */
-export function Arrow() {
-  return (
-    <svg className="lab-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path d="M2 8h11M9 4l4 4-4 4" />
-    </svg>
   )
 }
