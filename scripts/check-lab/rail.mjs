@@ -37,8 +37,12 @@ async function WIDE() {
   await L.frames(120)
   const at0 = { op: L.opacity(rail), shown: L.visible(rail), waiting: rail.hasAttribute('data-waiting'), top: Math.round(rail.getBoundingClientRect().top) }
   const s = getComputedStyle(box)
-  // scroll until the rail's box is stuck under the bar
-  const y = Math.max(0, Math.round(rail.getBoundingClientRect().top + scrollY - barH - 24 + 400))
+  // scroll until the rail's box is stuck under the bar: up to 400px past where it sticks, and never
+  // past the rail's height less the box's, where the rail's end (the text's) takes the box up with
+  // it. On a short entry that room is under 400px (datesheet at 1440: 101px), and measuring past it
+  // caught the box on its way out with the text, its first headings under the bar.
+  const room = Math.max(0, rail.getBoundingClientRect().height - box.getBoundingClientRect().height)
+  const y = Math.max(0, Math.round(rail.getBoundingClientRect().top + scrollY - barH - 24 + Math.min(400, room)))
   L.scrollToY(Math.min(y, document.documentElement.scrollHeight - innerHeight))
   await L.frames(300)
   const b = box.getBoundingClientRect()
