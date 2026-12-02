@@ -54,9 +54,9 @@ function loadPlaywright() {
   }
 }
 
-/** Every rule id in the plan, in its order. `all` means these. */
+/** Every rule id in the plan, in its order. `all` means these. 5 and 8 were dropped on 2 Dec; their ids are not reused. */
 const ALL_IDS = [
-  '1', '2', '4', 'T', 'Q', 'E', 'L', 'O', 'F', 'B', '5', '6', '7', '8', '9', '10', '11', '12', '13', 'C',
+  '1', '2', '4', 'T', 'Q', 'E', 'L', 'O', 'F', 'B', '6', '7', '9', '10', '11', '12', '13', 'C',
   '14', '15', '16', '17', '18', 'K', 'U', 'D', 'R', 'H1', 'H2', 'H3', 'G', 'V', 'X', 'Y', 'P', 'W', 'W2',
   'Z', 'M', '19', '20', 'N', 'EG', 'S', '23', '24', '25', '26', '21', 'J', 'A', '22', 'I', 'OG', 'EV',
   'GH', 'SB', 'AG', 'DR', 'LH', 'LB',
@@ -90,7 +90,8 @@ function parseArgs(argv) {
     else if (k === '--url') o.url = v.replace(/\/$/, '')
     else throw new Error(`check-lab: unknown argument ${a}`)
   }
-  for (const id of o.require) if (!ALL_IDS.includes(id)) throw new Error(`check-lab: --require names ${id}, which is not a rule in the plan`)
+  for (const [flag, set] of [['--require', o.require], ['--only', o.only ?? []]])
+    for (const id of set) if (!ALL_IDS.includes(id)) throw new Error(`check-lab: ${flag} names ${id}, which is not a rule in the plan`)
   return o
 }
 

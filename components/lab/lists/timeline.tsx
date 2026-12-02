@@ -16,7 +16,7 @@ import './lists.css'
  *
  * Every link in a row is a plain inline link inside its `<li>`, never a grid or flex item (which
  * would make it a block), so the row reads as a line of the list rather than as controls (the
- * check's rules 5, 7 and 14), and each previews its entry (API.md §5).
+ * check's rules 7 and 14), and each previews its entry (API.md §5).
  */
 export function Timeline({ section, home = false }: { section?: string; home?: boolean }) {
   const { copy, entries, sections } = getLab()
