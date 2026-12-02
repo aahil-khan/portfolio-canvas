@@ -702,7 +702,16 @@ function MEASURE(opts) {
   return out
 }
 
-/** 14: nothing fixed covers the last paragraph or the footer. */
+/**
+ * 14: nothing fixed covers the last paragraph or the footer.
+ *
+ * Measured at the end of the page; an element not wholly on screen there is brought to the
+ * screen's bottom edge, where a fixed thing would sit on it. "On screen" starts under a fixed or
+ * sticky bar at the top, not at 0: content scrolled up behind the bar is how every page with a
+ * fixed bar reads, and the reader brings it back by scrolling up. Without that, a page whose tail
+ * after the text happens to be one screen tall less the bar (the chrome-hackathon essay at 1024
+ * after #78) left its last paragraph in the bar's 56px at full scroll, and read as covered.
+ */
 async function COVERED() {
   const L = window.__lc
   const bad = []
@@ -710,10 +719,22 @@ async function COVERED() {
   const targets = [[ps[ps.length - 1], 'the last paragraph'], [document.querySelector('footer[data-footer]'), 'the footer']]
   L.scrollToY(document.documentElement.scrollHeight)
   await new Promise((r) => setTimeout(r, 350))
+  /** The bottom of a fixed or sticky bar across the top of the screen at x, or 0. */
+  const topInset = (x) => {
+    for (const hit of document.elementsFromPoint(x, 1)) {
+      for (let e = hit; e && e.nodeType === 1; e = e.parentElement) {
+        const pos = getComputedStyle(e).position
+        if (pos !== 'fixed' && pos !== 'sticky') continue
+        const b = e.getBoundingClientRect()
+        if (b.top <= 1 && b.bottom > 1 && b.bottom < innerHeight / 2) return b.bottom
+      }
+    }
+    return 0
+  }
   for (const [el, name] of targets) {
     if (!el) continue
     let r = el.getBoundingClientRect()
-    if (r.top < 0 || r.bottom > innerHeight) {
+    if (r.top < topInset(r.left + Math.min(20, r.width / 2)) || r.bottom > innerHeight) {
       L.scrollToY(Math.max(0, Math.round(r.bottom + scrollY - innerHeight + 2)))
       await L.frames()
       r = el.getBoundingClientRect()
