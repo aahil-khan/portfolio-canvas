@@ -24,6 +24,7 @@ npm run check:lab -- --only=<ids> --require=<ids>  # the Lab's check, targeted (
 
 Check command: npm run check
 Quick check command: npm run typecheck && npm run lint
+Full check command: npm run check:lab && npm run check:bundles
 
 Needs Node ≥ 22.6: the tests and `content:check` run `.ts` directly via `--experimental-strip-types`.
 

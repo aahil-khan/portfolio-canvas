@@ -7,7 +7,7 @@
  * rail) from 1200px, so moving between a list and an entry moves no edge; below that, the column's
  * width. The footer follows the page above it.
  *
- * Type: only the Lab's steps (rule 8): meta (13px), body, the handwritten date, h2, lede, the
+ * Type: only the Lab's steps: meta (13px), body, the handwritten date, h2, lede, the
  * title, and the home's and a section page's heading (`--lab-fs-list`). Nothing else sits in the
  * 13–17px band.
  */
@@ -209,7 +209,7 @@
 /* ---------- the home and a section page: one list, newest first ---------- */
 /* one column at the reading measure, at every width, the footer with it */
 .lab .lab-list.lab-tl-page { --lab-list-w: calc(var(--lab-measure) + 2 * var(--lab-pad)); }
-/* a short list still fills the screen, so the footer's links start below it, not among the list's (rule 5) */
+/* a short list still fills the screen, so the footer's links start below it, not among the list's */
 .lab .lab-tl-page { min-height: calc(100svh - var(--lab-bar-h)); }
 .lab:has(.lab-tl-page) .lab-foot { max-width: calc(var(--lab-measure) + 2 * var(--lab-pad)); }
 
@@ -253,7 +253,7 @@
 .lab-tl-sec a { color: var(--ink-muted); }
 .lab-tl-sec a:hover { color: var(--ink); }
 /* the home: a series' chapters by number, a study's notes by title, one line under the entry */
-/* inline flow, not flex: a flex item is a block, and these must stay inline links (rules 5, 7, 14) */
+/* inline flow, not flex: a flex item is a block, and these must stay inline links (rules 7, 14) */
 .lab-tl-kidline { display: block; margin-top: 4px; font-size: var(--lab-fs-meta); line-height: 1.6; }
 .lab-tl-kidline a { color: var(--ink-muted); margin-right: 16px; }
 .lab-tl-kidline a:last-child { margin-right: 0; }

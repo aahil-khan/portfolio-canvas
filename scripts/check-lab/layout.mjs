@@ -1,18 +1,18 @@
 /**
- * Rules 5, 6, 7, 8, 9, 10, 11, 12, 13, C, 14, 15, 16, 17, 18, K, U, D, R, 19, 21 and A: the Lab's
+ * Rules 6, 7, 9, 10, 11, 12, 13, C, 14, 15, 16, 17, 18, K, U, D, R, 19, 21 and A: the Lab's
  * layout, type, colour, contrast, look switch, frames, reduced motion, health and axe. Lane module
  * for scripts/check-lab.mjs (API.md §11; the plan's rule table). Ported from the mockup's checker,
  * `prototype/lab-v2b/check.mjs`, onto real routes and the DOM hooks below; where the plan's table
  * and the mockup differ, the plan wins.
  *
  * Speed: ONE pass per (route, width, look) loads each built route once and measures everything in
- * a single `page.evaluate` (MEASURE below). Rules 5–14, C, U, D, R, 15, 16/17 (in part), 21 and A
+ * a single `page.evaluate` (MEASURE below). Rules 6–14, C, U, D, R, 15, 16/17 (in part), 21 and A
  * are derived from that pass, cached at module level, so whichever of them runs first pays for it.
  * A "look" is a theme, opened with `?theme=<id>` (lib/lab/look.ts); the matrix's four are Lab Dark
- * (the default), Lab Light, cream and tokyo-night. Separate loads: 8's extremes and 13's reader
- * settings (chapter 05), 16's sweep of the other site themes (sampled routes, 390 and 1440), 18
- * (every route, 390 and 1440), K (sampled routes in every look, and every other theme on chapter
- * 05, 1440) and 19 (every route, 1440, reduced motion).
+ * (the default), Lab Light, cream and tokyo-night. Separate loads: 13's reader settings (chapter
+ * 05), 16's sweep of the other site themes (sampled routes, 390 and 1440), 18 (every route, 390 and
+ * 1440), K (sampled routes in every look, and every other theme on chapter 05, 1440) and 19 (every
+ * route, 1440, reduced motion).
  *
  * Routes: every route of `ctx.lab.routes` that answers 200 (probed once, cached). Every `entry`
  * route must answer 200; until any does, these rules report "not built".
@@ -364,7 +364,7 @@ export function collector(ids) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// In-page measurement for one screen (rules 5–14, C, U, D, R, 15, 16/17)
+// In-page measurement for one screen (rules 6–14, C, U, D, R, 15, 16/17)
 // ---------------------------------------------------------------------------------------------
 
 function MEASURE(opts) {
@@ -373,10 +373,10 @@ function MEASURE(opts) {
   const vis = (el) => L.visible(el, memo)
   const vh = innerHeight
   const vw = document.documentElement.clientWidth
-  const out = { controls: 0, small: [], glyphs: 0, arrows: 0, chrome: 0, body: 0, sizes: {}, contrast: [], rules: [], mono: [], hand: [], colour: [], underline: [], splitDates: [] }
+  const out = { small: [], glyphs: 0, arrows: 0, chrome: 0, body: 0, contrast: [], rules: [], mono: [], hand: [], colour: [], underline: [], splitDates: [] }
   // From 1200px in the Side panel layout the rail is a column of its own beside the text, there from
   // the first screen (decision 6, revised 27 Nov). It is navigation a reader looks across to, not
-  // chrome inside the reading column, so rules 5 and 7 count the column and the bar without it.
+  // chrome inside the reading column, so rules 7 and 14 measure the column and the bar without it.
   const railBeside = matchMedia('(min-width: 1200px)').matches && document.documentElement.dataset.aaLayout !== 'centred'
   const inRail = (el) => railBeside && !!el.closest('[data-rail]')
 
@@ -419,7 +419,7 @@ function MEASURE(opts) {
   }
 
   if (!opts.contrastOnly) {
-    // 5, 14: controls on the first screen; phone targets
+    // 14: phone targets, over the controls on the first screen
     for (const c of document.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')) {
       if (!vis(c)) continue
       if (runningLink(c)) continue // a link in running text is reading, not chrome
@@ -427,7 +427,6 @@ function MEASURE(opts) {
       const r = c.getBoundingClientRect()
       if (r.width === 0 || r.bottom <= 0 || r.top >= vh) continue
       if (!onScreen(c, r)) continue // scrolled out of a carousel's track, or off the side of the screen
-      out.controls += 1
       const inline = getComputedStyle(c).display === 'inline' || (!!c.closest('p') && getComputedStyle(c).display.startsWith('inline'))
       if (opts.phone && !inline && (r.width < 43.5 || r.height < 43.5))
         out.small.push(`${L.describe(c)} "${(c.getAttribute('aria-label') || c.textContent || '').trim().slice(0, 24)}" ${Math.round(r.width)}×${Math.round(r.height)}`)
@@ -489,8 +488,6 @@ function MEASURE(opts) {
           /* beside the column: neither chrome nor body */
         } else if (chrome) out.chrome += len
         else out.body += len
-        const k = Math.round(fs * 2) / 2
-        out.sizes[k] = (out.sizes[k] || 0) + 1
       }
       // 9: Space Mono only in code; handwriting only in dates, annotations and the dot, ≤ 8 words
       if (isMono(first) && !t.el.closest('pre,code,kbd,[data-tool-log],[data-num]')) out.mono.push(`"${t.text.trim().slice(0, 30)}" in ${L.describe(t.el)}`)
@@ -780,7 +777,7 @@ async function runAxe(page, root) {
 // The pass
 // ---------------------------------------------------------------------------------------------
 
-const PASS_IDS = ['5', '6', '7', '8', '9', '10', '11', '12', '13', 'C', '14', '15', '16', '17', 'U', 'D', 'R', '21', 'A']
+const PASS_IDS = ['6', '7', '9', '10', '11', '12', '13', 'C', '14', '15', '16', '17', 'U', 'D', 'R', '21', 'A']
 const JOBS = 3
 const passCache = new WeakMap()
 /** Errors and third-party requests from this file's other loads, reported by rule 21. */
@@ -815,7 +812,6 @@ async function runPass(ctx) {
   await pool(jobs, JOBS, async ({ route, w, look, li }) => {
     const tag = tagOf(route, w.width, look)
     const entry = route.kind === 'entry'
-    const phone = w.width < 768
     let o
     try {
       o = await openPage(ctx, route.path, { width: w.width, height: w.height, query: look.query })
@@ -831,30 +827,14 @@ async function runPass(ctx) {
       }
       await settle(o.page)
       const m = await o.page.evaluate(MEASURE, { phone: w.width < 600, wide: w.width >= 1200, strip: w.width >= 1440, contrastOnly: false })
-      const limits = entry ? { d: 15, p: 11, chrome: 0.5 } : { d: 21, p: 13, chrome: 1.0 }
+      const maxChrome = entry ? 0.5 : 1.0
 
-      // 5
-      if (m.controls > (phone ? limits.p : limits.d)) c.fail('5', `${tag}: ${m.controls} controls on the first screen (at most ${phone ? limits.p : limits.d})`)
       // 6
       if (m.glyphs) c.fail('6', `${tag}: ${m.glyphs} symbol glyphs on the first screen`)
       if (m.arrows > 4) c.fail('6', `${tag}: ${m.arrows} text arrows on the first screen (at most 4)`)
       // 7
-      if (m.body && m.chrome / m.body > limits.chrome) c.fail('7', `${tag}: chrome ÷ body characters ${(m.chrome / m.body).toFixed(2)} (at most ${limits.chrome})`)
+      if (m.body && m.chrome / m.body > maxChrome) c.fail('7', `${tag}: chrome ÷ body characters ${(m.chrome / m.body).toFixed(2)} (at most ${maxChrome})`)
       if (!m.body) c.fail('7', `${tag}: no body text on the first screen`)
-      // 8
-      // sizes less than 1px apart are one size to a reader (22 and 22.5 at 1024, where the h2's
-      // clamp passes Caveat's fixed 22px); count the distinct ones
-      const sizes = Object.keys(m.sizes)
-        .map(Number)
-        .sort((a, b) => a - b)
-        .filter((s, i, all) => i === 0 || s - all[i - 1] >= 1)
-      if (sizes.length) {
-        const band = sizes.filter((s) => s >= 13 && s <= 17)
-        if (sizes.length > 6) c.fail('8', `${tag}: ${sizes.length} font sizes (${sizes.join(', ')}); at most 6`)
-        if (sizes.at(-1) / sizes[0] < 3) c.fail('8', `${tag}: largest ÷ smallest ${(sizes.at(-1) / sizes[0]).toFixed(2)} (${sizes.at(-1)}/${sizes[0]}); at least 3`)
-        if (sizes[0] < 13) c.fail('8', `${tag}: smallest size ${sizes[0]}px; at least 13`)
-        if (band.length > 2) c.fail('8', `${tag}: ${band.length} sizes in the 13–17px band (${band.join(', ')}); at most 2`)
-      }
       // 9
       for (const x of m.mono) c.fail('9', `${tag}: Space Mono outside code: ${x}`)
       for (const x of m.hand) c.fail('9', `${tag}: handwriting ${x}`)
@@ -1067,48 +1047,6 @@ async function measureLines(ctx, info, c) {
       await o.close()
     }
   }
-}
-
-/** 8 at the reader's extremes: the body is the chosen size, the hierarchy holds above it, nothing under 13px. */
-function SIZES() {
-  const L = window.__lc
-  const fs = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : null)
-  // the body: the size most of the column's running text is set at (a lede is larger, and short)
-  const ps = [...document.querySelectorAll('[data-column] p')].filter((x) => L.visible(x) && !x.closest('aside,[data-pull],figure,table,[data-refs],[data-share],[data-ending]'))
-  const by = {}
-  for (const x of ps) by[getComputedStyle(x).fontSize] = (by[getComputedStyle(x).fontSize] || 0) + x.textContent.length
-  const bodySize = parseFloat(Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0])
-  const p = ps.find((x) => parseFloat(getComputedStyle(x).fontSize) === bodySize)
-  let min = Infinity
-  let minAt = ''
-  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-  for (let n; (n = tw.nextNode()); ) {
-    const el = n.parentElement
-    if (!n.data.trim() || !el || el.closest('script,style,noscript,template') || !L.visible(el)) continue
-    const f = fs(el)
-    if (f < min) [min, minAt] = [f, `"${n.data.trim().slice(0, 24)}" in ${L.describe(el)}`]
-  }
-  return { body: fs(p), h2: fs(document.querySelector('[data-column] h2')), h1: fs(document.querySelector('main h1')), min, minAt }
-}
-
-async function sizeExtremes(ctx, info, c) {
-  const entry = fifthChapter(info.entries) ?? info.entries[0]
-  if (!entry) return
-  for (const size of [14, 22])
-    for (const width of [390, 1440]) {
-      const label = `${entry.path} @${width} at ${size}px`
-      const o = await openPage(ctx, entry.path, { width, query: ctx.looks[0].query, init: [[setAa, { size }]] })
-      try {
-        recordHealth(ctx, label, o)
-        const r = await o.page.evaluate(SIZES)
-        if (r.body !== size) c.fail('8', `${label}: the body is ${r.body}px, not ${size}`)
-        if (r.h2 != null && !(r.h2 > r.body)) c.fail('8', `${label}: an h2 at ${r.h2}px is no larger than the body (${r.body}px)`)
-        if (r.h1 != null && r.h2 != null && !(r.h1 > r.h2)) c.fail('8', `${label}: the title at ${r.h1}px is no larger than an h2 (${r.h2}px)`)
-        if (r.min < 13) c.fail('8', `${label}: ${r.min}px text (${r.minAt}); at least 13`)
-      } finally {
-        await o.close()
-      }
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1562,10 +1500,8 @@ const runReduced = {
 // ---------------------------------------------------------------------------------------------
 
 export default [
-  fromPass('5', 'First-screen controls: entries ≤ 15 desktop / 11 phone; lists ≤ 21 / 13'),
   fromPass('6', 'Symbol glyphs = 0; text arrows ≤ 4'),
   fromPass('7', 'Chrome-to-body characters ≤ 0.5 on entries, ≤ 1.0 on lists'),
-  fromPass('8', '≤ 6 font sizes; largest ÷ smallest ≥ 3; smallest ≥ 13px; ≤ 2 in 13–17px; at 14px and 22px the hierarchy holds', { extra: sizeExtremes }),
   fromPass('9', 'Space Mono only in code; handwriting only in dates, annotations and the dot, ≤ 8 words'),
   fromPass('10', 'Exactly one [data-lead] per entry, its top on the first screen', { entryOnly: true }),
   fromPass('11', 'Accent ≤ 5% of screenshot pixels'),

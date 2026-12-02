@@ -1,7 +1,7 @@
 /*
  * The instruments: every lead and figure (components/lab/instruments/*). Values are DIRECTION's
  * ("The Lab"): the type steps are lab.css's --lab-fs-* tokens and nothing else, so a figure adds no
- * size to a page (rule 8); Space Mono only on [data-num], [data-tool-log], code and pre (rule 9);
+ * size to a page; Space Mono only on [data-num], [data-tool-log], code and pre (rule 9);
  * colour only inside a lead or a figure (rule 12), the accent a highlight, never a fill.
  *
  * One frame under every theme: a figure is a .box (2px --border, zero-blur offset). Its rules are

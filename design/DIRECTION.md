@@ -388,7 +388,7 @@ bar, the rail, chips, end headings) stays Space Grotesk in every setting.
 
 | Token | Value | Role |
 |---|---|---|
-| `--lab-fs-list` | `max(2.5rem, body × 2.35)`: 40px at a 17px body | the home's and a section page's heading (his name, the section's name), on one line at every width. 2.35× the body, between the index-first sites' 1.0–1.5× and the old 3.8–8.6×; 3.08× the 13px meta, which rule 8 asks for |
+| `--lab-fs-list` | `max(2.5rem, body × 2.35)`: 40px at a 17px body | the home's and a section page's heading (his name, the section's name), on one line at every width. 2.35× the body, between the index-first sites' 1.0–1.5× and the old 3.8–8.6×; 3.08× the 13px meta |
 | `--lab-fs-num` | `clamp(4.5rem, 12vw, 9rem)` | a chapter's faint big number, beside the title: the title leaves it `1.3 × --lab-fs-num` of room, and below 768px (no room) it is dropped, since the picker above says "05 of 08" |
 | `--lab-fs-title` | `clamp(2.5rem, 5.2vw, 4rem)` | an entry's title, and the index's, a tag page's and the glossary's. A 2.5rem floor keeps title ÷ meta ≥ 3 on a phone |
 | `--lab-fs-h2` | `max(clamp(1.375rem, 2.2vw, 1.75rem), body × 1.3)` | in-body h2, list blocks' titles |
@@ -401,9 +401,9 @@ bar, the rail, chips, end headings) stays Space Grotesk in every setting.
 | `--lab-fs-code` | `var(--lab-fs-meta)` | code |
 
 The steps above the body follow it, so the hierarchy holds at every size Aa offers: the meta never
-drops under 13px, h2 and the lede stay above the body. Rule 8 holds the default page to ≤ 6 sizes,
-largest ÷ smallest ≥ 3, smallest ≥ 13px, ≤ 2 sizes in 13–17px, and at 14px and 22px checks that
-the hierarchy holds and nothing is under 13px.
+drops under 13px, h2 and the lede stay above the body. The default page keeps to ≤ 6 sizes,
+largest ÷ smallest ≥ 3, smallest ≥ 13px, ≤ 2 sizes in 13–17px, and at 14px and 22px
+the hierarchy holds and nothing is under 13px. `check:lab` does not measure this.
 
 ### Reader settings (Aa, 27 Nov)
 
@@ -443,10 +443,10 @@ character count in every font.
   is two columns, column plus rail, **centred together** (decision 8; rule C: |left gap − right
   gap| ≤ 24px at 1440 and 1920). **It is there from the first screen.** The first build hid it
   until a quarter screen of scroll; Aahil, seeing it: "the hidden right panel until scroll down
-  doesn't make sense". Rules 5 and 7 count the reading column and the bar, not the rail beside them.
+  doesn't make sense". Rule 7 counts the reading column and the bar, not the rail beside them.
 - **The rail is compact** (Aahil, 30 Nov: "make the side panel one compact, use icons instead of
   full names"). Sections stand 18px apart. The headings that name a list (On this page, Links to
-  this page, Related, Tags) stay words, at the meta size, which is their floor (rule 8), with less
+  this page, Related, Tags) stay words, at the meta size, which is their floor, with less
   air: line height 1.3, 0.05em tracking, 6px under. Lists tighten: On this page's links 3px above
   and below, the others' rows 6px apart. A heading or control that an icon says as well is that
   icon, named by `aria-label`.
@@ -509,7 +509,7 @@ near the body's size, and nothing on the first screen is words about the page.
   are one meta line, a chapter by its number (`[data-num]`, its title in the link's label), a note
   by its title; on a section page one per line at the body size in `--ink-muted`, a chapter's
   number or a dot in a 30px column.
-- **Every link in a row is an inline link inside its `<li>`**: running text by rules 5, 7 and 14,
+- **Every link in a row is an inline link inside its `<li>`**: running text by rules 7 and 14,
   so it needs no 44px box. **Plain at rest** (Aahil approved round 5's plain rows, 1 Dec): no
   underline until hover or focus, then the Lab's (2px, `--ink`). The title's weight and its place
   in the row say it is the link. Rule U, which holds links in prose to a visible underline, skips
@@ -518,7 +518,7 @@ near the body's size, and nothing on the first screen is words about the page.
   "2 of 8". A subtitle is the entry's words, not the page's, and is held by the content rules.
 - **No motion of their own.** The rows don't reveal on scroll; a page change is the column's.
 - **A short list still fills the screen** (`min-height: 100svh − the bar`), so the footer starts
-  below the first screen and its links never crowd the list's (rule 5).
+  below the first screen and its links never crowd the list's.
 
 ### Windows, cards and the sheet
 
